@@ -24,7 +24,7 @@ These decisions combine the fixed product stack (Prompt Section 2–4), the auth
 - **Decision**:
   1. Classify every user by `department_id` (supporting multiple departments such as `Product`, `Sales`, `Customer Service`, `Finance & Admin`, `Internal Audit`) and `department_tier` (`employee` < `manager` < `department_head`, supporting multiple managers and **multiple Department Heads** both across and within departments, with optional same-department `reports_to_id`).
   2. Manage functional permissions via database-backed **RBAC** (`roles`, `permissions`, `role_permissions`, `user_roles`).
-  3. Enforce **Department-Chain + Workflow-Chain IDOR** rules on every by-ID query and mutation: unsubmitted `draft`s belong exclusively to `applicant_id`; submitted requests are readable only by `applicant_id`, upward managers/department heads strictly higher in `request.department_id`, instantiated `step_instance` assignees/actors, active window delegates for the active step, or RBAC `requests:read_all_submitted` (`auditor`). All denied by-ID probes return `404 Not Found`.
+  3. Enforce **Department-Chain + Workflow-Chain + Watcher IDOR** rules on every by-ID query and mutation: unsubmitted `draft`s belong exclusively to `applicant_id`; submitted requests are readable only by `applicant_id`, upward managers/department heads strictly higher in `request.department_id`, instantiated `step_instance` assignees/actors, explicit **Watchers / CC (`request_watchers`)** (read-only), active window delegates for the active step, or RBAC `requests:read_all_submitted` (`auditor`). All denied by-ID probes return `404 Not Found`.
 - **Rationale**: Prevents horizontal peer snooping, downward subordinate-to-superior snooping, and cross-department `department_head` / `manager` snooping across Product, Sales, and Customer Service.
 
 ## ADR-005: Data-Driven Amount Rule (`min_amount_yen`), Built-In Org Roles (`Q3=A`) & Strict Self-Approval Ban (`Q2=B`)
@@ -55,3 +55,12 @@ These decisions combine the fixed product stack (Prompt Section 2–4), the auth
 - **Status**: Accepted
 - **Decision**: Enforce `audit_events` immutability via transactional writes + zero `sqlc` update/delete queries + PostgreSQL `BEFORE UPDATE OR DELETE` exception trigger; implement Section 2's visual language (`paper`, `ink`, `pine`, `moss`, `vermillion`, `sand`; `Fraunces`, `Plus Jakarta Sans`, `IBM Plex Mono`) as a 3-tier CSS token system (`ja` default, `en` secondary, status never conveyed by colour alone).
 - **Rationale**: Guarantees provable post-hoc compliance and authentic Japanese corporate UX craftsmanship.
+
+## ADR-010: Watchers / CC （参考共有）, Decided 稟議書 Print View & Audit CSV Export
+- **Status**: Accepted
+- **Decision**:
+  1. **Watchers / CC (`request_watchers`)**: Allow applicants and authorised chain managers/approvers on a request to copy colleagues in read-only mode. Watchers gain visibility and `watcher_added` / outcome notifications only once `status <> 'draft'`, hold zero step-decision privileges, appear in a **"Shared with Me （参考共有）"** tab, and are audited on add/remove.
+  2. **Print View of Decided Requests (`/requests/:id/print`)**: Provide a dedicated Vue view + `@media print` A4 stylesheet for `approved` and `rejected` requests (formal 稟議書 header, 決裁欄 approval stamp grid with proxy attribution, structured fields, and full decision/rejection comments, zero UI chrome).
+  3. **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)**: Stream RFC 4180 CSV honoring all Audit Explorer filters, emit UTF-8 BOM for Japanese Excel compatibility, neutralise leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) per `go-security`, guard via RBAC `audit:read`, and self-audit every export (`audit.exported_csv`).
+- **Rationale**: Completes daily Japanese corporate collaboration (参考共有), paper/PDF binder filing of decided 稟議書 sheets, and auditor workpaper handoff with minimal, cohesive surface area.
+

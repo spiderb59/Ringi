@@ -37,11 +37,13 @@ flowchart LR
      - **Amount-threshold step evaluation** (`workflow_steps.min_amount_yen` as data).
      - **Strict self-resolution ban (`Q2=B`)**: any step resolving to `request.applicant_id` fails validation (`422`), requiring an explicit upper-manager assignment or manager request type.
      - **Return & Direct-Resume rule (`Q1=B`)**: returning (`差し戻し`) and rejecting (`却下`) both enforce a **proper substantive comment (`>= 10` trimmed characters)**; resubmitting a returned request resumes directly at the step that returned it unless an amount edit altered the chain structure.
-     - **Department-Chain & Workflow-Chain IDOR predicate**:
-       - `draft`: strictly `caller.id == request.applicant_id` (`404` to everyone else).
-       - Submitted (`status <> 'draft'`): allowed iff `caller.id == request.applicant_id`, OR (`caller.department_id == request.department_id` AND caller holds `requests:read_department_subordinates` AND `tierRank(caller) > tierRank(applicant)`), OR caller is an instantiated `step_instance` assignee/actor on `request`, OR caller is an active unrevoked delegate for the `active` step's assignee, OR caller holds RBAC `requests:read_all_submitted`. All denied by-ID probes return **`404 Not Found`**.
-4. **Navbar Notification Bar & Actionable System Manager Dashboard**:
-   - Every workflow mutation atomically writes fine-grained `notifications` rows (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `delegation_updated`, `stale_reminder`) powering the persistent top-navbar Notification Bar + unread counter, alongside an `audit_events` row in the same `pgx` transaction.
+     - **Department-Chain, Workflow-Chain & Watcher IDOR predicate**:
+       - `draft`: strictly `caller.id == request.applicant_id` (`404` to everyone else, including watchers).
+       - Submitted (`status <> 'draft'`): allowed iff `caller.id == request.applicant_id`, OR (`caller.department_id == request.department_id` AND caller holds `requests:read_department_subordinates` AND `tierRank(caller) > tierRank(applicant)`), OR caller is an instantiated `step_instance` assignee/actor on `request`, OR caller is an explicit **Watcher / CC (`request_watchers`)** on `request` (read-only), OR caller is an active unrevoked delegate for the `active` step's assignee, OR caller holds RBAC `requests:read_all_submitted`. All denied by-ID probes return **`404 Not Found`**.
+4. **Navbar Notification Bar, Decided Print View, Audit CSV Export & Actionable System Manager Dashboard**:
+   - Every workflow mutation atomically writes fine-grained `notifications` rows (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `watcher_added`, `delegation_updated`, `stale_reminder`) powering the persistent top-navbar Notification Bar + unread counter, alongside an `audit_events` row in the same `pgx` transaction.
+   - Decided (`approved` / `rejected`) requests expose a dedicated A4 `@media print` 稟議書 view (`/requests/:id/print`) with formal 決裁欄 stamp grid and proxy attribution.
+   - Audit Explorer (`audit:read`) includes streaming **Audit CSV Export** (`GET /api/v1/admin/audit/export.csv`) with UTF-8 BOM, CSV formula-injection sanitisation (`go-security`), and self-audited `audit.exported_csv` logging.
    - `/admin` (`internal/opsdash` + `AdminOperationalDashboard.vue`) aggregates live stalled/blocked steps, department & chain readiness warnings, departmental flow breakdown, 2FA/session controls, and direct operational actions (emergency delegation, immediate stale-reminder sweep, passkey reset, session revocation).
 
 ---
@@ -78,9 +80,10 @@ ringi/
 │       ├── i18n/                 # ja.json (default), en.json
 │       ├── api/                  # Generated OpenAPI TS types + fetch client (CSRF + credentials)
 │       ├── components/           # NavbarNotificationBar, StatusBadge, WaitDuration, StepTimeline, ProperCommentModal...
-│       └── views/                # Login2FA, AccountSecurityPasskeys, PendingDashboard, MyRequests, DepartmentRequests,
-│                                 # RequestDetail, RequestForm, Delegations, Admin/OperationalDashboard, Admin/UsersRBAC,
-│                                 # Admin/Departments, Admin/RequestTypes, Admin/AuditExplorer
+│       └── views/                # Login2FA, AccountSecurityPasskeys, PendingDashboard, MyRequests, WatchedRequests,
+│                                 # DepartmentRequests, RequestDetail, RequestPrintView, RequestForm, Delegations,
+│                                 # Admin/OperationalDashboard, Admin/UsersRBAC, Admin/Departments,
+│                                 # Admin/RequestTypes, Admin/AuditExplorer (+ CSV export)
 ├── Dockerfile                    # Multi-stage Node -> Go (CGO_ENABLED=0) -> distroless:nonroot
 ├── compose.yaml                  # app (:8080) + postgres:17-alpine (:5434) + mailpit (:8025 / :1025)
 ├── sqlc.yaml                     # sqlc v2 pointing schema at migrations/
@@ -110,6 +113,8 @@ erDiagram
     REQUESTS ||--o{ STEP_INSTANCES : "instantiates per cycle"
     USERS ||--o{ STEP_INSTANCES : "assigned / acts"
     DELEGATIONS ||--o{ STEP_INSTANCES : "authorizes proxy action"
+    REQUESTS ||--o{ REQUEST_WATCHERS : "shares read-only CC"
+    USERS ||--o{ REQUEST_WATCHERS : "watches (参考共有)"
     REQUESTS ||--o{ COMMENTS : "records discussion"
     USERS ||--o{ NOTIFICATIONS : "receives in navbar bar"
     REQUESTS ||--o{ NOTIFICATIONS : "emits every update"
@@ -190,6 +195,10 @@ erDiagram
   - `status TEXT NOT NULL CHECK (status IN ('queued', 'active', 'approved', 'returned', 'rejected', 'cancelled', 'carried_forward'))` (`carried_forward` cleanly marks upstream steps preserved when resuming directly at `returned_from_position` per `Q1=B`!)
   - `activated_at TIMESTAMPTZ NULL`, `acted_at TIMESTAMPTZ NULL`, `reminded_at TIMESTAMPTZ NULL`
   - `comment TEXT NULL` — **DB & Domain Check**: `status NOT IN ('returned', 'rejected') OR char_length(btrim(comment)) >= 10` (guarantees a proper substantive comment on every rejection and return!).
+- **`request_watchers`** *(Watchers / CC — 参考共有)*
+  - `(request_id UUID REFERENCES requests(id) ON DELETE CASCADE, user_id UUID REFERENCES users(id))` composite PK
+  - `added_by_id UUID NOT NULL REFERENCES users(id)`, `created_at TIMESTAMPTZ NOT NULL`
+  - Grants **read-only** visibility once `requests.status <> 'draft'` (zero approval/edit authority; auditable via `watcher.added` / `watcher.removed`).
 - **`comments`**
   - `id UUID PK`, `request_id UUID NOT NULL REFERENCES requests(id)`, `author_id UUID NOT NULL REFERENCES users(id)`, `body TEXT NOT NULL CHECK (char_length(btrim(body)) >= 1)`, `created_at TIMESTAMPTZ NOT NULL`.
 
@@ -201,7 +210,7 @@ erDiagram
   - `reason TEXT NOT NULL DEFAULT ''`, `revoked_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL`
 - **`notifications`** *(Feeds Persistent Navbar Notification Bar & Live Unread Count)*
   - `id UUID PK`, `recipient_id UUID NOT NULL REFERENCES users(id)`
-  - `kind TEXT NOT NULL CHECK (kind IN ('step_assigned', 'request_resubmitted', 'step_progressed', 'request_approved', 'request_returned', 'request_rejected', 'comment_added', 'delegation_updated', 'stale_reminder'))`
+  - `kind TEXT NOT NULL CHECK (kind IN ('step_assigned', 'request_resubmitted', 'step_progressed', 'request_approved', 'request_returned', 'request_rejected', 'comment_added', 'watcher_added', 'delegation_updated', 'stale_reminder'))`
   - `request_id UUID NULL REFERENCES requests(id)`, `delegation_id UUID NULL REFERENCES delegations(id)`, `actor_id UUID NULL REFERENCES users(id)`
   - `payload JSONB NOT NULL DEFAULT '{}'` (request number, localized step label, actor name, department, comment excerpt)
   - `read_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL` (indexed on `(recipient_id, read_at, created_at DESC)` for `< 10 ms` navbar unread count + drawer load).

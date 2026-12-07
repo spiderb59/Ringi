@@ -20,7 +20,7 @@
 ## Stage & Unit Checklist
 
 - [x] **Bootstrap (`main`)** — Public repo verified, MIT `LICENSE`, Go + Node `.gitignore`, bilingual planning `README.md` / `README.ja.md` pushed to `main` (`124ada5`).
-- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-21`), `requirements.md`, `components.md`, `decisions.md`, `unit-of-work.md`, and `inception-questions.md` (answered by author).
+- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (23 stories incl. Watchers/CC 参考共有, Decided 稟議書 Print View, and Audit CSV Export), `requirements.md`, `components.md`, `decisions.md` (`ADR-001`–`ADR-010`), `unit-of-work.md`, and `inception-questions.md` (answered by author).
 - [ ] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
 - [ ] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`)
 - [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac`)

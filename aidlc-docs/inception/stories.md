@@ -91,8 +91,9 @@ Personas referenced below are defined in [personas.md](personas.md):
      - Sales `manager` requesting Sales `department_head`'s request → **Denied (`404 Not Found`)**.
    - **Cross-Department Isolation**:
      - Product `department_head` or Customer Service `manager` requesting a Sales request (where not an instantiated `step_instance` assignee/delegate) → **Denied (`404 Not Found`)**.
-3. **Explicit Cross-Department Workflow Assignee & Temporary Delegation**:
-   - Finance Approver views a Sales/Product Expense or Purchase request **only** because she is an instantiated `step_instance` assignee on that request — and receives **`404 Not Found`** on a Sales Leave （休暇） request that does not include Finance.
+3. **Explicit Cross-Department Workflow Assignee, Temporary Delegation & Watchers / CC （参考共有）**:
+   - Finance Approver views a Sales/Product Expense or Purchase request **only** because she is an instantiated `step_instance` assignee (or explicit Watcher) on that submitted request — and receives **`404 Not Found`** on an unshared Sales Leave （休暇） request that does not include Finance.
+   - An explicit **Watcher / CC (`request_watchers`)** on a submitted request (`status <> 'draft'`) receives **read-only** visibility (cannot `approve`, `return`, `reject`, or edit request fields unless also holding that role on the step); if removed from `request_watchers`, read access ceases immediately (`404 Not Found`). Watchers still receive `404 Not Found` while a request is in `draft`.
    - An active Delegate (`starts_at <= now() < ends_at`, unrevoked) views requests where their principal owns the `active` step (or steps the delegate previously acted on); once the window expires, untouched requests return `404 Not Found`.
 4. **Non-Enumeration**: Denied by-ID lookups across `/requests/{id}`, `/comments`, `/notifications/{id}`, `/delegations/{id}`, and `/passkeys/{id}` always return **`404 Not Found`**.
 
@@ -140,6 +141,7 @@ Personas referenced below are defined in [personas.md](personas.md):
    - `request_returned`: request returned （差し戻し） with the reviewer's return comment excerpt.
    - `request_rejected`: request rejected （却下） with the reviewer's proper rejection comment excerpt.
    - `comment_added`: new discussion comment posted on a request by another participant.
+   - `watcher_added`: you were copied on a submitted request as a Watcher / CC （参考共有）.
    - `delegation_updated`: you were assigned as a proxy approver （代理承認） or an active delegation involving you was revoked.
    - `stale_reminder`: an active step on your desk (or delegated desk) crossed the stale threshold (`72h` default).
 3. Each notification card shows an event icon + localized label (never colour alone), actor + department, request number/title, comment excerpt when present, timestamp, and unread indicator.
@@ -227,13 +229,43 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 **Acceptance Criteria:**
 1. Enforces `US-05` department-chain & workflow participant scope (`404 Not Found` on cross-department unauthorized IDs; `403 Forbidden` for read-only `auditor`).
-2. Posting a comment emits `comment_added` to the navbar notification bar of the applicant and active step assignee/delegate (excluding the comment author themselves) and appends `comment.added` to `audit_events`.
+2. Posting a comment emits `comment_added` to the navbar notification bar of the applicant, active step assignee/delegate, and Watchers / CC (excluding the comment author themselves) and appends `comment.added` to `audit_events`.
+
+---
+
+### US-15: Watchers / CC （参考共有） for Non-Approver Visibility
+**As an** Applicant copying a teammate on a Leave request for shift handoff (or a Manager copying Finance early on an upcoming Purchase),  
+**I want** to add one or more active colleagues as **Watchers / CC （参考共有）** on a request without putting them in the approval chain,  
+**So that** relevant stakeholders can follow the request's status and outcome in read-only mode without holding up or altering the approval chain.
+
+**Acceptance Criteria:**
+1. The applicant (on the request form or detail page) and authorised upward department managers / active chain approvers on that request can add or remove active users as **Watchers / CC （参考共有）** (`request_watchers`). Unauthorized outsiders receive `404 Not Found`.
+2. While a request is in `draft`, watchers receive **no** notifications and **cannot** view the draft (`404 Not Found`). Once submitted (`status <> 'draft'`):
+   - Watchers receive a `watcher_added` notification in their **Navbar Notification Bar** (plus outcome/comment updates `request_approved`, `request_rejected`, `request_returned`, `comment_added`).
+   - Watchers see the request under a **"Shared with Me / CC （参考共有）"** tab alongside **My Requests**, and can open the Request Detail timeline (and Decided Print View once decided).
+3. Watchers have **strictly zero approval authority** (`403 Forbidden` on `approve`/`return`/`reject` unless they are independently the active step's assignee/delegate) and cannot edit request fields.
+4. Adding or removing a watcher appends `watcher.added` / `watcher.removed` to `audit_events`.
+
+---
+
+### US-16: Print-Friendly Decided 稟議書 View (`/requests/:id/print`)
+**As an** Applicant, Finance Approver, or Manager filing a completed 稟議書 on paper or as an archival PDF,  
+**I want** a dedicated, print-friendly **稟議書 （決裁書）** view for any decided (`approved` or `rejected`) request,  
+**So that** the final record prints cleanly onto A4 paper with formal Japanese corporate formatting and zero web-app chrome.
+
+**Acceptance Criteria:**
+1. Available on decided requests (`status IN ('approved', 'rejected')`) exclusively to callers who pass the `US-05` IDOR check (applicant, upward same-department manager/head, chain step assignee/actor, Watcher/CC, or `auditor`); unauthorized callers receive `404 Not Found`, and undecided (`draft`/`in_review`/`returned`) requests do not render a final decision sheet (`409` / hidden action).
+2. Renders a dedicated `/requests/:id/print` Vue route styled with `@media print` rules (hiding navbar, sidebars, and buttons; clean A4 pagination; crisp `ink #1C2321` on white/paper `#F6F2EA` borders using `Fraunces`, `Plus Jakarta Sans`, and `IBM Plex Mono`):
+   - Formal **稟議書** header: Request Number, Request Type, Decision Banner/Stamp (`承認済 / APPROVED` or `却下 / REJECTED` — text + border shape, never colour alone), Department, Applicant, Submitted Date, and Final Decided Date.
+   - **Approval Seal / Decision Grid （決裁欄）**: ordered box per step showing step title, approver name, explicit proxy notation (`"<本人> 代理: <代理者>"`) when acted via 代理承認, decision status, and date.
+   - Full structured request body (`title`, `¥ amount`, `reason`, type-specific fields) and chronological decision/rejection comments (including prior return cycle context if applicable).
+3. Includes a one-click **"Print / Save PDF （印刷・PDF保存）"** trigger (`window.print()`) and a return link back to Request Detail.
 
 ---
 
 ## Epic 5 — Leave Delegation （代理承認） & Stale-Step Reminders
 
-### US-15: Approver Delegation During Leave （代理承認）
+### US-17: Approver Delegation During Leave （代理承認）
 **As a** Manager or Department Head going on leave,  
 **I want** to assign an eligible approver as my delegate for `[starts_at, ends_at)`,  
 **So that** my pending approvals route to my proxy during my absence, notify the proxy in their navbar notification bar, and record `"acted on behalf of"` in the timeline and audit trail.
@@ -244,7 +276,7 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ---
 
-### US-16: Scheduled Stale-Step Reminders （滞留リマインダー）
+### US-18: Scheduled Stale-Step Reminders （滞留リマインダー）
 **As an** Approver,  
 **I want** a background job to flag active steps waiting longer than the configured threshold (default `72h` / 3 days) and push an idempotent reminder into the navbar notification bar,  
 **So that** stalled steps resurface before business deadlines slip.
@@ -256,7 +288,7 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ## Epic 6 — Actionable System Manager Operational Dashboard, Administration, Audit & Demo Seed
 
-### US-17: Actionable System Manager Operational Dashboard (Command Center, Not a Passive Metric Viewer)
+### US-19: Actionable System Manager Operational Dashboard (Command Center, Not a Passive Metric Viewer)
 **As a** System & Security Manager (`admin:dashboard`),  
 **I want** `/admin` to be a real **operational command dashboard** — surfacing live workflow bottlenecks, organisational/routing misconfigurations, security & 2FA exceptions, and direct administrative actions rather than passive vanity counters,  
 **So that** I can diagnose why requests are stuck across Product, Sales, or Customer Service and resolve the blocker directly from the dashboard.
@@ -275,7 +307,7 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ---
 
-### US-18: Workflow Admin Management of Multi-Department Structure, Request Types & Chains
+### US-20: Workflow Admin Management of Multi-Department Structure, Request Types & Chains
 **As a** Workflow Admin (`catalog:manage`, `departments:manage`),  
 **I want** to manage departments (Product, Sales, Customer Service, etc.) and configure request types + ordered approval chains (`user | role` targets + `min_amount_yen` thresholds),  
 **So that** org changes and authority thresholds are maintained cleanly as data.
@@ -285,7 +317,7 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ---
 
-### US-19: System Admin User Classification, RBAC & 2FA Management
+### US-21: System Admin User Classification, RBAC & 2FA Management
 **As a** System Manager (`users:manage`, `rbac:manage`, `users:manage_2fa`),  
 **I want** to manage users (classified by `department_id`, `department_tier`, and optional same-department `reports_to_id`), RBAC roles/permissions, account activation, and Passkey resets,  
 **So that** department-chain routing, 2FA security, and IDOR isolation stay accurate.
@@ -295,22 +327,27 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ---
 
-### US-20: Append-Only Audit Trail & Read-Only Internal Auditor Explorer (`audit:read`)
+### US-22: Append-Only Audit Trail, Read-Only Auditor Explorer & Audit CSV Export (`audit:read`)
 **As an** Internal Auditor (`auditor`) or System Manager,  
-**I want** an immutable, append-only audit explorer filterable by department, request, actor (including `on_behalf_of`), event category, and date period,  
-**So that** every 2FA check, workflow transition, proper rejection reason, proxy decision, and admin/RBAC action is provable after the fact.
+**I want** an immutable, append-only audit explorer filterable by department, request, actor (including `on_behalf_of`), event category, and date period — **with one-click CSV export of the filtered results**,  
+**So that** every 2FA check, workflow transition, proper rejection reason, watcher share, proxy decision, and admin/RBAC action is provable after the fact and portable directly into audit workpapers.
 
 **Acceptance Criteria:**
 1. PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `audit_events` blocks any mutation; zero `UPDATE`/`DELETE` queries exist on `audit_events` in `sqlc`.
 2. `auditor` role has read-only access across submitted requests and audit logs with zero write capabilities anywhere in the system.
+3. **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)**:
+   - Guarded by RBAC `audit:read` (`403 Forbidden` otherwise) and accepts the exact same query filters as the Audit Explorer (`department_id`, `request`, `actor_id`, `event_type`, `from`, `to`).
+   - Streams RFC 4180 CSV (`Content-Type: text/csv; charset=utf-8` with UTF-8 BOM so Japanese Excel opens kanji cleanly without mojibake).
+   - Sanitises cell values against **CSV formula injection** (`go-security`: neutralizing leading `=`, `+`, `-`, `@`, `\t`, `\r` in free-text metadata/titles).
+   - Appends an `audit.exported_csv` event (recording actor, applied filters, and exported row count) to `audit_events`.
 
 ---
 
-### US-21: Explicit Multi-Department Demo Seed (`seed-demo`)
+### US-23: Explicit Multi-Department Demo Seed (`seed-demo`)
 **As an** evaluator running Ringi locally,  
-**I want** an explicit `seed-demo` command (never invoked in production startup) that populates **Product** (with 2 Department Heads), **Sales**, **Customer Service**, **Finance & Admin**, and **Internal Audit** with all 10 personas, RBAC roles, Mailpit-ready 2FA accounts, populated navbar notifications, stalled/misconfiguration examples for the System Manager Dashboard, and requests across every state,  
+**I want** an explicit `seed-demo` command (never invoked in production startup) that populates **Product** (with 2 Department Heads), **Sales**, **Customer Service**, **Finance & Admin**, and **Internal Audit** with all 10 personas, RBAC roles, Mailpit-ready 2FA accounts, Watchers/CC examples, Print-View-ready decided requests, populated navbar notifications, stalled/misconfiguration examples for the System Manager Dashboard, and requests across every state,  
 **So that** every persona flow is demoable in minutes.
 
 **Acceptance Criteria:**
 1. Explicit CLI command only; refuses to run when `APP_ENV=production`.
-2. Seeds realistic multi-department data showcasing `>= ¥100,000` threshold routing, `returned` vs. proper-comment `rejected`, active `delegation`, `> 3 days` stalled items visible on both the Approver Dashboard and System Manager Operational Dashboard, populated navbar notification counts, and consistent `audit_events`.
+2. Seeds realistic multi-department data showcasing `>= ¥100,000` threshold routing, `returned` vs. proper-comment `rejected`, Watchers/CC （参考共有） across leave and purchase requests, Print-View-ready decided requests (`approved` & `rejected`), active `delegation`, `> 3 days` stalled items visible on both the Approver Dashboard and System Manager Operational Dashboard, populated navbar notification counts, and consistent `audit_events` ready for Audit CSV Export.

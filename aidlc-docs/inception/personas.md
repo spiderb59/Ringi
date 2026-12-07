@@ -2,7 +2,7 @@
 
 Ringi models a realistic multi-department Japanese company where **every user is classified by department and departmental tier** (`employee` 一般社員 → `manager` 課長／部門マネージャー → `department_head` 部長), with **multiple operational departments** — **Product Department （プロダクト部）**, **Sales Department （営業部）**, **Customer Service Department （カスタマーサービス部）**, plus **Finance & Corporate Administration （経理・管理部）** and **Internal Audit （内部監査室）** — and **multiple Department Heads** across (and within) departments.
 
-These **ten personas** drive every user story in [stories.md](stories.md), including mandatory 2FA login (Email OTP via Mailpit locally + Passkeys / WebAuthn), managed RBAC, **department-chain IDOR isolation**, proper substantive rejection/return comments, a persistent **navbar notification bar** tracking every workflow update, and an **actionable System Manager operational dashboard**.
+These **ten personas** drive every user story in [stories.md](stories.md), including mandatory 2FA login (Email OTP via Mailpit locally + Passkeys / WebAuthn), managed RBAC, **department-chain IDOR isolation**, **Watchers / CC （参考共有）**, proper substantive rejection/return comments, a persistent **navbar notification bar** tracking every workflow update, a **print-friendly decided 稟議書 view**, an **actionable System Manager operational dashboard**, and **Audit CSV export**.
 
 ---
 
@@ -15,7 +15,7 @@ These **ten personas** drive every user story in [stories.md](stories.md), inclu
   - Under company authority rules （職務権限規程）, requests `>= ¥100,000` must include his Sales Department Head between his Sales Manager and Finance. On email/Excel he misroutes thresholds, loses track of whose desk his request is sitting on, and re-attaches `_v2_修正.xlsx` files when something is returned.
   - Hates receiving one-word email rejections like *"不可"* or *"NG"* with zero explanation of what policy was violated or whether he should submit a different proposal — expects **rejections （却下） and returns （差し戻し） to enforce a proper, substantive written comment**.
   - Wants a **notification bar in the top navbar with an unread count for each and every update** (when his Sales Manager approves Step 1 and moves it to the Department Head, when someone leaves a comment, when it is returned, rejected, or finally approved) so he never has to refresh threads wondering if anything moved.
-  - **Department-chain privacy (IDOR)**: Expects that neither a peer Sales employee sitting next to him nor any employee, manager, or Department Head in Product or Customer Service can open his personal leave or expense request by guessing its URL/ID.
+  - **Department-chain privacy & selective CC （参考共有）**: Expects that neither a peer Sales employee nor anyone in Product or Customer Service can open his personal leave or expense request by guessing its URL/ID — *unless* Kenta explicitly adds a teammate as a **Watcher / CC （参考共有）** on a leave request so they can coordinate client handoffs during his absence.
 
 ---
 
@@ -76,8 +76,9 @@ These **ten personas** drive every user story in [stories.md](stories.md), inclu
 - **Representative profile**: **Haruka Ito （伊藤 遥）**, 34 — **Finance & Administration Department （経理・管理部）**, tier: `manager`, functional role: `finance_approver`.
 - **RBAC roles**: `approver`, `applicant`
 - **Working-day reality & frustrations**:
-  - Final cross-department approval step on Expense （経費） and Purchase （購買） chains across Product, Sales, and Customer Service.
-  - Gains read/action visibility on another department's request **only because she is an instantiated step assignee on that request's workflow chain** (never on unsubmitted drafts, and never on department-internal Leave 休暇 chains that do not include Finance).
+  - Final cross-department approval step on Expense （経費） and Purchase （購買） chains across Product, Sales, and Customer Service, and occasionally added early as a **Watcher / CC （参考共有）** on large upcoming purchases so Finance can plan cashflow before the step reaches her desk.
+  - Gains read/action visibility on another department's request **only because she is an instantiated step assignee or explicit Watcher （参考共有） on that submitted request** (never on unsubmitted drafts, and never on unshared department-internal Leave 休暇 chains).
+  - Needs a clean **Print View （決裁済稟議書 印刷ビュー）** of decided (`approved` / `rejected`) requests so Finance can print or save a formal A4 稟議書 PDF with the approval seal grid （決裁欄） alongside vendor invoices for tax and physical binder filing.
 
 ---
 
@@ -105,4 +106,4 @@ These **ten personas** drive every user story in [stories.md](stories.md), inclu
 - **Representative profile**: **Kenji Fujimoto （藤本 賢治）**, 52 — **Internal Audit Office （内部監査室）**, tier: `department_head`.
 - **RBAC role**: `auditor` (`audit:read`, `requests:read_all_submitted` — strictly read-only, zero create/approve/admin-write permissions)
 - **Working-day reality & frustrations**:
-  - Independently verifies across Product, Sales, and Customer Service that `>= ¥100,000` commitments passed through the respective department's Department Head, that rejected requests carry proper substantive written reasons, that 2FA logins, RBAC changes, and proxy approvals were logged, and that `audit_events` is database-enforced append-only.
+  - Independently verifies across Product, Sales, and Customer Service that `>= ¥100,000` commitments passed through the respective department's Department Head, that rejected requests carry proper substantive written reasons, that 2FA logins, RBAC changes, Watchers/CC grants, and proxy approvals were logged, and that `audit_events` is database-enforced append-only — and exports filtered audit logs via **Audit CSV Export** straight into quarterly audit workpapers without mojibake.

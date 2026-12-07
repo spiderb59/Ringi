@@ -66,8 +66,8 @@ flowchart TD
 - **Branch**: `unit/4-lifecycle-core`
 - **Governing skills**: `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-sqlc-workflow`, `go-echo`, `go-security`, `go-testing`.
 - **Deliverables**:
-  - `requests`, `step_instances` (with `char_length(btrim(comment)) >= 10` proper comment constraint on `returned`/`rejected`), `comments`, and foundational `audit_events` migrations + `sqlc` queries.
-  - Single `internal/workflow` service implementing `CreateDraft`, `UpdateDraft`, `Submit`, `ApproveStep`, `ReturnStep` （差し戻し with proper comment）, `Resubmit` (resuming directly at the returning step unless amount edit changed chain structure per `Q1=B`), `RejectStep` （却下 with proper comment）, `AddComment`, and **Department-Chain + Workflow-Chain IDOR enforcement** (`404 Not Found` on cross-department / peer / subordinate / draft probes) — thoroughly unit-tested as pure domain logic before HTTP handlers wrap it.
+  - `requests`, `step_instances` (with `char_length(btrim(comment)) >= 10` proper comment constraint on `returned`/`rejected`), `request_watchers` （Watchers / CC 参考共有）, `comments`, and foundational `audit_events` migrations + `sqlc` queries.
+  - Single `internal/workflow` service implementing `CreateDraft`, `UpdateDraft`, `Submit`, `ApproveStep`, `ReturnStep` （差し戻し with proper comment）, `Resubmit` (resuming directly at the returning step unless amount edit changed chain structure per `Q1=B`), `RejectStep` （却下 with proper comment）, `AddWatcher`, `RemoveWatcher`, `AddComment`, and **Department-Chain + Workflow-Chain + Watcher IDOR enforcement** (`404 Not Found` on cross-department / peer / subordinate / draft probes) — thoroughly unit-tested as pure domain logic before HTTP handlers wrap it.
   - Echo v5 `/api/v1/requests/*` and `/api/v1/dashboard/pending` handlers + `api/openapi.yaml` update.
 
 ### U5 — Main Screens: Pending-Approvals Dashboard, My/Department Requests & Timeline
@@ -75,8 +75,9 @@ flowchart TD
 - **Governing skills**: `design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `go-vue-spa-integration`.
 - **Deliverables**:
   - **Pending-Approvals Dashboard** (`/`): *"Waiting for you"*, oldest-waiting first, live elapsed wait times, department badges, inline/detail approve, return, and proper-comment reject flows.
-  - **My Requests** + upward manager/head **Department Requests** + **Request Compose/Edit/Resubmit** form (with live resolved-chain preview).
-  - **Request Detail & Multi-Cycle Step Timeline** + scoped discussion comments.
+  - **My Requests**, **Shared with Me / CC （参考共有）**, upward manager/head **Department Requests**, and **Request Compose/Edit/Resubmit** form (with live resolved-chain preview and Watchers/CC selector).
+  - **Request Detail & Multi-Cycle Step Timeline** + Watchers panel + scoped discussion comments.
+  - **Print View of Decided Requests (`/requests/:id/print`)**: formal Japanese 稟議書 sheet (`approved` / `rejected`) with `@media print` A4 layout, 決裁欄 approval stamp grid (including proxy attribution), structured fields, and full decision/rejection comments.
 
 ### U6 — Delegation （代理承認）, Persistent Navbar Notification Bar & Stale-Step Reminder Job
 - **Branch**: `unit/6-delegation-notifications-reminders`
@@ -84,7 +85,7 @@ flowchart TD
 - **Deliverables**:
   - `delegations` and `notifications` migrations + `sqlc` queries.
   - Active delegation routing, proxy authorisation, `on_behalf_of` attribution, and Delegation settings UI.
-  - **Persistent Top-Navbar Notification Bar / Drawer** with live unread count and entries for **each and every workflow update** (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `delegation_updated`, `stale_reminder`).
+  - **Persistent Top-Navbar Notification Bar / Drawer** with live unread count and entries for **each and every workflow update** (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `watcher_added`, `delegation_updated`, `stale_reminder`).
   - Scheduled stale-step reminder worker (`default 72h`, clean `ctx.Done()` shutdown, deterministic tests).
 
 ### U7 — Append-Only Audit Coverage, Auditor Explorer & Actionable System Manager Operational Dashboard
@@ -92,7 +93,7 @@ flowchart TD
 - **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-security`, `ui-ux-pro-max`, `ui-styling`.
 - **Deliverables**:
   - Full audit-coverage review across all auth/2FA, workflow, comment, delegation, reminder, and RBAC/admin events + PostgreSQL append-only trigger verification.
-  - Filterable **Audit Explorer** (`department`, `request`, `actor`, `period`, event type) for `auditor` (read-only) and `admin`.
+  - Filterable **Audit Explorer** (`department`, `request`, `actor`, `period`, event type) + **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)** (UTF-8 BOM, CSV formula-injection sanitised, self-audited `audit.exported_csv`) for `auditor` (read-only) and `admin`.
   - **Actionable System Manager Operational Dashboard (`/admin`)**: live Stalled & Blocked Workflows triage across departments (with inline Emergency Delegation & manual Reminder Sweep triggers), Organisation & Chain Readiness diagnostics (missing department heads/managers, broken chains, roleless users with 1-click fixes), Departmental Flow matrix (`Product`, `Sales`, `Customer Service`, `Finance`), 2FA/Passkey & session controls, and live governance activity stream.
 
 ### U8 — Design System & JA/EN i18n Polish Pass
