@@ -9,18 +9,20 @@
 ## Branch & Gate Discipline
 - `main` was touched **only** during Bootstrap (`LICENSE`, `.gitignore`, planning `README.md` + `README.ja.md`).
 - Every unit (`U0`–`U10`) pulls latest `main`, runs on its own `unit/<N>-<slug>` branch, and opens **one Pull Request**.
+- **Standing Design-Docs Rule**: Every unit creates/updates bilingual (`docs/en/` & `docs/jp/`) Architectural Diagrams (local + production), Database Schema (updated per migration), and User + Admin Screen Design Docs, embedded read-only into `/admin/docs`.
+- **Standing TDD & Edge-Case UT Rule**: Every unit (`U1`–`U9`) follows **TDD (`Red → Green → Refactor`)** — write failing test cases first and cover boundary/adversarial edge cases in table-driven Go unit tests (`t.Run` + `go-cmp`, `testing/synctest`, `testing.F`) and Vitest frontend unit tests.
 - **Never commit to `main`; never merge any PR** — all reviews and merges are performed by Shital.
 
 ## Gate 0 Decisions Locked by Author (`inception-questions.md`)
 - **Q1 (`B`)**: Resubmitting a `returned` （差し戻し） request resumes directly at the step that returned it (unless an edited amount changed the chain structure), preserving Cycle 1 history.
 - **Q2 (`B`)**: Strictly forbid resolving any chain step to `applicant_id` (`422`); managers/department heads use an explicit upper-manager assignment or manager-level request type.
 - **Q3 (`A`)**: Built-in organisational role targets locked to `applicant_section_chief`, `applicant_department_head`, and `finance_approver` alongside specific named users.
-- **Q4 (`B`)**: Local `compose.yaml` default host ports: App `:8080`, PostgreSQL `:5434`, Mailpit `:8025` (Web UI) / `:1025` (SMTP for 2FA Email OTP).
+- **Q4 (`B`)**: Local `compose.yaml` default host ports: App `:8080`, PostgreSQL `:5434`, Mailpit `:8025` (Web UI) / `:1025` (SMTP for 2FA Email OTP), Swagger UI `:8081` (mounting `api/openapi.yaml`).
 
 ## Stage & Unit Checklist
 
 - [x] **Bootstrap (`main`)** — Public repo verified, MIT `LICENSE`, Go + Node `.gitignore`, bilingual planning `README.md` / `README.ja.md` pushed to `main` (`124ada5`).
-- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (23 stories incl. Watchers/CC 参考共有, Decided 稟議書 Print View, and Audit CSV Export), `requirements.md`, `components.md`, `decisions.md` (`ADR-001`–`ADR-010`), `unit-of-work.md`, and `inception-questions.md` (answered by author).
+- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-25`), `requirements.md` (`NFR-1`–`NFR-10`), `api-design.md` (per-unit REST API catalog + Docker Swagger UI spec), `components.md`, `decisions.md` (`ADR-001`–`ADR-013`), `unit-of-work.md` (incl. `docs/en` & `docs/jp` diagram rule + per-unit TDD & edge-case UTs), and `inception-questions.md` (answered by author).
 - [ ] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
 - [ ] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`)
 - [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac`)

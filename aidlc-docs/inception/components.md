@@ -9,6 +9,7 @@
 ```mermaid
 flowchart LR
     Browser["Browser (JA/EN)\nVue 3 + vue-i18n SPA\n+ Navbar Notification Bar\n+ WebAuthn Passkeys"] -->|"Same-origin HTTP/HTTPS\nhttpOnly Cookie + CSRF"| Echo["Go Binary (Echo v5 :8080)\n/api/v1 + //go:embed SPA"]
+    Swagger["Swagger UI (:8081 in Docker)\nMounts api/openapi.yaml"] -->|"Interactive REST Try-It-Out\n(GET / POST / PUT / DELETE)"| Echo
     Echo -->|"/healthz, /readyz"| Probes["Health & Readiness Probes"]
     Echo -->|"c.Request().Context()"| Auth["Auth, 2FA & RBAC Service\n(argon2id + Passkey/Email OTP + RBAC)"]
     Echo -->|"c.Request().Context()"| Workflow["Workflow Lifecycle & IDOR Service\n(Single State-Transition Owner)"]
@@ -20,20 +21,20 @@ flowchart LR
     OpsDash --> Store
     Store -->|"pgxpool.Pool (:5434 host)"| PG[("PostgreSQL 17\n+ Append-Only audit_events Trigger")]
     EmbedMigrations["//go:embed migrations/*.sql\n(goose Provider)"] --> PG
+    EmbedDocs["//go:embed docs/en + docs/jp\n(Arch, DB Schema, User/Admin Screens)"] --> OpsDash
 ```
 
 ### Core Architectural Invariants (Governed by `go-agent-skills`)
 
 1. **One Binary Serves UI + API (`go-vue-spa-integration`, `go-docker-delivery`)**:
-   - In local dev, Vite (`web/`) proxies `/api`, `/healthz`, and `/readyz` to the Go server (`:8080`); `compose.yaml` binds PostgreSQL on host `:5434` (Gate 0 `Q4=B`) and Mailpit on `:8025` (Web UI) / `:1025` (SMTP for 2FA Email OTP).
-   - In production, `web/dist` is embedded via `//go:embed` (`unknown /api/* -> JSON 404`; non-API -> `index.html`).
-   - `migrations/*.sql` are embedded via `//go:embed` and executed via `goose.NewProvider`.
+   - In local dev, Vite (`web/`) proxies `/api`, `/healthz`, and `/readyz` to the Go server (`:8080`); `compose.yaml` binds PostgreSQL on host `:5434` (Gate 0 `Q4=B`), Mailpit on `:8025` (Web UI) / `:1025` (SMTP for 2FA Email OTP), and **Swagger UI (`swaggerapi/swagger-ui`) on `:8081`** mounting `api/openapi.yaml` live (full per-unit REST catalog in [api-design.md](api-design.md)).
+   - In production, `web/dist`, `migrations/*.sql`, and bilingual design docs (`docs/en/**`, `docs/jp/**`) are embedded via `//go:embed` (`unknown /api/* -> JSON 404`; non-API -> `index.html`; `/admin/docs` renders the embedded living Architecture, Database Schema, and User/Admin Screen Design Docs).
 2. **Two-Stage 2FA Session Issuance + Managed RBAC (`go-security`)**:
    - Step 1 (`POST /api/v1/auth/login`) verifies `argon2id` password and issues only a `2fa_pending` challenge (`auth_challenges`), offering **WebAuthn Passkey** assertion if enrolled or **Email OTP** (delivered via SMTP/Mailpit).
    - Step 2 (`POST /api/v1/auth/2fa/email` or `/api/v1/auth/2fa/passkey/verify`) upgrades to a full `httpOnly`, `SameSite=Lax` session + CSRF token.
    - Route + service guards evaluate the union of permissions granted through `user_roles -> role_permissions -> permissions`.
-3. **One Lifecycle Service Owns State Transitions & Department-Chain IDOR (Section 4)**:
-   - Domain rules live in `internal/workflow` and are unit-tested as pure domain logic before Echo handlers wrap them:
+3. **One Lifecycle Service Owns State Transitions & Department-Chain IDOR — Built via TDD (`go-testing`, `go-interfaces-and-design`)**:
+   - Domain rules live in `internal/workflow` (plus `internal/auth`, `internal/catalog`, `internal/opsdash`) behind small consumer-side interfaces so **TDD (`Red → Green → Refactor`) failing test cases and exhaustive boundary edge-case unit tests** run as pure in-memory Go tests (`t.Run` + `go-cmp`, `testing/synctest`, `testing.F`) before Echo handlers wrap them, complemented by **Vitest** unit tests in `web/` and `testcontainers-go` DB integration tests:
      - **Amount-threshold step evaluation** (`workflow_steps.min_amount_yen` as data).
      - **Strict self-resolution ban (`Q2=B`)**: any step resolving to `request.applicant_id` fails validation (`422`), requiring an explicit upper-manager assignment or manager request type.
      - **Return & Direct-Resume rule (`Q1=B`)**: returning (`差し戻し`) and rejecting (`却下`) both enforce a **proper substantive comment (`>= 10` trimmed characters)**; resubmitting a returned request resumes directly at the step that returned it unless an amount edit altered the chain structure.
@@ -43,7 +44,7 @@ flowchart LR
 4. **Navbar Notification Bar, Decided Print View, Audit CSV Export & Actionable System Manager Dashboard**:
    - Every workflow mutation atomically writes fine-grained `notifications` rows (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `watcher_added`, `delegation_updated`, `stale_reminder`) powering the persistent top-navbar Notification Bar + unread counter, alongside an `audit_events` row in the same `pgx` transaction.
    - Decided (`approved` / `rejected`) requests expose a dedicated A4 `@media print` 稟議書 view (`/requests/:id/print`) with formal 決裁欄 stamp grid and proxy attribution.
-   - Audit Explorer (`audit:read`) includes streaming **Audit CSV Export** (`GET /api/v1/admin/audit/export.csv`) with UTF-8 BOM, CSV formula-injection sanitisation (`go-security`), and self-audited `audit.exported_csv` logging.
+   - Audit Explorer (`audit:read`) includes streaming **Audit CSV Export** (`GET /api/v1/admin/audit-events/export.csv`) with UTF-8 BOM, CSV formula-injection sanitisation (`go-security`), and self-audited `audit.exported_csv` logging.
    - `/admin` (`internal/opsdash` + `AdminOperationalDashboard.vue`) aggregates live stalled/blocked steps, department & chain readiness warnings, departmental flow breakdown, 2FA/session controls, and direct operational actions (emergency delegation, immediate stale-reminder sweep, passkey reset, session revocation).
 
 ---
@@ -57,6 +58,15 @@ ringi/
 ├── api/
 │   └── openapi.yaml              # OpenAPI 3.1 contract -> web/src/api/schema.d.ts
 ├── aidlc-docs/                   # Living AIDLC state, audit trail, inception & unit docs
+├── docs/                         # Bilingual living design docs (//go:embed -> /admin/docs)
+│   ├── en/
+│   │   ├── architecture/         # Local + production topology diagrams & overall system flows
+│   │   ├── database/             # ER diagram + schema catalog (updated on every goose migration)
+│   │   └── screens/              # Screen design docs for user/ and admin/ sides
+│   └── jp/
+│       ├── architecture/
+│       ├── database/
+│       └── screens/
 ├── cmd/
 │   └── ringi/
 │       └── main.go               # Thin entrypoint: serve | migrate | seed-demo (explicit CLI)
@@ -83,9 +93,9 @@ ringi/
 │       └── views/                # Login2FA, AccountSecurityPasskeys, PendingDashboard, MyRequests, WatchedRequests,
 │                                 # DepartmentRequests, RequestDetail, RequestPrintView, RequestForm, Delegations,
 │                                 # Admin/OperationalDashboard, Admin/UsersRBAC, Admin/Departments,
-│                                 # Admin/RequestTypes, Admin/AuditExplorer (+ CSV export)
+│                                 # Admin/RequestTypes, Admin/AuditExplorer (+ CSV export), Admin/DesignDocsViewer
 ├── Dockerfile                    # Multi-stage Node -> Go (CGO_ENABLED=0) -> distroless:nonroot
-├── compose.yaml                  # app (:8080) + postgres:17-alpine (:5434) + mailpit (:8025 / :1025)
+├── compose.yaml                  # app (:8080) + postgres:17-alpine (:5434) + mailpit (:8025/:1025) + swagger-ui (:8081)
 ├── sqlc.yaml                     # sqlc v2 pointing schema at migrations/
 └── .golangci.yml                 # golangci-lint v2 quality gates
 ```

@@ -69,7 +69,7 @@ Personas referenced below are defined in [personas.md](personas.md):
    - `approver`: `steps:act_assigned`, `delegations:manage_own`, `requests:read_department_subordinates`
    - `workflow_admin`: `catalog:manage`, `departments:manage`
    - `auditor`: `audit:read`, `requests:read_all_submitted` (strictly read-only across departments; zero approval or mutation permissions)
-   - `admin`: `admin:dashboard`, `users:manage`, `users:manage_2fa`, `rbac:manage`, `catalog:manage`, `departments:manage`, `delegations:manage_any`, `jobs:trigger`, `audit:read`
+   - `admin`: `admin:dashboard`, `admin:docs`, `users:manage`, `users:manage_2fa`, `rbac:manage`, `catalog:manage`, `departments:manage`, `delegations:manage_any`, `jobs:trigger`, `audit:read`
 2. Admins with `rbac:manage` can create/edit custom roles, toggle role permissions, and assign multiple roles per user — preventing removal of `rbac:manage` from the last active admin.
 3. Every permission check is enforced server-side (`403 Forbidden`), and every RBAC change writes `admin.role_saved` / `admin.user_roles_updated` to `audit_events`.
 
@@ -335,7 +335,7 @@ Personas referenced below are defined in [personas.md](personas.md):
 **Acceptance Criteria:**
 1. PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `audit_events` blocks any mutation; zero `UPDATE`/`DELETE` queries exist on `audit_events` in `sqlc`.
 2. `auditor` role has read-only access across submitted requests and audit logs with zero write capabilities anywhere in the system.
-3. **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)**:
+3. **Audit CSV Export (`GET /api/v1/admin/audit-events/export.csv`)**:
    - Guarded by RBAC `audit:read` (`403 Forbidden` otherwise) and accepts the exact same query filters as the Audit Explorer (`department_id`, `request`, `actor_id`, `event_type`, `from`, `to`).
    - Streams RFC 4180 CSV (`Content-Type: text/csv; charset=utf-8` with UTF-8 BOM so Japanese Excel opens kanji cleanly without mojibake).
    - Sanitises cell values against **CSV formula injection** (`go-security`: neutralizing leading `=`, `+`, `-`, `@`, `\t`, `\r` in free-text metadata/titles).
@@ -351,3 +351,31 @@ Personas referenced below are defined in [personas.md](personas.md):
 **Acceptance Criteria:**
 1. Explicit CLI command only; refuses to run when `APP_ENV=production`.
 2. Seeds realistic multi-department data showcasing `>= ¥100,000` threshold routing, `returned` vs. proper-comment `rejected`, Watchers/CC （参考共有） across leave and purchase requests, Print-View-ready decided requests (`approved` & `rejected`), active `delegation`, `> 3 days` stalled items visible on both the Approver Dashboard and System Manager Operational Dashboard, populated navbar notification counts, and consistent `audit_events` ready for Audit CSV Export.
+
+---
+
+### US-24: Contract-First Per-Unit REST API & Docker-Hosted Swagger UI
+**As a** backend/frontend engineer or reviewer inspecting and testing Ringi unit by unit,  
+**I want** every capability to expose its own dedicated REST endpoint (`GET`, `POST`, `PUT`, `DELETE`) documented in `api/openapi.yaml` and hosted interactively via Swagger UI inside Docker Compose,  
+**So that** each unit's API surface can be reviewed, tried interactively in the browser, and type-checked end-to-end against the Vue SPA.
+
+**Acceptance Criteria:**
+1. `compose.yaml` runs a `swagger-ui` service (`:8081`) serving `api/openapi.yaml` live against the local `app` (`:8080`) with cookie + `X-CSRF-Token` support (`withCredentials: true`).
+2. Every resource and workflow capability has its own explicit endpoint using proper HTTP methods (`GET`, `POST`, `PUT`, `DELETE`) per [api-design.md](api-design.md) — with `audit_events` intentionally restricted to `GET` only.
+3. Each unit (`U1`–`U7`) updates `api/openapi.yaml` in the same PR as its handlers, regenerates `web/src/api/schema.d.ts` via `openapi-typescript`, and passes a CI OpenAPI/TypeScript drift check.
+
+---
+
+### US-25: Bilingual Living Design & Diagram Docs (`docs/en`, `docs/jp`) Accessible in the Admin Panel
+**As a** System Admin inspecting Ringi's architecture, database schema, and screen designs directly inside the Admin Panel,  
+**I want** living bilingual (`docs/jp/` and `docs/en/`) Architectural Diagrams (local + production topology & flows), Database Schema Diagrams (updated on every migration), and Screen Design Documents (both User side and Admin side) embedded in the binary and rendered inside `/admin/docs`,  
+**So that** the documentation and diagrams inside the running system never drift from the actual migrations, APIs, and screens.
+
+**Acceptance Criteria:**
+1. Every unit (`U1`–`U10`) maintains symmetric documents under `docs/en/` and `docs/jp/` covering:
+   - `architecture/` — overall local stack + production topology diagrams, component layout, and end-to-end flows.
+   - `database/` — complete `erDiagram`, table/column/index/FK specs, and append-only trigger definitions, **updated on every `goose` migration**.
+   - `screens/user/` & `screens/admin/` — screen design documents for **both User-facing and Admin-facing screens** (layout, states, actions, RBAC/IDOR rules).
+2. `docs/en/` and `docs/jp/` are embedded into the Go binary via `//go:embed` and served read-only via `GET /api/v1/admin/docs` and `GET /api/v1/admin/docs/{lang}/{category}/{slug}` (`admin:docs` RBAC guard, `fs.ValidPath` traversal-safe, `404` on unknown slugs).
+3. Inside the Admin Panel (`/admin/docs`), System Admins can browse categories, render Markdown + Mermaid diagrams cleanly in Ringi's design tokens, and toggle seamlessly between Japanese (`jp`) and English (`en`).
+4. CI verifies symmetric file parity between `docs/en/` and `docs/jp/`.

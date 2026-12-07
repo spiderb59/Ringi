@@ -39,14 +39,17 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 - **データベース**: PostgreSQL（`pgx` v5 + `sqlc`）、`//go:embed` でバイナリに埋め込む `goose` 連番・追記専用マイグレーション。ORM は使用しない。
 - **フロントエンド**: Vue 3 + Vite SPA を `//go:embed` で Go バイナリに統合し、単一バイナリで API と UI を配信する。`vue-i18n` により日本語（`ja`）をデフォルト、英語（`en`）を第 2 言語とする。
 - **認証・2FA・RBAC**: 同一オリジン `httpOnly` セッション Cookie + CSRF 保護、`argon2id` パスワード＋必須 2FA（ローカル Mailpit SMTP 経由の **メール OTP** または **WebAuthn パスキー**）、DB 管理型 RBAC ＋ 部門チェーン IDOR 防御。
-- **デリバリ**: マルチステージ Docker ビルド + `docker-compose` ローカル開発スタック（`app :8080` + `postgres :5434` + `mailpit :8025`）。
+- **スキーマ駆動 REST API と Docker Swagger UI**: すべての機能が専用の REST エンドポイント（`GET` / `POST` / `PUT` / `DELETE` — 監査ログは設計上 `GET` 専用）を持ち、ユニットごとに `api/openapi.yaml`（OpenAPI 3.1）を拡張して Docker 上の **Swagger UI（`:8081`）** で対話的に検証可能とし、`openapi-typescript` でフロントエンド型を自動生成する。
+- **デリバリ**: マルチステージ Docker ビルド + `docker-compose` ローカル開発スタック（`app :8080` + `postgres :5434` + `mailpit :8025` + `swagger-ui :8081`）。
 - **デザインシステム**: トークン駆動 UI — paper `#F6F2EA`、ink `#1C2321`、pine `#2F4A3C`、moss `#71835C`、vermillion `#D9481C`、sand `#E4DCC6`、フォントは `Fraunces`（見出し）、`Plus Jakarta Sans`（UI）、`IBM Plex Mono`（数値・データ）。グラデーション、グラスモーフィズム、汎用管理画面テンプレートを排し、状態を色だけで表現しない。
 
 ### 開発プロセス
 
 - **Inception ゲート付きフル AIDLC**: `aidlc-docs/` で状態・設計成果物・監査履歴を管理する AIDLC（AI-Driven Development Lifecycle）で開発する。Unit 0 は独立した Inception フェーズとし、日本の企業実務に即したペルソナとユーザーストーリーを著者自身がレビュー・編集して承認するまで、スキャフォールドや実装コードは一切書かない。
 - **スキル主導のエンジニアリング**: Go・バックエンド実装はすべて著者の [go-agent-skills](https://github.com/spiderb59/go-agent-skills)（`go-style-and-naming`、`go-error-handling`、`go-context`、`go-concurrency`、`go-http-production`、`go-echo`、`go-pgx-deep`、`go-sqlc-workflow`、`go-migrations-goose`、`go-postgres-testing`、`go-vue-spa-integration`、`go-docker-delivery`、`go-observability`、`go-quality-gates`、`go-security`、`go-config`、`go-logging`、`go-testing`、`go-project-layout`、`go-interfaces-and-design`）に従う。フロントエンドのトークン設計と UX／アクセシビリティ監査は著者のフロントエンドスキル群に従う。
+- **テスト駆動開発（TDD）とエッジケース単体テスト**: 各実装ユニット（`U1`〜`U9`）は `Red → Green → Refactor` の TDD で進め、実装前に失敗するテストを先に記述し、金額しきい値境界・認可／IDOR 境界・並行競合・不正入力などのエッジケースをテーブル駆動 Go 単体テスト（`t.Run` + `go-cmp`、`testing/synctest`、`testing.F`）および Vitest で網羅する。
 - **ブランチ／PR 規律**: `main` への直接コミットはこの初期ブートストラップのみとする。以降の全ユニット（`U0`〜`U10`）はユニットごとに 1 つのフィーチャーブランチと 1 つの Pull Request で進め、レビューとマージはすべて著者自身が行う。
+- **日英バイリンガル設計ドキュメント規律（`docs/jp` & `docs/en`）**: すべてのユニットで（1）アーキテクチャ図（ローカル開発構成＋本番想定構成と全体フロー）、（2）マイグレーションごとに更新するデータベーススキーマ図、（3）ユーザー側・管理者側双方の画面設計書を日本語（`docs/jp/`）・英語（`docs/en/`）の両方で維持し、`//go:embed` でバイナリに埋め込んで管理画面内（`/admin/docs`）から直接閲覧可能とする。
 
 ## ロードマップ
 

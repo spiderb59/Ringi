@@ -4,9 +4,9 @@ These decisions combine the fixed product stack (Prompt Section 2–4), the auth
 
 ---
 
-## ADR-001: Echo v5 + Single-Binary Embedded Vue 3 SPA (`:8080` / Postgres `:5434` / Mailpit `:8025`)
+## ADR-001: Echo v5 + Single-Binary Embedded Vue 3 SPA (`:8080` / Postgres `:5434` / Mailpit `:8025` / Swagger UI `:8081`)
 - **Status**: Accepted (`Q4=B`)
-- **Decision**: Serve `/api/v1/*` and the compiled Vue 3 + Vite SPA from one static Go binary using `github.com/labstack/echo/v5` (`*echo.Context`, `StartConfig` + explicit 4 `http.Server` timeouts) and `//go:embed`. Unknown `/api/*` paths return JSON `404`; non-API paths fall back to `index.html`. Local `compose.yaml` binds App `:8080`, PostgreSQL `:5434`, and Mailpit `:8025` (UI) / `:1025` (SMTP).
+- **Decision**: Serve `/api/v1/*` and the compiled Vue 3 + Vite SPA from one static Go binary using `github.com/labstack/echo/v5` (`*echo.Context`, `StartConfig` + explicit 4 `http.Server` timeouts) and `//go:embed`. Unknown `/api/*` paths return JSON `404`; non-API paths fall back to `index.html`. Local `compose.yaml` binds App `:8080`, PostgreSQL `:5434`, Mailpit `:8025` (UI) / `:1025` (SMTP), and Swagger UI `:8081`.
 - **Rationale**: Same-origin deployment avoids cross-origin cookie headaches (`go-vue-spa-integration`), and host port `:5434` avoids clashing with other local Postgres stacks.
 
 ## ADR-002: `pgx/v5` + `sqlc` + Embedded `goose` Migrations (Zero ORM)
@@ -61,6 +61,21 @@ These decisions combine the fixed product stack (Prompt Section 2–4), the auth
 - **Decision**:
   1. **Watchers / CC (`request_watchers`)**: Allow applicants and authorised chain managers/approvers on a request to copy colleagues in read-only mode. Watchers gain visibility and `watcher_added` / outcome notifications only once `status <> 'draft'`, hold zero step-decision privileges, appear in a **"Shared with Me （参考共有）"** tab, and are audited on add/remove.
   2. **Print View of Decided Requests (`/requests/:id/print`)**: Provide a dedicated Vue view + `@media print` A4 stylesheet for `approved` and `rejected` requests (formal 稟議書 header, 決裁欄 approval stamp grid with proxy attribution, structured fields, and full decision/rejection comments, zero UI chrome).
-  3. **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)**: Stream RFC 4180 CSV honoring all Audit Explorer filters, emit UTF-8 BOM for Japanese Excel compatibility, neutralise leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) per `go-security`, guard via RBAC `audit:read`, and self-audit every export (`audit.exported_csv`).
+  3. **Audit CSV Export (`GET /api/v1/admin/audit-events/export.csv`)**: Stream RFC 4180 CSV honoring all Audit Explorer filters, emit UTF-8 BOM for Japanese Excel compatibility, neutralise leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) per `go-security`, guard via RBAC `audit:read`, and self-audit every export (`audit.exported_csv`).
 - **Rationale**: Completes daily Japanese corporate collaboration (参考共有), paper/PDF binder filing of decided 稟議書 sheets, and auditor workpaper handoff with minimal, cohesive surface area.
+
+## ADR-011: Contract-First Per-Unit REST API Design (`api/openapi.yaml`) & Docker-Hosted Swagger UI
+- **Status**: Accepted
+- **Decision**: Design every resource and workflow capability with its own dedicated RESTful endpoint across `GET`, `POST`, `PUT`, and `DELETE` ([api-design.md](api-design.md) — with `audit_events` strictly `GET`-only), expand `api/openapi.yaml` (OpenAPI 3.1) unit by unit (`U1`–`U7`), host **`swaggerapi/swagger-ui` in Docker (`:8081`)** mounting `api/openapi.yaml` live with cookie/CSRF auth enabled, and enforce `openapi-typescript` client schema drift checks in CI.
+- **Rationale**: Makes every unit's API independently reviewable, interactively testable in Swagger UI during review, and compile-time synchronized between Echo v5 handlers and Vue 3 TypeScript views.
+
+## ADR-012: Bilingual Living Design & Diagram Docs (`docs/en/`, `docs/jp/`) Embedded in Admin Panel
+- **Status**: Accepted
+- **Decision**: Maintain three mandatory bilingual design & diagram sets in lockstep under `docs/en/` and `docs/jp/` across every unit: **(1) Architectural Diagrams** (`local` Docker topology + `production` deployment topology, diagrams, and end-to-end flows), **(2) Database Schema** (`erDiagram` + table/trigger specs updated on **every** `goose` migration), and **(3) Screen Design Documents** for **both User side and Admin side**. Embed `docs/en/` and `docs/jp/` into the Go binary via `//go:embed`, expose them read-only under `/admin/docs` (`GET /api/v1/admin/docs/...`, guarded by `admin:docs`), and enforce `docs/en` ↔ `docs/jp` file parity in CI.
+- **Rationale**: Keeps architectural, schema, and UX documentation synchronized with the running binary rather than rotting in external wikis, and lets the System Admin inspect live EN/JP system diagrams directly inside the Admin Panel.
+
+## ADR-013: Strict Test-Driven Development (`Red → Green → Refactor`) & Edge-Case Unit Testing
+- **Status**: Accepted (`D7`, `go-testing`, `go-interfaces-and-design`)
+- **Decision**: Enforce **TDD** across every construction unit (`U1`–`U9`): write failing tests first (`Red`), implement the minimal code to pass (`Green`), and refactor (`Refactor`). Decouple domain packages (`internal/auth`, `internal/org`, `internal/catalog`, `internal/workflow`, `internal/notify`, `internal/opsdash`, `internal/audit`) via small consumer-side interfaces (`1`–`2` methods) so pure table-driven `t.Run` unit tests (`google/go-cmp`) exercise **all boundary conditions and adversarial edge cases** (`¥99,999` vs `¥100,000`, `< 10` rune rejection comments, `Q1=B` amount-changed resubmissions, `Q2=B` self-resolution, cross-department/peer/subordinate IDOR, OTP expiry/lockout, delegation window boundaries, CSV formula injection, `testing/synctest` scheduler shutdown) in milliseconds before wiring HTTP handlers or `testcontainers-go` PostgreSQL tests, paired with **Vitest** unit tests in `web/src/`.
+- **Rationale**: Catches subtle authorization, currency-threshold, and state-machine regressions by design rather than treating tests as an after-the-fact coverage chore.
 
