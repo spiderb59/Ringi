@@ -1,0 +1,13 @@
+{
+  "app": {
+    "name": "Ringi",
+    "subtitle": "稟議・承認ワークフローエンジン",
+    "skeletonReady": "稼働中",
+    "skeletonLoading": "確認中",
+    "skeletonOffline": "API 未接続",
+    "productField": "プロダクト",
+    "versionField": "バージョン",
+    "defaultLocaleField": "既定ロケール",
+    "localeLabel": "言語"
+  }
+}

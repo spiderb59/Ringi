@@ -1,0 +1,13 @@
+{
+  "app": {
+    "name": "Ringi",
+    "subtitle": "Approval Workflow Engine",
+    "skeletonReady": "Operational",
+    "skeletonLoading": "Checking",
+    "skeletonOffline": "API Offline",
+    "productField": "Product",
+    "versionField": "Version",
+    "defaultLocaleField": "Default Locale",
+    "localeLabel": "Language"
+  }
+}

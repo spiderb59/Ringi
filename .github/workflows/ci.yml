@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run mechanical Go skill checks (gofmt, Go version sync, stored ctx)
+        run: |
+          test -z "$(gofmt -l .)"
+          python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
+          python3 .agents/skills/go-context/scripts/check_ctx.py .
+
+      - name: Frontend token audit, typecheck, Vitest, OpenAPI drift, and build
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint:tokens
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+          npm run types:check
+          npm test
+          npm run build
+
+      - name: Check sqlc vet and generated code drift
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 vet
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+          git diff --exit-code internal/store/dbgen
+
+      - name: Go vet, race tests, and govulncheck
+        run: |
+          go vet ./...
+          go test -race ./...
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - name: golangci-lint (curated v2 ruleset)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
+      - name: Check bilingual docs parity (docs/en vs docs/jp)
+        run: |
+          diff -rq <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)

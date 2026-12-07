@@ -27,5 +27,18 @@
   9. **Standing Bilingual Design & Diagram Docs Rule (`docs/en/` & `docs/jp/` + `/admin/docs`)**: Added Process Discipline Rule #7 requiring every unit to create/update bilingual (`docs/en` & `docs/jp`) Architectural Diagrams (local + production topology & flows), Database Schema Diagrams (updated per migration), and Screen Design Documents (both User and Admin sides), embedded via `//go:embed` and accessible read-only inside the Admin Panel (`/admin/docs`).
   10. **Standing TDD (`Red → Green → Refactor`) & Edge-Case Unit Testing Rule**: Added Process Discipline Rule #8, per-unit failing-test & boundary edge-case outlines across `U1`–`U9` in `unit-of-work.md`, `NFR-9` in `requirements.md`, and `ADR-013` in `decisions.md`.
   11. **Applicant Withdrawal （取り下げ） Amendment (`unit/0-inception`)**: Added `US-13B`, `requirements.md` `withdrawn` terminal state rule, `ADR-014`, `components.md` enums/audit/notification updates, `unit-of-work.md` U4 `Withdraw` scope & edge-case tests, and `POST /api/v1/requests/{requestId}/withdraw` in `api-design.md`.
+
+## 2026-12-07T19:57:00+09:00 — Gate 0 Approved & Unit 1 Scaffold Completed (`unit/1-scaffold`)
+- Pulled `origin/main` (with Unit 0 PR merged) and created `unit/1-scaffold`.
+- Installed all 20 Go skills (`spiderb59/go-agent-skills`) and 5 frontend skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling` from `spiderb59/kafal-kids`) into `.agents/skills/`.
+- Built Unit 1 walking skeleton via TDD (`go vet ./...`, `go test -race ./...`, `vitest run`, `vue-tsc --noEmit`, `vite build` all passing):
+  - `cmd/ringi/main.go`, `internal/config`, `internal/store`, `internal/httpapi` (Echo v5 + `//go:embed` SPA + `/healthz` + `/readyz` + `/api/v1/meta`).
+  - `migrations/00001_init_system_meta.sql` + `sqlc.yaml` v2 + `api/openapi.yaml` + `web/src/api/schema.d.ts`.
+  - `web/` Vue 3 + Vite + `vue-i18n` (`ja` default, `en` secondary) + 3-tier CSS tokens (`paper`, `ink`, `pine`, `moss`, `vermillion`, `sand`).
+  - `Dockerfile`, `compose.yaml` (`app :8080`, `postgres :5434`, `mailpit :8025/:1025`, `swagger-ui :8081`), `Makefile`, `.golangci.yml`, `.github/workflows/ci.yml`.
+  - Bilingual `docs/en/` and `docs/jp/` foundation.
+- **2026-12-08T06:21:00+09:00 — Unit 1 Skill-Compliance Audit**:
+  - Audited `unit/1-scaffold` line-by-line against all installed skills and ran mechanical checkers (`check_go_version.py`, `check_ctx.py`, `validate-tokens.cjs`).
+  - Synchronized Go 1.26 across `go.mod`, `Dockerfile`, and `ci.yml` (`go-version-file: go.mod`); aligned `.golangci.yml` to the exact curated 11-linter v2 set; enforced `recover -> request-id -> logging -> timeout` + 1 MiB `BodyLimit` + dev-only `:8081` Swagger CORS in Echo v5 (`echo.StatusCode(err)` mapping); wired `pgxpool.ParseConfig` pool sizing (`MaxConns`, `MaxConnLifetime`) and `-X main.version` stamping in `cmd/ringi/main.go`; upgraded `web/src/styles/tokens.css` to a full 3-layer (`primitive -> semantic -> component`) token architecture (`validate-tokens.cjs`: 0 violations) and wired OpenAPI-typed `fetchSystemMeta()` into `App.vue`.
 - Recorded author's answers in `aidlc-docs/inception/inception-questions.md`: **`Q1=B`** (direct resume at returning step unless amount edit changed chain structure), **`Q2=B`** (strict ban on resolving steps to `applicant_id`), **`Q3=A`** (3 built-in org role targets + named users), **`Q4=B`** (`:8080` App, `:5434` Postgres, Mailpit `:8025`/`:1025`).
 - **Status**: Opening Unit 0 Pull Request (`unit/0-inception` → `main`) and **stopping hard at Gate 0**. Zero scaffolding or application code written. Awaiting author PR review and merge.

@@ -55,7 +55,7 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 
 - [x] **Bootstrap** — 空リポジトリ作成、MIT `LICENSE`、`.gitignore`、計画版 `README.md` / `README.ja.md` を `main` に配置。
 - [x] **U0** — Inception パック（ペルソナ、ユーザーストーリー、受入基準、非機能要件、アーキテクチャ概要、エンティティモデル案、v1 スコープ境界）。著者承認までハードストップ。
-- [ ] **U1** — スキャフォールド：`go-project-layout` に準拠した構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド）、`docker-compose`、埋め込み SPA スケルトン、`goose` + `sqlc` の Walking Skeleton。
+- [x] **U1** — スキャフォールド：`go-project-layout` に準拠した構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド）、`docker-compose`、埋め込み SPA スケルトン、`goose` + `sqlc` の Walking Skeleton。
 - [ ] **U2** — 認証、ユーザー、ロール、管理者向けユーザー管理。
 - [ ] **U3** — 申請種別＋承認ルート設定（管理画面）、データとしての金額しきい値ルール。
 - [ ] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻しサービス（単体テスト済）＋ HTTP API ハンドラ。
@@ -68,7 +68,7 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 
 ## ステータス
 
-Status: Unit 0 (Inception) complete — `aidlc-docs/inception/` approved. Next: Unit 1 scaffold.（Unit 0 Inception 完了 — 次フェーズ：Unit 1 スキャフォールド）
+Status: Unit 1 (Scaffold) complete — `unit/1-scaffold` PR open. Next: Unit 2.（Unit 1 スキャフォールド完了 — 次フェーズ：Unit 2 認証・2FA・ユーザー・RBAC）
 
 ## 著者について
 

@@ -55,7 +55,7 @@ Ringi replaces ad-hoc email and spreadsheet routing with an explicit, auditable 
 
 - [x] **Bootstrap** — Blank repository, MIT `LICENSE`, `.gitignore`, and planning `README.md` / `README.ja.md` on `main`.
 - [x] **U0** — Inception pack (personas, user stories, acceptance criteria, NFRs, architecture sketch, entity model draft, v1 scope line). Hard stop for author approval.
-- [ ] **U1** — Scaffold: progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build), `docker-compose`, embedded SPA skeleton, `goose` + `sqlc` end-to-end walking skeleton.
+- [x] **U1** — Scaffold: progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build), `docker-compose`, embedded SPA skeleton, `goose` + `sqlc` end-to-end walking skeleton.
 - [ ] **U2** — Auth, users, roles, and admin user management.
 - [ ] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data.
 - [ ] **U4** — Lifecycle core: submit → step engine → approve / reject / return service with unit tests, plus HTTP API handlers.
@@ -68,7 +68,7 @@ Ringi replaces ad-hoc email and spreadsheet routing with an explicit, auditable 
 
 ## Status
 
-Status: Unit 0 (Inception) complete — `aidlc-docs/inception/` approved. Next: Unit 1 scaffold.
+Status: Unit 1 (Scaffold) complete — `unit/1-scaffold` PR open. Next: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC).
 
 ## Author
 

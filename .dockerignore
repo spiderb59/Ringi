@@ -1,0 +1,6 @@
+.git
+.env
+tmp/
+web/node_modules/
+web/dist/
+*.out

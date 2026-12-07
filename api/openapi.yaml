@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: Ringi API
+  version: 0.1.0
+  description: Approval workflow engine (稟議システム) REST API
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /readyz:
+    get:
+      summary: Readiness probe
+      operationId: getReadyz
+      responses:
+        "200":
+          description: Service and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/meta:
+    get:
+      summary: System metadata (walking skeleton)
+      operationId: getMeta
+      responses:
+        "200":
+          description: System metadata from PostgreSQL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+    MetaResponse:
+      type: object
+      required: [product_name, version, default_locale]
+      properties:
+        product_name:
+          type: string
+          example: Ringi
+        version:
+          type: string
+          example: dev
+        default_locale:
+          type: string
+          example: ja
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string

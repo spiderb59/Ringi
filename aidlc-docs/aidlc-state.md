@@ -2,8 +2,8 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **INCEPTION — Unit 0 (HARD STOP: Awaiting Author PR Review & Merge)**
-- **Active Branch**: `unit/0-inception`
+- **Current Phase**: **CONSTRUCTION — Unit 1 Complete (PR Open, Awaiting Author Review)**
+- **Active Branch**: `unit/1-scaffold`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`)
 
 ## Branch & Gate Discipline
@@ -23,8 +23,8 @@
 
 - [x] **Bootstrap (`main`)** — Public repo verified, MIT `LICENSE`, Go + Node `.gitignore`, bilingual planning `README.md` / `README.ja.md` pushed to `main` (`124ada5`).
 - [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-25` + `US-13B` applicant withdrawal 取り下げ), `requirements.md` (`NFR-1`–`NFR-10`), `api-design.md` (per-unit REST API catalog + Docker Swagger UI spec), `components.md`, `decisions.md` (`ADR-001`–`ADR-014`), `unit-of-work.md` (incl. `docs/en` & `docs/jp` diagram rule + per-unit TDD & edge-case UTs), and `inception-questions.md` (answered by author).
-- [ ] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
-- [ ] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`)
+- [x] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
+- [x] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`) — Installed 20 Go + 5 frontend skills, Go layout (`cmd/ringi`, `internal/{config,store,httpapi}`), `goose` + `pgx/v5` + `sqlc` config, `api/openapi.yaml` + `openapi-typescript`, Vue 3 + Vite + `vue-i18n` + CSS tokens, `Dockerfile`, `compose.yaml` (`app`, `postgres :5434`, `mailpit`, `swagger-ui :8081`), CI, and `docs/{en,jp}` foundation.
 - [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac`)
 - [ ] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains`)
 - [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Dept-Chain IDOR)** (`unit/4-lifecycle-core`)
