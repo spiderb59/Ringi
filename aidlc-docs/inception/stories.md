@@ -222,6 +222,25 @@ Personas referenced below are defined in [personas.md](personas.md):
 
 ---
 
+### US-13B: Applicant Withdrawal of a Submitted Request （取り下げ）
+**As an** applicant,  
+**I want** to withdraw my own submitted request while it is still in review,  
+**So that** a request I no longer need does not consume approvers' time or end in a rejection that was never a judgement on its merits.
+
+**Acceptance Criteria:**
+1. Withdrawal is available **only** to the request's own `applicant_id` (`404 Not Found` on any other user), **only** while `requests.status = 'in_review'` (submitted and under review). Requests in a final decided state (`approved`, `rejected`, or already `withdrawn`) cannot be withdrawn (`409 Conflict`). Unsubmitted `draft` requests are out of scope for withdrawal — they are simply deleted (`DELETE /api/v1/requests/{requestId}`).
+2. Withdrawing requires a short written reason following the same proper-comment discipline as reject/return (`>= 10` trimmed characters; `422 Unprocessable Entity` if blank or shorter) — the reason is permanently part of the record.
+3. On withdrawal:
+   - The currently `active` `step_instance` is marked `withdrawn` (`acted_at = now()`, `acted_by_id = applicant_id`, `comment = reason`).
+   - All downstream `queued` steps in the current cycle are marked `cancelled`.
+   - `requests.status` transitions to `withdrawn` (terminal, `completed_at = now()`).
+   - The request immediately leaves every approver's Pending-Approvals Dashboard.
+   - `request.withdrawn` (actor = applicant, reason attached) is appended atomically to `audit_events`.
+4. The current active step's assignee (and active delegate, if any) and all **Watchers / CC** receive an in-app `request_withdrawn` notification in their **Navbar Notification Bar**.
+5. A `withdrawn` request is terminal and read-only: it **cannot** be edited or resubmitted. Needing the approval again requires creating a new request (**withdrawal is NOT a return** — 差し戻し resumes, 取り下げ ends).
+
+---
+
 ### US-14: Department-Chain & Workflow-Scoped Request Comments
 **As an** authorised participant on a submitted request,  
 **I want** to post timestamped comments on the request timeline that notify involved participants in their navbar notification bar,  

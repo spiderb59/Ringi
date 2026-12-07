@@ -22,7 +22,7 @@
 ## Stage & Unit Checklist
 
 - [x] **Bootstrap (`main`)** — Public repo verified, MIT `LICENSE`, Go + Node `.gitignore`, bilingual planning `README.md` / `README.ja.md` pushed to `main` (`124ada5`).
-- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-25`), `requirements.md` (`NFR-1`–`NFR-10`), `api-design.md` (per-unit REST API catalog + Docker Swagger UI spec), `components.md`, `decisions.md` (`ADR-001`–`ADR-013`), `unit-of-work.md` (incl. `docs/en` & `docs/jp` diagram rule + per-unit TDD & edge-case UTs), and `inception-questions.md` (answered by author).
+- [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-25` + `US-13B` applicant withdrawal 取り下げ), `requirements.md` (`NFR-1`–`NFR-10`), `api-design.md` (per-unit REST API catalog + Docker Swagger UI spec), `components.md`, `decisions.md` (`ADR-001`–`ADR-014`), `unit-of-work.md` (incl. `docs/en` & `docs/jp` diagram rule + per-unit TDD & edge-case UTs), and `inception-questions.md` (answered by author).
 - [ ] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
 - [ ] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`)
 - [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac`)

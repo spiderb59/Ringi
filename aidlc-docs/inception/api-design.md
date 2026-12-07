@@ -134,6 +134,7 @@
 | `DELETE` | `/api/v1/requests/{requestId}` | Owner IDOR (`applicant_id`) | Delete unsubmitted `draft` request (`409` once submitted). |
 | `POST` | `/api/v1/requests/{requestId}/submit` | Owner IDOR (`applicant_id`) | Submit `draft` → instantiate resolved chain (`min_amount_yen`, `Q2=B`) and activate Step 1. |
 | `POST` | `/api/v1/requests/{requestId}/resubmit` | Owner IDOR (`applicant_id`) | Resubmit edited `returned` request → increment cycle and resume directly at returning step (`Q1=B`, unless amount edit changed chain structure). |
+| `POST` | `/api/v1/requests/{requestId}/withdraw` | Owner IDOR (`applicant_id`) | Withdraw own `in_review` request (`reason >= 10` trimmed chars required) → terminal `withdrawn` status, cancels queued steps, notifies active approver + watchers. |
 | `GET` | `/api/v1/requests/{requestId}/print` | Dept/Workflow/Watcher IDOR | Formal decided 稟議書 print payload (`status IN ('approved', 'rejected')`, 決裁欄 seal grid + proxy attribution). |
 
 #### 4.3 Step Actions

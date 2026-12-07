@@ -192,7 +192,7 @@ erDiagram
   - `department_id UUID NOT NULL REFERENCES departments(id)` (snapshotted from applicant's department for deterministic department-chain IDOR & audit filtering)
   - `title TEXT NOT NULL`, `amount_yen BIGINT NULL CHECK (amount_yen IS NULL OR amount_yen >= 0)`, `reason TEXT NOT NULL`
   - `details JSONB NOT NULL DEFAULT '{}'`
-  - `status TEXT NOT NULL CHECK (status IN ('draft', 'in_review', 'returned', 'approved', 'rejected'))`
+  - `status TEXT NOT NULL CHECK (status IN ('draft', 'in_review', 'returned', 'approved', 'rejected', 'withdrawn'))`
   - `current_cycle INT NOT NULL DEFAULT 1`, `current_step_position INT NULL`, `returned_from_position INT NULL` (supports Gate 0 `Q1=B` direct resume at the step that returned the request!)
   - `submitted_at TIMESTAMPTZ NULL`, `completed_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`
 - **`step_instances`**
@@ -202,9 +202,9 @@ erDiagram
   - `assignee_id UUID NOT NULL REFERENCES users(id)` (`CHECK` / service rule: `assignee_id <> request.applicant_id` per `Q2=B`)
   - `acted_by_id UUID NULL REFERENCES users(id)`
   - `delegation_id UUID NULL REFERENCES delegations(id)`, `on_behalf_of_id UUID NULL REFERENCES users(id)`
-  - `status TEXT NOT NULL CHECK (status IN ('queued', 'active', 'approved', 'returned', 'rejected', 'cancelled', 'carried_forward'))` (`carried_forward` cleanly marks upstream steps preserved when resuming directly at `returned_from_position` per `Q1=B`!)
+  - `status TEXT NOT NULL CHECK (status IN ('queued', 'active', 'approved', 'returned', 'rejected', 'withdrawn', 'cancelled', 'carried_forward'))` (`carried_forward` cleanly marks upstream steps preserved when resuming directly at `returned_from_position` per `Q1=B`!)
   - `activated_at TIMESTAMPTZ NULL`, `acted_at TIMESTAMPTZ NULL`, `reminded_at TIMESTAMPTZ NULL`
-  - `comment TEXT NULL` — **DB & Domain Check**: `status NOT IN ('returned', 'rejected') OR char_length(btrim(comment)) >= 10` (guarantees a proper substantive comment on every rejection and return!).
+  - `comment TEXT NULL` — **DB & Domain Check**: `status NOT IN ('returned', 'rejected', 'withdrawn') OR char_length(btrim(comment)) >= 10` (guarantees a proper substantive comment on every rejection, return, and withdrawal!).
 - **`request_watchers`** *(Watchers / CC — 参考共有)*
   - `(request_id UUID REFERENCES requests(id) ON DELETE CASCADE, user_id UUID REFERENCES users(id))` composite PK
   - `added_by_id UUID NOT NULL REFERENCES users(id)`, `created_at TIMESTAMPTZ NOT NULL`
@@ -220,7 +220,7 @@ erDiagram
   - `reason TEXT NOT NULL DEFAULT ''`, `revoked_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL`
 - **`notifications`** *(Feeds Persistent Navbar Notification Bar & Live Unread Count)*
   - `id UUID PK`, `recipient_id UUID NOT NULL REFERENCES users(id)`
-  - `kind TEXT NOT NULL CHECK (kind IN ('step_assigned', 'request_resubmitted', 'step_progressed', 'request_approved', 'request_returned', 'request_rejected', 'comment_added', 'watcher_added', 'delegation_updated', 'stale_reminder'))`
+  - `kind TEXT NOT NULL CHECK (kind IN ('step_assigned', 'request_resubmitted', 'step_progressed', 'request_approved', 'request_returned', 'request_rejected', 'request_withdrawn', 'comment_added', 'watcher_added', 'delegation_updated', 'stale_reminder'))`
   - `request_id UUID NULL REFERENCES requests(id)`, `delegation_id UUID NULL REFERENCES delegations(id)`, `actor_id UUID NULL REFERENCES users(id)`
   - `payload JSONB NOT NULL DEFAULT '{}'` (request number, localized step label, actor name, department, comment excerpt)
   - `read_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL` (indexed on `(recipient_id, read_at, created_at DESC)` for `< 10 ms` navbar unread count + drawer load).
@@ -230,7 +230,7 @@ erDiagram
   - `actor_kind TEXT NOT NULL CHECK (actor_kind IN ('user', 'system'))`
   - `actor_id UUID NULL REFERENCES users(id)`, `on_behalf_of_id UUID NULL REFERENCES users(id)`
   - `department_id UUID NULL REFERENCES departments(id)` (indexed for department-scoped audit inspection)
-  - `event_type TEXT NOT NULL`, `entity_type TEXT NOT NULL`, `entity_id UUID NOT NULL`
+  - `event_type TEXT NOT NULL` (includes `request.withdrawn` with `actor_id = applicant_id` and `reason` in `metadata`), `entity_type TEXT NOT NULL`, `entity_id UUID NOT NULL`
   - `request_id UUID NULL REFERENCES requests(id)`
   - `metadata JSONB NOT NULL DEFAULT '{}'`
   - **Database Trigger**: `BEFORE UPDATE OR DELETE ON audit_events FOR EACH ROW EXECUTE FUNCTION forbid_audit_events_mutation()`.
