@@ -117,9 +117,24 @@ make test-e2e
 # 全 3 層のテストを一括実行
 make test-all
 
-# スキル・品質ゲート（gofmt、Go バージョン同期、struct 内 ctx 検査、CSS トークン監査、go vet、vue-tsc）
+# コミット後・プッシュ前の必須 lint ゲート（gofmt -> go vet -> golangci-lint v2 -> go test -short -race -> docs 整合 -> トークン監査 -> vue-tsc -> Vitest）
 make lint
+
+# Go 標準ライブラリ・依存モジュールの脆弱性スキャン（govulncheck）
+make vulncheck
 ```
+
+### 必須 Lint ゲートとバージョン管理された Pre-Push フック
+
+クローン後に一度、Git の `pre-push` フックを有効化する：
+
+```bash
+make hooks
+```
+
+- `make hooks` は `scripts/hooks/pre-push` に実行権限を付与し、`git config core.hooksPath scripts/hooks` を設定する。
+- すべての `git push` 実行時に自動で `make lint` が走り、1 件でも違反があればプッシュを遮断する。
+- 分割コミット（Installment）開発では **すべてのコミット直後** にも `make lint` を実行する。失敗した場合は次のチャンクへ進まず、リンタ設定を緩めることなく独立した `fix(lint): ...` コミットで修正する。
 
 ### コード生成コマンド
 

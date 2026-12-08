@@ -117,9 +117,24 @@ make test-e2e
 # Run all three layers sequentially
 make test-all
 
-# Mechanical skill & quality gates (gofmt, Go version sync, ctx-in-struct check, CSS token audit, go vet, vue-tsc)
+# Full pre-push & post-commit lint gate (gofmt -> go vet -> golangci-lint v2 -> go test -short -race -> docs parity -> tokens -> vue-tsc -> Vitest)
 make lint
+
+# Run Go stdlib + module vulnerability scan (govulncheck)
+make vulncheck
 ```
+
+### Mandatory Lint Gate & Versioned Pre-Push Hook
+
+Install the versioned Git pre-push hook once per clone:
+
+```bash
+make hooks
+```
+
+- `make hooks` marks `scripts/hooks/pre-push` executable and configures `git config core.hooksPath scripts/hooks`.
+- Every `git push` automatically runs `make lint` and blocks the push on any failure.
+- During installment development, `make lint` is also executed after **every** commit; any lint failure stops the sequence and is fixed in its own `fix(lint): ...` commit (never bundled into the next chunk and never silenced by weakening a linter rule).
 
 ### Code Generation Helpers
 

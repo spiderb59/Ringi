@@ -13,3 +13,10 @@ Before starting **and** before finishing any unit (`U1`–`U10`), read and verif
 5. **Strict TDD (`Red → Green → Refactor`)**: Write failing test cases first (`*_test.go`, `*.spec.ts`) covering boundary and adversarial edge cases before implementation.
 6. **Skills Compliance**: Follow `.agents/skills/go-*` and `.agents/skills/{design-system,ui-ux-pro-max,design,brand,ui-styling}` throughout.
 7. **AIDLC Tracking**: Update `aidlc-docs/aidlc-state.md`, `aidlc-docs/audit.md`, `README.md`, and `README.ja.md` in every unit.
+8. **Installment Feeding Order**: Start every unit with the `chore(skills)` audit/vendor step (only missing governing skills), then execute numbered single-concern chunks (`U<N>-C1`, `U<N>-C2`, ...) from `aidlc-docs/inception/unit-of-work.md` in order.
+
+## Lint Gate
+
+- **Mandatory after every installment commit**: Immediately after EVERY installment commit, run `make lint` and record the green result before starting the next chunk.
+- **Stop-the-line failure policy**: A failing `make lint` stops the chunk sequence immediately and MUST be fixed in its own dedicated `fix(lint): ...` commit — **never** bundled into the next chunk, **never** skipped, and **never** silenced by weakening a linter rule, threshold, or exclusion.
+- **Enforced pre-push hook**: Versioned Git pre-push hook at `scripts/hooks/pre-push` (installed via `make hooks`, setting `git config core.hooksPath scripts/hooks`) runs `make lint` and blocks any push on failure. Never bypass with `--no-verify`.

@@ -1,10 +1,16 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
+.PHONY: hooks env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
 	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills
 
 DEV_COMPOSE := docker compose --env-file .env.local
 QA_COMPOSE := docker compose -p ringi-qa -f compose.qa.yaml --env-file .env.qa
+
+# Install versioned Git hooks (runs `make lint` on pre-push)
+hooks:
+	chmod +x scripts/hooks/pre-push
+	git config core.hooksPath scripts/hooks
+	@echo "Installed git hooks (core.hooksPath=scripts/hooks)"
 
 # Initialize gitignored .env.local and .env.qa from *.example and generate 256-bit SESSION_SECRET keys
 env-init:
@@ -88,10 +94,16 @@ check-skills:
 	diff -u <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
 	cd web && npm run lint:tokens
 
-lint: check-skills
+# Enforces go-quality-gates strict sequence: gofmt -> go vet -> golangci-lint -> go test -race (+ bilingual & web gates)
+lint:
+	test -z "$$(gofmt -l .)"
+	python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
+	python3 .agents/skills/go-context/scripts/check_ctx.py .
 	go vet ./...
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
-	cd web && npm run types:check
+	go test -short -race ./...
+	diff -u <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
+	cd web && npm run lint:tokens && npm run types:check && npm test
 
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
