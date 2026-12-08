@@ -1,6 +1,10 @@
 .git
 .env
+.env.*
 tmp/
 web/node_modules/
 web/dist/
+web/.env.local
+web/playwright-report/
+web/test-results/
 *.out

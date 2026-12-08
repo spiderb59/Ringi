@@ -1,10 +1,83 @@
-.PHONY: up down test lint build gen-api sqlc check-skills
+.PHONY: env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
+	test test-unit test-endpoint test-e2e test-all lint build gen-api sqlc check-skills
 
-up:
-	docker compose up -d postgres mailpit swagger-ui
+DEV_COMPOSE := docker compose --env-file .env.local
+QA_COMPOSE := docker compose -p ringi-qa -f compose.qa.yaml --env-file .env.qa
+
+# Initialize gitignored .env.local and .env.qa from *.example and generate 256-bit SESSION_SECRET keys
+env-init:
+	@for pair in ".env.example:.env.local" ".env.qa.example:.env.qa"; do \
+		src=$${pair%%:*}; dst=$${pair##*:}; \
+		[ -f "$$dst" ] || cp "$$src" "$$dst"; \
+		if grep -q "placeholder-secret" "$$dst"; then \
+			secret=$$(openssl rand -hex 32); \
+			sed -i.bak "s/^SESSION_SECRET=.*/SESSION_SECRET=$$secret/" "$$dst" && rm -f "$$dst.bak"; \
+			echo "Generated 256-bit SESSION_SECRET in $$dst"; \
+		fi; \
+	done
+
+# Dev stack (:8080 app, :5434 postgres, :8025 mailpit, :8081 shared swagger-ui)
+up: env-init
+	$(DEV_COMPOSE) up -d --build
 
 down:
-	docker compose down
+	@if [ -f .env.local ]; then $(DEV_COMPOSE) down; else docker compose down; fi
+
+# Isolated QA stack (ringi-qa: :8090 app, :5435 postgres, :8026/:1026 mailpit)
+qa-up: env-init
+	$(QA_COMPOSE) up -d --build
+	@for i in $$(seq 1 40); do \
+		if curl -fsS http://localhost:8090/readyz >/dev/null 2>&1; then \
+			echo "QA stack ready at http://localhost:8090"; \
+			exit 0; \
+		fi; \
+		sleep 0.5; \
+	done; \
+	echo "Timed out waiting for QA stack /readyz" >&2; \
+	exit 1
+
+qa-seed:
+	$(QA_COMPOSE) exec -T app /ringi app:generate-test-data --all
+
+qa-reset:
+	$(QA_COMPOSE) stop app
+	$(QA_COMPOSE) exec -T postgres psql -U ringi_qa -d postgres -c "DROP DATABASE IF EXISTS ringi_qa WITH (FORCE);"
+	$(QA_COMPOSE) exec -T postgres psql -U ringi_qa -d postgres -c "CREATE DATABASE ringi_qa OWNER ringi_qa;"
+	$(QA_COMPOSE) start app
+	@for i in $$(seq 1 40); do \
+		if curl -fsS http://localhost:8090/readyz >/dev/null 2>&1; then \
+			break; \
+		fi; \
+		sleep 0.5; \
+	done
+	$(MAKE) qa-seed
+
+qa-down:
+	@if [ -f .env.qa ]; then $(QA_COMPOSE) down; fi
+
+# Switch Vite dev proxy target (:8090 QA vs :8080 Dev) — same-origin relative /api/v1 paths (ADR-016)
+fe-qa:
+	printf "VITE_API_PROXY_TARGET=http://localhost:8090\n" > web/.env.local
+	@echo "Vite proxy pointed at QA backend (http://localhost:8090)"
+
+fe-dev:
+	printf "VITE_API_PROXY_TARGET=http://localhost:8080\n" > web/.env.local
+	@echo "Vite proxy pointed at Dev backend (http://localhost:8080)"
+
+# Three-layer test automation pyramid
+test-unit:
+	go test -short -race ./...
+	cd web && npm test
+
+test-endpoint:
+	go test -race ./...
+
+test-e2e:
+	cd web && npx playwright test
+
+test-all: test-unit test-endpoint test-e2e
+
+test: test-unit
 
 check-skills:
 	test -z "$$(gofmt -l .)"
@@ -15,10 +88,6 @@ check-skills:
 lint: check-skills
 	go vet ./...
 	cd web && npm run types:check
-
-test:
-	go test -race ./...
-	cd web && npm test
 
 build:
 	cd web && npm run build

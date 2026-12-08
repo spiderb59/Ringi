@@ -1,7 +1,11 @@
+# syntax=docker/dockerfile:1
 FROM node:22-alpine AS web-builder
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json* ./
-RUN npm ci || npm install
+ENV NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,source=docker/npmrc,target=/root/.npmrc \
+    npm ci
 COPY web/ ./
 RUN npm run build
 

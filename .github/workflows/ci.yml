@@ -43,10 +43,11 @@ jobs:
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
           git diff --exit-code internal/store/dbgen
 
-      - name: Go vet, race tests, and govulncheck
+      - name: Run unit tests, testcontainers endpoint suite, and govulncheck
         run: |
           go vet ./...
-          go test -race ./...
+          make test-unit
+          make test-endpoint
           go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
       - name: golangci-lint (curated v2 ruleset)
@@ -57,3 +58,15 @@ jobs:
       - name: Check bilingual docs parity (docs/en vs docs/jp)
         run: |
           diff -rq <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
+
+      - name: Install Playwright Chromium and run QA E2E smoke against ringi-qa stack
+        run: |
+          cd web && npx playwright install --with-deps chromium
+          cd ..
+          make qa-up
+          make qa-seed
+          make test-e2e
+
+      - name: Tear down QA compose stack
+        if: always()
+        run: make qa-down
