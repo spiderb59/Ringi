@@ -1,12 +1,26 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { fetchSystemMeta, type MetaResponse } from './api/client'
+import {
+  BASE_DOCUMENT_TITLE,
+  fetchSystemMeta,
+  formatDocumentTitle,
+  isQAEnvironment,
+  type MetaResponse,
+} from './api/client'
 
 const { t, locale } = useI18n()
 
 const meta = ref<MetaResponse | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+
+const isQA = computed(() => isQAEnvironment(meta.value))
+
+watchEffect(() => {
+  if (typeof document !== 'undefined') {
+    document.title = formatDocumentTitle(BASE_DOCUMENT_TITLE, meta.value)
+  }
+})
 
 function toggleLocale() {
   locale.value = locale.value === 'ja' ? 'en' : 'ja'
@@ -23,6 +37,13 @@ onMounted(async () => {
 </script>
 
 <template>
+  <div v-if="isQA" class="qa-banner" role="region" aria-label="QA Environment" data-testid="qa-banner">
+    <span class="qa-banner-label">
+      <span aria-hidden="true">◆</span> QA ENVIRONMENT
+    </span>
+    <span class="qa-banner-detail">{{ t('app.qaBannerNotice') }}</span>
+  </div>
+
   <main class="shell">
     <header class="shell-header">
       <div>
@@ -33,6 +54,30 @@ onMounted(async () => {
         {{ t('app.localeLabel') }}: {{ locale.toUpperCase() }}
       </button>
     </header>
+
+    <section class="login-card" data-testid="login-shell">
+      <h2 class="login-heading">{{ t('login.heading') }}</h2>
+      <p class="login-desc">{{ t('login.description') }}</p>
+      <form class="login-form" @submit.prevent>
+        <label class="field-label">
+          <span>{{ t('login.emailLabel') }}</span>
+          <input type="email" name="email" autocomplete="username" class="field-input" disabled />
+        </label>
+        <label class="field-label">
+          <span>{{ t('login.passwordLabel') }}</span>
+          <input
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            class="field-input"
+            disabled
+          />
+        </label>
+        <button type="submit" class="submit-btn" disabled>
+          {{ t('login.submitButton') }}
+        </button>
+      </form>
+    </section>
 
     <section class="status-card" aria-live="polite">
       <div class="status-row">
@@ -53,6 +98,10 @@ onMounted(async () => {
           <dd>{{ meta.product_name }}</dd>
         </div>
         <div class="meta-item">
+          <dt>{{ t('app.environmentField') }}</dt>
+          <dd>{{ meta.environment }}</dd>
+        </div>
+        <div class="meta-item">
           <dt>{{ t('app.versionField') }}</dt>
           <dd>{{ meta.version }}</dd>
         </div>
@@ -66,6 +115,28 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.qa-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  background-color: var(--qa-banner-bg);
+  color: var(--qa-banner-fg);
+  padding: var(--qa-banner-padding-y) var(--qa-banner-padding-x);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.qa-banner-label {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.qa-banner-detail {
+  font-family: var(--font-ui);
+}
+
 .shell {
   max-width: var(--shell-max-width);
   margin: 0 auto;
@@ -107,6 +178,63 @@ onMounted(async () => {
 
 .locale-btn:hover {
   border-color: var(--button-hover-border);
+}
+
+.login-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  margin-bottom: var(--space-6);
+}
+
+.login-heading {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  color: var(--color-text-primary);
+}
+
+.login-desc {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.field-label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.field-input {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-base);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  padding: var(--input-padding-y) var(--input-padding-x);
+  color: var(--color-text-primary);
+}
+
+.submit-btn {
+  justify-self: start;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  border: 1px solid var(--button-primary-bg);
+  padding: var(--button-padding-y) var(--button-padding-x);
+  border-radius: var(--button-radius);
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .status-card {

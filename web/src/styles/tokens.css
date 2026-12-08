@@ -48,6 +48,7 @@
   --color-text-primary: var(--primitive-ink);
   --color-text-accent: var(--primitive-pine);
   --color-text-muted: var(--primitive-moss);
+  --color-text-on-accent: var(--primitive-white);
   --color-status-ok: var(--primitive-pine);
   --color-status-alert: var(--primitive-vermillion);
 
@@ -74,6 +75,8 @@
   --button-fg: var(--color-text-primary);
   --button-border: var(--color-border-default);
   --button-hover-border: var(--color-text-accent);
+  --button-primary-bg: var(--color-text-accent);
+  --button-primary-fg: var(--color-text-on-accent);
   --button-padding-y: var(--space-2);
   --button-padding-x: var(--space-4);
   --button-radius: var(--radius-sm);
@@ -84,6 +87,17 @@
   --badge-padding-y: var(--space-1);
   --badge-padding-x: var(--space-3);
   --badge-radius: var(--radius-sm);
+
+  --qa-banner-bg: var(--color-status-alert);
+  --qa-banner-fg: var(--color-text-on-accent);
+  --qa-banner-padding-y: var(--space-2);
+  --qa-banner-padding-x: var(--space-4);
+
+  --input-bg: var(--color-bg-surface);
+  --input-border: var(--color-border-default);
+  --input-padding-y: var(--space-2);
+  --input-padding-x: var(--space-3);
+  --input-radius: var(--radius-sm);
 }
 
 *,
@@ -101,7 +115,8 @@ body {
   line-height: 1.5;
 }
 
-button:focus-visible {
+button:focus-visible,
+input:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
