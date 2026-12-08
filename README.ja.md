@@ -51,11 +51,32 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 - **ブランチ／PR 規律**: `main` への直接コミットはこの初期ブートストラップのみとする。以降の全ユニット（`U0`〜`U10`）はユニットごとに 1 つのフィーチャーブランチと 1 つの Pull Request で進め、レビューとマージはすべて著者自身が行う。
 - **日英バイリンガル設計ドキュメント規律（`docs/jp` & `docs/en`）**: すべてのユニットで（1）アーキテクチャ図（ローカル開発構成＋本番想定構成と全体フロー）、（2）マイグレーションごとに更新するデータベーススキーマ図、（3）ユーザー側・管理者側双方の画面設計書を日本語（`docs/jp/`）・英語（`docs/en/`）の両方で維持し、`//go:embed` でバイナリに埋め込んで管理画面内（`/admin/docs`）から直接閲覧可能とする。
 
+## クイックスタート（ローカル Dev & QA）
+
+環境構築・ポート構成・テスト実行・VPN 利用時の Docker トラブルシューティングの詳細は [docs/jp/operations/local-setup.md](docs/jp/operations/local-setup.md) を参照。
+
+```bash
+# 1. .env.local / .env.qa を初期化（256-bit SESSION_SECRET 自動生成）し、Dev スタック（:8080）を起動
+make up
+
+# 2. Dev と並行して分離 QA 環境（:8090, PostgreSQL :5435, Mailpit :8026）を起動・シード投入
+make qa-up
+make qa-seed
+
+# 3. 任意：ローカル Vite HMR（:5173）の接続先を QA（:8090）／Dev（:8080）間で切り替え
+make fe-qa   # または make fe-dev
+
+# 4. 単体テスト、testcontainers PostgreSQL エンドポイントテスト、Playwright E2E の実行
+make test-unit
+make test-endpoint
+make test-e2e
+```
+
 ## ロードマップ
 
 - [x] **Bootstrap** — 空リポジトリ作成、MIT `LICENSE`、`.gitignore`、計画版 `README.md` / `README.ja.md` を `main` に配置。
 - [x] **U0** — Inception パック（ペルソナ、ユーザーストーリー、受入基準、非機能要件、アーキテクチャ概要、エンティティモデル案、v1 スコープ境界）。著者承認までハードストップ。
-- [ ] **U1** — スキャフォールド：`go-project-layout` に準拠した構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド）、`docker-compose`、埋め込み SPA スケルトン、`goose` + `sqlc` の Walking Skeleton。
+- [x] **U1** — スキャフォールド ＋ QA 基盤（`U1-QA`）：`go-project-layout` 準拠構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド＋Playwright スモーク）、`docker-compose`（Dev ＋ 分離された `ringi-qa` スタック）、バックエンド駆動 QA バナー付き埋め込み SPA スケルトン、`goose` + `sqlc` Walking Skeleton、ジャーニーテストデータ生成エンジン＋台帳。
 - [ ] **U2** — 認証、ユーザー、ロール、管理者向けユーザー管理。
 - [ ] **U3** — 申請種別＋承認ルート設定（管理画面）、データとしての金額しきい値ルール。
 - [ ] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻しサービス（単体テスト済）＋ HTTP API ハンドラ。
@@ -68,7 +89,7 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 
 ## ステータス
 
-Status: Unit 0 (Inception) complete — `aidlc-docs/inception/` approved. Next: Unit 1 scaffold.（Unit 0 Inception 完了 — 次フェーズ：Unit 1 スキャフォールド）
+Status: Unit 1 (Scaffold + QA Foundation) complete on `unit/1-scaffold` — ready for PR review. Next: Unit 2.（Unit 1 スキャフォールド＋QA 基盤完了 — 次フェーズ：Unit 2 認証・2FA・ユーザー・RBAC）
 
 ## 著者について
 

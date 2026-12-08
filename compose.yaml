@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ringi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ringi}
+      POSTGRES_DB: ${POSTGRES_DB:-ringi}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - ringi_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ringi} -d ${POSTGRES_DB:-ringi}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui:latest
+    environment:
+      SWAGGER_JSON: /openapi/openapi.yaml
+      WITH_CREDENTIALS: "true"
+    ports:
+      - "${SWAGGER_PORT:-8081}:8080"
+    volumes:
+      - ./api/openapi.yaml:/openapi/openapi.yaml:ro
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: "${APP_ENV:-development}"
+      TESTDATA_ENABLED: "${TESTDATA_ENABLED:-off}"
+      SESSION_SECRET: "${SESSION_SECRET:-dev-local-only-placeholder-secret-ringi-2026}"
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ringi}:${POSTGRES_PASSWORD:-ringi}@postgres:5432/${POSTGRES_DB:-ringi}?sslmode=disable"
+      DEV_CORS_ORIGIN: "http://localhost:${SWAGGER_PORT:-8081}"
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  ringi_pg_data:

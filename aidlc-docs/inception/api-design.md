@@ -6,12 +6,9 @@
 
 ## 1. Docker-Hosted Swagger UI & API Conventions
 
-### Docker Compose Hosting (`U1`)
-`compose.yaml` runs four local services:
-- `app` (`:8080`) — Go (Echo v5) API + embedded Vue 3 SPA.
-- `postgres` (`:5434` host -> `:5432` container) — PostgreSQL 17.
-- `mailpit` (`:8025` Web UI / `:1025` SMTP) — local 2FA Email OTP inbox.
-- **`swagger-ui` (`:8081`)** — `swaggerapi/swagger-ui` container mounting `./api/openapi.yaml` read-only (`SWAGGER_JSON=/openapi/openapi.yaml`, `withCredentials: true` enabled so developers can authenticate and test `GET` / `POST` / `PUT` / `DELETE` endpoints interactively against `http://localhost:8080`).
+### Docker Compose Hosting (`U1` + `QA Foundation`)
+- **Dev Stack (`compose.yaml`)**: `app` (`:8080`), `postgres` (`:5434`), `mailpit` (`:8025` UI / `:1025` SMTP), and one shared **`swagger-ui` (`:8081`)** mounting `./api/openapi.yaml` read-only (`withCredentials: true`, targeting both `http://localhost:8080` Dev and `http://localhost:8090` QA).
+- **Isolated QA Stack (`compose.qa.yaml`, project `ringi-qa`, `.env.qa`)**: `app` (`:8090`, `APP_ENV=qa`, `TESTDATA_ENABLED=on`), `postgres` (`:5435`, volume `ringi_qa`), and `mailpit` (`:8026` UI / `:1026` SMTP). Each app binary also serves its embedded OpenAPI contract at `GET /api/openapi.yaml`.
 
 ### Global HTTP & Security Conventions
 - **Versioned prefix**: All business endpoints live under `/api/v1/...` (health probes live at `/healthz` and `/readyz`).
@@ -30,12 +27,17 @@
 
 ## 2. Per-Unit Endpoint Catalog
 
-### Unit 1 (`U1`) — Probes & System Metadata
+### Unit 1 (`U1`) & QA Foundation (`U1-QA`) — Probes, Spec, Metadata & Gated Dev-Tools
 | Method | Endpoint | Auth / RBAC | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/healthz` | Public | Liveness probe (`200 OK`, zero external dependency checks). |
 | `GET` | `/readyz` | Public | Readiness probe (`200 OK` / `503 Service Unavailable`, bounded Postgres ping). |
-| `GET` | `/api/v1/meta` | Public | Build version, default locale (`ja`), and walking-skeleton metadata check. |
+| `GET` | `/api/openapi.yaml` | Public | Embedded OpenAPI 3.1 contract served directly by each app instance (`:8080` / `:8090`). |
+| `GET` | `/api/v1/meta` | Public | Build version, default locale (`ja`), `product_name`, and server `environment` (`development \| qa \| production`) driving the QA banner. |
+| `POST` | `/api/v1/admin/dev-tools/testdata/generate` | `TESTDATA_ENABLED=on` + `admin` (`404` when off) | Enqueue async journey generation (`{ pattern \| "all", count?, seed?, clean? }`) → `202 Accepted` + `{ job_id, batch_id }`. |
+| `GET` | `/api/v1/admin/dev-tools/testdata/jobs/{jobId}` | `TESTDATA_ENABLED=on` + `admin` (`404` when off) | Inspect async job status, progress, and error details. |
+| `GET` | `/api/v1/admin/dev-tools/testdata/batches` | `TESTDATA_ENABLED=on` + `admin` (`404` when off) | List generated test-data batches (`pattern`, `seed`, `counts`, `status`). |
+| `DELETE` | `/api/v1/admin/dev-tools/testdata/batches/{batchId}` | `TESTDATA_ENABLED=on` + `admin` (`404` when off) | Delete exact domain rows recorded in `testdata_records` for `batchId` (leaving `audit_events` intact) and emit `testdata.batch_cleaned`. |
 
 ---
 

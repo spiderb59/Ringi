@@ -17,7 +17,11 @@ go.work.sum
 # Node / Vue / Vite
 node_modules/
 web/node_modules/
-web/dist/
+web/dist/*
+!web/dist/.gitkeep
+web/playwright-report/
+web/test-results/
+web/e2e/.flaky-detected.json
 .vite/
 *.tsbuildinfo
 npm-debug.log*
@@ -25,11 +29,13 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Local environment and secrets
+# Local environment and secrets (only *.example templates are committed)
 .env
-.env.local
-.env.*.local
+.env.*
+web/.env
+web/.env.*
 !.env.example
+!.env.qa.example
 
 # OS and editor artifacts
 .DS_Store

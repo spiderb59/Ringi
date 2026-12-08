@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "Ringi",
+    "subtitle": "稟議・承認ワークフローエンジン",
+    "skeletonReady": "稼働中",
+    "skeletonLoading": "確認中",
+    "skeletonOffline": "API 未接続",
+    "productField": "プロダクト",
+    "versionField": "バージョン",
+    "environmentField": "接続環境",
+    "defaultLocaleField": "既定ロケール",
+    "localeLabel": "言語",
+    "qaBannerNotice": "隔離された QA 環境に接続中 — データはテスト専用でリセット可能です"
+  },
+  "login": {
+    "heading": "サインイン",
+    "description": "メールアドレスとパスワードを入力してください（Unit 2 で二要素認証を有効化）。",
+    "emailLabel": "メールアドレス",
+    "passwordLabel": "パスワード",
+    "submitButton": "次へ（二要素認証）"
+  }
+}

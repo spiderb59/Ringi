@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "Ringi",
+    "subtitle": "Approval Workflow Engine",
+    "skeletonReady": "Operational",
+    "skeletonLoading": "Checking",
+    "skeletonOffline": "API Offline",
+    "productField": "Product",
+    "versionField": "Version",
+    "environmentField": "Environment",
+    "defaultLocaleField": "Default Locale",
+    "localeLabel": "Language",
+    "qaBannerNotice": "Connected to isolated QA backend — disposable test data"
+  },
+  "login": {
+    "heading": "Sign In",
+    "description": "Enter your corporate email and password (mandatory 2FA activates in Unit 2).",
+    "emailLabel": "Email address",
+    "passwordLabel": "Password",
+    "submitButton": "Continue to 2FA"
+  }
+}

@@ -1,0 +1,47 @@
+name: ringi-qa
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ringi_qa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ringi_qa}
+      POSTGRES_DB: ${POSTGRES_DB:-ringi_qa}
+    ports:
+      - "${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - ringi_qa:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ringi_qa} -d ${POSTGRES_DB:-ringi_qa}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_UI_PORT:-8026}:8025"
+      - "${MAILPIT_SMTP_PORT:-1026}:1025"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-qa}
+      HTTP_ADDR: ":8080"
+      TESTDATA_ENABLED: ${TESTDATA_ENABLED:-on}
+      SESSION_SECRET: ${SESSION_SECRET:-qa-local-only-placeholder-secret-ringi-2026}
+      DEV_CORS_ORIGIN: ${DEV_CORS_ORIGIN:-http://localhost:8081}
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ringi_qa}:${POSTGRES_PASSWORD:-ringi_qa}@postgres:5432/${POSTGRES_DB:-ringi_qa}?sslmode=disable"
+      SMTP_HOST: "mailpit"
+      SMTP_PORT: "1025"
+    ports:
+      - "${HTTP_PORT:-8090}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  ringi_qa:
+    name: ringi_qa

@@ -1,0 +1,67 @@
+---
+name: go-project-layout
+description: 段階的な Go モジュール構成（D1）を適用する：フラットから始め、非公開化には internal/、実際のバイナリがある場合のみ cmd/、デフォルトで pkg/ なし、main が配線しライブラリは main をインポートしない。Go モジュールのスキャフォールドやパッケージ整理時に使用する。インターフェース境界には使用しない（go-interfaces-and-design を参照）。Docker ビルド構成には使用しない（go-docker-delivery を参照）。
+---
+
+# Go プロジェクト構成
+
+ベースライン: **Go 1.25+**。ハウス決定 **D1**: `go.dev/doc/modules/layout` に従う段階的構成を採用し、`golang-standards/project-layout` は生成しない。
+
+## ルール
+
+### 1. モジュールルートはフラットから始め、複雑さが増した時点でディレクトリを分割する
+小規模なツールやサービスではリポジトリルートに `go.mod`、`main.go`、ドメインファイルを配置し、境界が曖昧になったりファイルが増えたりした段階でのみサブパッケージへ分割する。
+*理由:* 早すぎるディレクトリ階層化は、境界が定まる前に空フォルダや循環インポートの摩擦を生むためである。
+
+```text
+order-service/
+├── go.mod
+├── main.go
+├── order.go
+└── order_test.go
+```
+
+### 2. 非公開アプリケーションパッケージは `internal/` に置き、デフォルトで `pkg/` を作らない
+プロジェクトがルート単体を超えたら非公開のドメイン／ストア／HTTP パッケージを `internal/` 配下へ移動する。デフォルトで `pkg/` ディレクトリは作成しない。
+*理由:* Go コンパイラは `internal/` の非公開性を強制するが、`pkg/` はコンパイラ保護のない非標準慣習で階層を増やすだけであるためである。
+
+```text
+order-service/
+├── go.mod
+├── cmd/api/main.go
+├── internal/
+│   ├── order/
+│   ├── store/
+│   └── httpapi/
+└── migrations/
+```
+
+### 3. `cmd/<binary>/main.go` は実際の実行バイナリが存在する場合のみ追加する
+`main` は薄く保つ（設定読み込み、依存配線、サーバ／ワーカー起動、シグナル処理のみ）。`internal/` 配下のライブラリパッケージは `cmd/` や `main` に依存してはならない。
+*理由:* 配線（`cmd/`）と振る舞い（`internal/`）を分離することで、プロセスを起動せずにパッケージをテストできるためである。
+
+```go
+// cmd/api/main.go
+package main
+
+import "os"
+
+func main() {
+	os.Exit(run())
+}
+```
+
+### 4. パッケージは技術レイヤの固定観念ではなくドメイン機能単位で編成する
+`internal/models`、`internal/controllers`、`internal/utils` ではなく、`internal/order`、`internal/billing`、`internal/postgres` のように命名する。
+*理由:* 機能単位でまとめることで、関連する型・SQL・テストが一箇所に凝集し、1 機能が 5 フォルダに分散するのを防げるためである。
+
+## チェックリスト
+
+- [ ] `pkg/`、`src/`、`golang-standards/project-layout` 由来の定型ディレクトリが存在しない。
+- [ ] 非公開パッケージは `internal/` にあり、`cmd/<bin>/` は実バイナリ分のみ存在する。
+- [ ] `main` は配線とライフサイクルのみを担い、ドメインロジックはライブラリパッケージにある。
+- [ ] パッケージ名が `models`/`utils`/`common` ではなくドメイン・機能名になっている。
+
+## リファレンス
+
+- [Addressing the project-layout Myth](references/layout-guide.md)

@@ -1,0 +1,122 @@
+/* Ringi Design System — Three-Layer Token Architecture (design-system skill) */
+
+/* === LAYER 1: PRIMITIVES (Raw Design Values) === */
+:root {
+  /* Named Brand Palette (Prompt Section 2) */
+  --primitive-paper: #F6F2EA;
+  --primitive-ink: #1C2321;
+  --primitive-pine: #2F4A3C;
+  --primitive-moss: #71835C;
+  --primitive-vermillion: #D9481C;
+  --primitive-sand: #E4DCC6;
+  --primitive-white: #FFFFFF;
+
+  /* Typography Families */
+  --primitive-font-display: 'Fraunces', Georgia, serif;
+  --primitive-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --primitive-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Typography Scale */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 2rem;
+
+  /* Spacing Scale (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Layout & Radius */
+  --size-container: 60rem;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+}
+
+/* === LAYER 2: SEMANTIC TOKENS (Purpose Aliases) === */
+:root {
+  --color-bg-canvas: var(--primitive-paper);
+  --color-bg-surface: var(--primitive-white);
+  --color-bg-subtle: var(--primitive-sand);
+
+  --color-text-primary: var(--primitive-ink);
+  --color-text-accent: var(--primitive-pine);
+  --color-text-muted: var(--primitive-moss);
+  --color-text-on-accent: var(--primitive-white);
+  --color-status-ok: var(--primitive-pine);
+  --color-status-alert: var(--primitive-vermillion);
+
+  --color-border-default: var(--primitive-sand);
+  --color-focus-ring: var(--primitive-pine);
+
+  --font-display: var(--primitive-font-display);
+  --font-ui: var(--primitive-font-ui);
+  --font-mono: var(--primitive-font-mono);
+}
+
+/* === LAYER 3: COMPONENT TOKENS (Component-Scoped Bindings) === */
+:root {
+  --shell-max-width: var(--size-container);
+  --shell-padding-y: var(--space-8);
+  --shell-padding-x: var(--space-4);
+
+  --card-bg: var(--color-bg-surface);
+  --card-border: var(--color-border-default);
+  --card-padding: var(--space-6);
+  --card-radius: var(--radius-md);
+
+  --button-bg: var(--color-bg-surface);
+  --button-fg: var(--color-text-primary);
+  --button-border: var(--color-border-default);
+  --button-hover-border: var(--color-text-accent);
+  --button-primary-bg: var(--color-text-accent);
+  --button-primary-fg: var(--color-text-on-accent);
+  --button-padding-y: var(--space-2);
+  --button-padding-x: var(--space-4);
+  --button-radius: var(--radius-sm);
+
+  --badge-bg: var(--color-bg-subtle);
+  --badge-fg: var(--color-status-ok);
+  --badge-alert-fg: var(--color-status-alert);
+  --badge-padding-y: var(--space-1);
+  --badge-padding-x: var(--space-3);
+  --badge-radius: var(--radius-sm);
+
+  --qa-banner-bg: var(--color-status-alert);
+  --qa-banner-fg: var(--color-text-on-accent);
+  --qa-banner-padding-y: var(--space-2);
+  --qa-banner-padding-x: var(--space-4);
+
+  --input-bg: var(--color-bg-surface);
+  --input-border: var(--color-border-default);
+  --input-padding-y: var(--space-2);
+  --input-padding-x: var(--space-3);
+  --input-radius: var(--radius-sm);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
