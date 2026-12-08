@@ -9,6 +9,7 @@
     "types:check": "vue-tsc --noEmit",
     "lint:tokens": "node ../.agents/skills/design-system/scripts/validate-tokens.cjs --dir src",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
@@ -16,6 +17,8 @@
     "vue-i18n": "^11.1.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.50.1",
+    "@types/node": "^22.13.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "openapi-typescript": "^7.5.2",
     "typescript": "^5.7.3",
