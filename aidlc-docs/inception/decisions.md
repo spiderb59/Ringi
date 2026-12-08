@@ -85,3 +85,37 @@ These decisions combine the fixed product stack (Prompt Section 2–4), the auth
 - **Rejected Alternative**: *"Let approvers reject to cancel"* — rejected because forcing an approver to record `rejected` for an applicant-initiated cancellation (e.g., wrong item, cancelled trip, post-submission typo) falsifies the audit record.
 - **Rationale**: Keeps `returned` (差し戻し — resumes), `rejected` (却下 — approver merits judgement, terminal), and `withdrawn` (取り下げ — applicant cancellation, terminal) cleanly separated in both UX and audit history.
 
+---
+
+## Finalized QA Foundation Decisions (`2026-12-08`)
+
+### ADR-015 (QA Q1-A): Dedicated Test-Data Ledger & FK-Free `audit_events` Snapshots
+- **Status**: Accepted (Final)
+- **Decision**: Batch tracking lives in a dedicated ledger (`testdata_batches` + `testdata_records (batch_id, pattern, entity_type, entity_id)`). Domain tables carry **zero** test columns. `audit_events` uses FK-free UUID snapshot columns for actor/entity/request/department references so batch cleanup deletes exact domain rows via the ledger without tripping the append-only trigger; generated data's audit rows remain permanently as history.
+- **Rejected Alternative**: Nullable `testdata_batch_id` and `testdata_pattern` columns on business tables (rejected: pollutes production domain tables with row flags).
+
+### ADR-016 (QA Q2-A): Same-Origin Vite Proxy Switching (`fe-qa` / `fe-dev`) & Backend-Truth QA Banner
+- **Status**: Accepted (Final)
+- **Decision**: The SPA always calls relative same-origin `/api/v1/...` paths (`no cross-origin fetch credentials`). `make fe-qa` / `make fe-dev` switches only the Vite dev proxy target (`:8090` vs `:8080`). `GET /api/v1/meta` returns `environment` (`"qa" | "development" | "production"`) from server config, driving the persistent vermillion **`QA ENVIRONMENT`** banner and `"(QA)"` document title suffix whenever connected to a QA backend.
+- **Rejected Alternative**: Cross-origin `VITE_API_BASE_URL` fetches with CORS credentials (rejected: fights same-origin `httpOnly` `SameSite=Lax` cookie architecture in `go-vue-spa-integration`).
+
+### ADR-017 (QA Q3-A): Gated Async Generation Worker, Injected `Clock` & CLI Wait-by-Default
+- **Status**: Accepted (Final)
+- **Decision**: The `testdata.generate` background worker boots **only** when `TESTDATA_ENABLED=on`. Time comes from an injected `Clock` (`func() time.Time`) inside domain services — zero timestamp-spoofing HTTP headers anywhere in the API. `POST /api/v1/admin/dev-tools/testdata/generate` returns `202 Accepted` + `job_id` immediately; CLI `ringi app:generate-test-data` enqueues the same DB job and **waits** for completion by default (`--async` opts out), and interrupting the CLI stops watching without cancelling the background job.
+- **Rejected Alternative**: CLI exiting immediately after printing `job_id` without waiting by default (rejected: creates race conditions in `make qa-seed && make test-e2e`).
+
+### ADR-018 (QA Q4-A): Versioned `/api/v1/admin/dev-tools/testdata/*` & Lean `ringi-qa` Stack (Shared Dev Swagger UI)
+- **Status**: Accepted (Final)
+- **Decision**: Mount dev-tools routes under `/api/v1/admin/dev-tools/testdata/*` (answering `404` whenever `TESTDATA_ENABLED` is off). Run QA as compose project `ringi-qa` (`compose.qa.yaml` + `.env.qa`): `app :8090`, `postgres :5435` (volume `ringi_qa`), and `mailpit` UI `:8026` + SMTP `:1026`, with **no Swagger container in the QA stack** — one Swagger UI (dev `:8081`) serves both environments, and each app serves its embedded spec at `GET /api/openapi.yaml`.
+- **Rejected Alternative**: Unversioned `/api/admin/...` routes and a duplicate Swagger UI container on `:8082` in the QA stack (rejected: breaks `/api/v1` consistency and duplicates a stateless spec viewer).
+
+### ADR-019 (QA Q5-A): Audit CSV Export (`US-22`) Retained in v1 API, Excluded Only from Playwright Downloads
+- **Status**: Accepted (Final)
+- **Decision**: Keep the streaming Audit CSV Export endpoint (`GET /api/v1/admin/audit-events/export.csv`, `US-22`) in v1 and verify it in Go endpoint tests (`make test-endpoint`), while Playwright E2E does not assert browser file downloads.
+- **Rejected Alternative**: Deferring Audit CSV Export to v2 across the entire product (rejected: loses a core compliance endpoint that requires no browser file-handling machinery to test in Go).
+
+### ADR-020 (QA Q6-A): Single Journey Engine (`app:generate-test-data`) Shared by QA & Dev Demo Preset
+- **Status**: Accepted (Final)
+- **Decision**: Maintain **one** journey-based generation engine (`ringi app:generate-test-data`). The local demo seed (`US-23`, `make seed-demo`) is a thin preset over the exact same journey engine; no separate static SQL or row-factory seeder may be written.
+- **Rejected Alternative**: Writing a separate static `seed-demo` implementation alongside `app:generate-test-data` (rejected: duplicates maintenance and bypasses real validation/audit paths).
+

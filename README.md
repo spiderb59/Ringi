@@ -51,11 +51,32 @@ Ringi replaces ad-hoc email and spreadsheet routing with an explicit, auditable 
 - **Branch & PR discipline**: After this initial bootstrap on `main`, no work is ever committed directly to `main`. Every unit (`U0`–`U10`) lives on its own feature branch with one pull request per unit, reviewed and merged exclusively by the author.
 - **Living bilingual design docs (`docs/en` & `docs/jp`)**: Every unit updates bilingual Architectural Diagrams (local + production topology & flows), Database Schema Diagrams (updated per migration), and Screen Design Documents (User + Admin sides), embedded into the Go binary (`//go:embed`) and browsable inside the Admin Panel (`/admin/docs`).
 
+## Quick Start (Local Dev & QA)
+
+Full setup, port topology, test commands, and VPN/Docker troubleshooting are documented in [docs/en/operations/local-setup.md](docs/en/operations/local-setup.md).
+
+```bash
+# 1. Initialize .env.local and .env.qa with 256-bit SESSION_SECRET keys and start Dev (:8080)
+make up
+
+# 2. Start the isolated QA environment (:8090, PostgreSQL :5435, Mailpit :8026) alongside Dev
+make qa-up
+make qa-seed
+
+# 3. Optional: switch local Vite HMR (:5173) between QA (:8090) and Dev (:8080)
+make fe-qa   # or: make fe-dev
+
+# 4. Run unit tests, testcontainers PostgreSQL endpoint tests, and Playwright E2E smoke
+make test-unit
+make test-endpoint
+make test-e2e
+```
+
 ## Roadmap
 
 - [x] **Bootstrap** — Blank repository, MIT `LICENSE`, `.gitignore`, and planning `README.md` / `README.ja.md` on `main`.
 - [x] **U0** — Inception pack (personas, user stories, acceptance criteria, NFRs, architecture sketch, entity model draft, v1 scope line). Hard stop for author approval.
-- [x] **U1** — Scaffold: progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build), `docker-compose`, embedded SPA skeleton, `goose` + `sqlc` end-to-end walking skeleton.
+- [x] **U1** — Scaffold & QA Foundation (`U1-QA`): progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build + Playwright smoke), `docker-compose` (Dev + isolated `ringi-qa` stack), embedded SPA skeleton with backend-driven QA banner, `goose` + `sqlc` walking skeleton, and journey test-data engine + ledger.
 - [ ] **U2** — Auth, users, roles, and admin user management.
 - [ ] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data.
 - [ ] **U4** — Lifecycle core: submit → step engine → approve / reject / return service with unit tests, plus HTTP API handlers.
@@ -68,7 +89,7 @@ Ringi replaces ad-hoc email and spreadsheet routing with an explicit, auditable 
 
 ## Status
 
-Status: Unit 1 (Scaffold) complete — `unit/1-scaffold` PR open. Next: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC).
+Status: Unit 1 (Scaffold + QA Foundation) complete on `unit/1-scaffold` — ready for PR review. Next: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC).
 
 ## Author
 

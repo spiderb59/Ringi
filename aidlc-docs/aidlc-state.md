@@ -2,7 +2,7 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 1 Complete (PR Open, Awaiting Author Review)**
+- **Current Phase**: **CONSTRUCTION — Unit 1 + QA Foundation Complete (Ready for PR Review on `unit/1-scaffold`)**
 - **Active Branch**: `unit/1-scaffold`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`)
 
@@ -25,6 +25,7 @@
 - [x] **U0 — Inception Pack (`unit/0-inception`)** — Drafted & refined `personas.md` (10 multi-department personas), `stories.md` (`US-01`–`US-25` + `US-13B` applicant withdrawal 取り下げ), `requirements.md` (`NFR-1`–`NFR-10`), `api-design.md` (per-unit REST API catalog + Docker Swagger UI spec), `components.md`, `decisions.md` (`ADR-001`–`ADR-014`), `unit-of-work.md` (incl. `docs/en` & `docs/jp` diagram rule + per-unit TDD & edge-case UTs), and `inception-questions.md` (answered by author).
 - [x] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
 - [x] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`) — Installed 20 Go + 5 frontend skills, Go layout (`cmd/ringi`, `internal/{config,store,httpapi}`), `goose` + `pgx/v5` + `sqlc` config, `api/openapi.yaml` + `openapi-typescript`, Vue 3 + Vite + `vue-i18n` + CSS tokens, `Dockerfile`, `compose.yaml` (`app`, `postgres :5434`, `mailpit`, `swagger-ui :8081`), CI, and `docs/{en,jp}` foundation.
+- [x] **U1-QA — QA Foundation** (`unit/1-scaffold`, separate commit) — Added isolated `ringi-qa` stack (`compose.qa.yaml`, `.env.example` + `.env.qa.example`, `:8090` / PG `:5435` / Mailpit `:8026`+`:1026`), `00002_qa_foundation.sql` (`audit_events` with FK-free UUID snapshot columns + append-only trigger, `jobs`, `testdata_batches`, `testdata_records`), `internal/testgen` (`Clock`-injected journey engine + worker), `/api/openapi.yaml` + `/api/v1/meta.environment` + `/api/v1/admin/dev-tools/testdata/*`, CLI `app:generate-test-data`, backend-driven vermillion `QA ENVIRONMENT` banner + `(QA)` title suffix, `make qa-*`/`fe-*`/`test-*`, and Playwright smoke (`web/e2e/smoke.spec.ts`).
 - [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac`)
 - [ ] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains`)
 - [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Dept-Chain IDOR)** (`unit/4-lifecycle-core`)

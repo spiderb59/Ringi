@@ -1,16 +1,48 @@
 # System Architecture — Ringi
 
-## Local Development Topology (`compose.yaml`)
+## 1. Side-by-Side Local Dev & Isolated QA Topology
+
+Dev (`compose.yaml`) and QA (`compose.qa.yaml`, project `ringi-qa`, `.env.qa`) run simultaneously on one machine with completely isolated containers, processes, mailboxes, and PostgreSQL volumes (`ringi_pg_data` vs `ringi_qa`). A single Dev Swagger UI (`:8081`) serves both environments, and each app binary serves its embedded OpenAPI 3.1 contract at `GET /api/openapi.yaml`.
 
 ```mermaid
-flowchart LR
-    Browser["Browser (JA/EN)"] -->|"Vite Dev :5173 -> Proxy"| App["Go Echo v5 (:8080)"]
-    Swagger["Swagger UI (:8081)"] -->|"api/openapi.yaml"| App
-    App -->|"pgxpool (:5434)"| PG[("PostgreSQL 17")]
-    App -->|"SMTP (:1025)"| Mailpit["Mailpit (:8025 Web UI)"]
+flowchart TB
+    subgraph Dev["Dev Stack (compose.yaml)"]
+        Vite["Vite Dev Server (:5173)\nmake fe-dev (:8080) | make fe-qa (:8090)"] --> AppDev["Go Echo v5 (:8080)\nAPP_ENV=development\nTESTDATA_ENABLED=off"]
+        Swagger["Shared Swagger UI (:8081)"] --> AppDev
+        AppDev --> PGDev[("PostgreSQL 17 (:5434)\nvol: ringi_pg_data")]
+        AppDev --> MailDev["Mailpit (:8025 UI / :1025 SMTP)"]
+    end
+
+    subgraph QA["Isolated QA Stack (compose.qa.yaml / ringi-qa)"]
+        PW["Playwright Parallel Workers\nworker{n}@qa.local"] --> AppQA["Go Echo v5 (:8090)\nAPP_ENV=qa\nTESTDATA_ENABLED=on\n+ Async Journey Worker"]
+        Swagger --> AppQA
+        PW -->|"OTP Lookup & Inbox Clear"| MailQA["Mailpit QA (:8026 UI / :1026 SMTP)"]
+        AppQA --> PGQA[("PostgreSQL 17 (:5435)\nvol: ringi_qa")]
+        AppQA --> MailQA
+    end
 ```
 
-## Production Topology
+## 2. QA Banner & Test-Data Worker Flow
 
-- Single static `CGO_ENABLED=0` Go binary (`gcr.io/distroless/static-debian12:nonroot`) embedding `web/dist`, `migrations/*.sql`, and `docs/{en,jp}` behind TLS ingress.
-- Managed PostgreSQL 17 with `goose` migrations applied on startup.
+```mermaid
+sequenceDiagram
+    participant SPA as Vue 3 SPA / Playwright
+    participant API as Echo v5 (/api/v1)
+    participant DB as PostgreSQL (jobs, ledger, audit_events)
+    participant W as Async Testdata Worker (TESTDATA_ENABLED=on)
+
+    SPA->>API: GET /api/v1/meta
+    API-->>SPA: { product_name, version, default_locale, environment: "qa" }
+    Note over SPA: Renders vermillion "QA ENVIRONMENT" banner + "(QA)" title
+    SPA->>API: POST /api/v1/admin/dev-tools/testdata/generate
+    API->>DB: Insert jobs + testdata_batches + audit_events (triggered)
+    API-->>SPA: 202 Accepted { job_id, batch_id }
+    W->>DB: Claim queued job (FOR UPDATE SKIP LOCKED)
+    W->>DB: Run real service journeys (Clock + Cast) + stamp testdata_records + audit_events
+```
+
+## 3. Production Topology
+
+- Single static `CGO_ENABLED=0` Go binary (`gcr.io/distroless/static-debian12:nonroot`) embedding `web/dist`, `migrations/*.sql`, `api/openapi.yaml`, and `docs/{en,jp}` behind TLS ingress.
+- `APP_ENV=production`, `TESTDATA_ENABLED=off` (zero testdata worker goroutine; all `/api/v1/admin/dev-tools/testdata/*` routes answer `404`; zero CORS).
+- Managed PostgreSQL 17 with embedded `goose` migrations applied on startup.

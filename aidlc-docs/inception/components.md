@@ -71,7 +71,8 @@ ringi/
 │   └── ringi/
 │       └── main.go               # Thin entrypoint: serve | migrate | seed-demo (explicit CLI)
 ├── internal/
-│   ├── config/                   # Env Config struct + fail-fast Validate() + Secret redaction
+│   ├── config/                   # Env Config struct + fail-fast Validate() + Secret redaction + APP_ENV / TESTDATA_ENABLED
+│   ├── testgen/                  # Journey engine + P1-P10 pattern registry + Clock + gated async job worker (named testgen so Go ./... never ignores it as fixture testdata/)
 │   ├── auth/                     # argon2id, Email OTP (SMTP/Mailpit), WebAuthn Passkeys, sessions, CSRF, RBAC
 │   ├── org/                      # Multi-department hierarchy, multi-head classification & reporting lines
 │   ├── catalog/                  # RequestTypes, WorkflowSteps & data-driven min_amount_yen rules
@@ -95,7 +96,9 @@ ringi/
 │                                 # Admin/OperationalDashboard, Admin/UsersRBAC, Admin/Departments,
 │                                 # Admin/RequestTypes, Admin/AuditExplorer (+ CSV export), Admin/DesignDocsViewer
 ├── Dockerfile                    # Multi-stage Node -> Go (CGO_ENABLED=0) -> distroless:nonroot
-├── compose.yaml                  # app (:8080) + postgres:17-alpine (:5434) + mailpit (:8025/:1025) + swagger-ui (:8081)
+├── compose.yaml                  # Dev stack: app (:8080) + postgres (:5434) + mailpit (:8025/:1025) + swagger-ui (:8081)
+├── compose.qa.yaml               # QA stack (ringi-qa): app (:8090) + postgres (:5435, vol ringi_qa) + mailpit (:8026/:1026)
+├── .env.qa                       # Committed local-only QA env placeholders (APP_ENV=qa, TESTDATA_ENABLED=on)
 ├── sqlc.yaml                     # sqlc v2 pointing schema at migrations/
 └── .golangci.yml                 # golangci-lint v2 quality gates
 ```
@@ -224,13 +227,27 @@ erDiagram
   - `request_id UUID NULL REFERENCES requests(id)`, `delegation_id UUID NULL REFERENCES delegations(id)`, `actor_id UUID NULL REFERENCES users(id)`
   - `payload JSONB NOT NULL DEFAULT '{}'` (request number, localized step label, actor name, department, comment excerpt)
   - `read_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL` (indexed on `(recipient_id, read_at, created_at DESC)` for `< 10 ms` navbar unread count + drawer load).
-- **`audit_events`** *(Strictly Append-Only)*
+- **`audit_events`** *(Strictly Append-Only, FK-Free Snapshot Columns per `ADR-015` / QA `Q1`)*
   - `id BIGSERIAL PRIMARY KEY`, `public_id UUID UNIQUE NOT NULL`
   - `occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()`
   - `actor_kind TEXT NOT NULL CHECK (actor_kind IN ('user', 'system'))`
-  - `actor_id UUID NULL REFERENCES users(id)`, `on_behalf_of_id UUID NULL REFERENCES users(id)`
-  - `department_id UUID NULL REFERENCES departments(id)` (indexed for department-scoped audit inspection)
-  - `event_type TEXT NOT NULL` (includes `request.withdrawn` with `actor_id = applicant_id` and `reason` in `metadata`), `entity_type TEXT NOT NULL`, `entity_id UUID NOT NULL`
-  - `request_id UUID NULL REFERENCES requests(id)`
+  - `actor_id UUID NULL`, `on_behalf_of_id UUID NULL`, `department_id UUID NULL`, `request_id UUID NULL` *(all indexed UUID snapshot columns with **zero** `REFERENCES` constraints to mutable/deletable tables so batch cleanup never conflicts with the append-only trigger)*
+  - `event_type TEXT NOT NULL` (includes `request.withdrawn`, `testdata.generate_triggered`, `testdata.generate_completed`, `testdata.batch_cleaned`), `entity_type TEXT NOT NULL`, `entity_id UUID NOT NULL`
   - `metadata JSONB NOT NULL DEFAULT '{}'`
   - **Database Trigger**: `BEFORE UPDATE OR DELETE ON audit_events FOR EACH ROW EXECUTE FUNCTION forbid_audit_events_mutation()`.
+
+#### 3.5 Async Jobs & QA Test-Data Ledger (`QA Foundation` — `ADR-015`, `ADR-017`)
+- **`jobs`**
+  - `id UUID PRIMARY KEY`, `type TEXT NOT NULL` (`testdata.generate`)
+  - `payload JSONB NOT NULL DEFAULT '{}'`, `status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed'))`
+  - `progress JSONB NOT NULL DEFAULT '{}'`, `error TEXT NULL`, `created_by UUID NULL`
+  - `started_at TIMESTAMPTZ NULL`, `completed_at TIMESTAMPTZ NULL`, `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`
+- **`testdata_batches`** *(Domain tables carry ZERO test columns)*
+  - `id UUID PRIMARY KEY`, `job_id UUID NULL REFERENCES jobs(id) ON DELETE SET NULL`
+  - `pattern TEXT NOT NULL`, `seed BIGINT NOT NULL`, `requested_count INT NOT NULL`, `counts JSONB NOT NULL DEFAULT '{}'`
+  - `status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed'))`
+  - `created_by UUID NULL`, `created_at TIMESTAMPTZ NOT NULL`, `completed_at TIMESTAMPTZ NULL`
+- **`testdata_records`**
+  - `batch_id UUID NOT NULL REFERENCES testdata_batches(id) ON DELETE CASCADE`
+  - `pattern TEXT NOT NULL`, `entity_type TEXT NOT NULL`, `entity_id UUID NOT NULL`, `created_at TIMESTAMPTZ NOT NULL`
+  - `PRIMARY KEY (entity_type, entity_id)` + index on `(batch_id)`.

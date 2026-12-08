@@ -29,7 +29,8 @@
 ```mermaid
 flowchart TD
     U0["U0: Inception Pack + REST API Design (HARD STOP)"] --> U1["U1: Scaffold, Walking Skeleton & Docker Swagger UI (:8081)"]
-    U1 --> U2["U2: Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC"]
+    U1 --> U1QA["U1-QA: QA Foundation (ringi-qa Stack, Ledger, Worker, Playwright Harness)"]
+    U1QA --> U2["U2: Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC (+ First Real E2E)"]
     U2 --> U3["U3: Request Types & Data-Driven Chains (Amount Rule + Q2/Q3)"]
     U3 --> U4["U4: Lifecycle Core (Direct-Resume Q1, Proper Reject Comments, Dept-Chain IDOR)"]
     U4 --> U5["U5: Pending Dashboard, My/Dept Requests & Detail Timeline"]
@@ -65,6 +66,19 @@ flowchart TD
     - HTTP routing boundary tests: `/healthz` `200`, `/readyz` `503` when DB pool ping fails, unknown `/api/v1/unknown` returning JSON `404` (never `index.html`), non-API `/requests/123` serving embedded `index.html`.
     - Vitest setup + initial token/i18n smoke test.
 
+### U1-QA — QA Foundation (Isolated `ringi-qa` Environment, Async Journey Engine, Ledger & Playwright Harness)
+- **Governing skills**: `go-concurrency`, `go-postgres-testing`, `go-migrations-goose`, `go-sqlc-workflow`, `go-vue-spa-integration`, `go-docker-delivery`, `go-security`, `design-system`, `ui-ux-pro-max`.
+- **Deliverables**:
+  - Record finalized QA decisions `ADR-015`–`ADR-020` (`Q1`–`Q6`) and [test-data-matrix.md](../qa/test-data-matrix.md) (`P1`–`P10`).
+  - **Isolated QA Compose Stack (`compose.qa.yaml`, project `ringi-qa`, `.env.qa`)**: `app :8090` (`APP_ENV=qa`, `TESTDATA_ENABLED=on`), `postgres :5435` (volume `ringi_qa`), `mailpit :8026` UI / `:1026` SMTP (no QA Swagger container — shared dev `:8081` Swagger UI + each app serving `GET /api/openapi.yaml`). Make targets: `qa-up`, `qa-down`, `qa-reset`, `qa-seed`, `fe-qa`, `fe-dev`, `test-unit`, `test-endpoint`, `test-e2e`, `test-all`.
+  - **Backend-Truth QA Banner (`Q2`)**: `GET /api/v1/meta` exposes `environment`; SPA renders persistent vermillion **`QA ENVIRONMENT`** banner + `"(QA)"` document title suffix whenever `environment === "qa"`, plus unauthenticated login shell placeholder ready for `U2`.
+  - **Schema & Ledger (`Q1`)**: `00002_qa_foundation.sql` adding FK-free append-only `audit_events` (with `BEFORE UPDATE OR DELETE` trigger), `jobs`, `testdata_batches`, and `testdata_records` + `sqlc` queries.
+  - **Gated Worker, Journey Engine & CLI (`Q3`, `Q4`, `Q6`)**: Background `testdata.generate` worker (booting only when `TESTDATA_ENABLED=on`, drained on `SIGTERM`), `Clock`-injected journey engine + pattern registry (0 journeys registered until `U4`; completes truthfully reporting `0` patterns), CLI `ringi app:generate-test-data {pattern|--all}` (enqueues & waits by default; `--async` opts out), and admin-gated endpoints `POST /api/v1/admin/dev-tools/testdata/generate`, `GET .../jobs/{jobId}`, `GET .../batches`, `DELETE .../batches/{batchId}` (answering `404` when `TESTDATA_ENABLED` is off).
+  - **Playwright E2E Harness**: Configured strictly against QA (`:8090` + Mailpit `:8026`), per-worker mailbox identities (`worker{n}@qa.local`), `0` local / `2` CI retries with flaky-quarantine reporter, and initial QA boot + login shell + QA banner smoke spec wired into CI.
+- **TDD & Edge-Case Tests**:
+  - `GET /api/v1/meta` reflects `development` vs `qa` vs `production`; Vitest verifies QA banner & `(QA)` title appear **only** on `"qa"`.
+  - `testcontainers-go` endpoint suite (`make test-endpoint`) validating OpenAPI operations: `TESTDATA_ENABLED=off -> 404` on all 4 dev-tools routes; `on -> 401/403/202`; 0-pattern job truthful completion; batch `DELETE` removing exact ledger rows while preserving other batches and `audit_events` (plus trigger rejecting `UPDATE`/`DELETE` on `audit_events`).
+
 ### U2 — Mandatory 2FA (Email OTP + Passkeys), Multi-Department Users & Managed RBAC
 - **Branch**: `unit/2-auth-2fa-users-rbac`
 - **Governing skills**: `go-security`, `go-echo`, `go-vue-spa-integration`, `go-sqlc-workflow`, `go-testing`, `ui-styling`.
@@ -83,6 +97,7 @@ flowchart TD
     - 2FA state isolation: `2fa_pending` pre-auth cookie rejected (`401`) on every protected `/api/v1/*` route; Email OTP exact 5-minute TTL boundary, wrong-code attempt increment, lockout at `max_attempts`, replay of consumed OTP, and resend rate-limit.
     - WebAuthn Passkey edge cases: wrong RP origin, non-monotonic/cloned `sign_count` alert, cross-user `PUT`/`DELETE /auth/me/passkeys/{otherUserPasskeyId}` returning `404` (IDOR).
     - Org & RBAC invariants: `reports_to_id` pointing across departments or to an equal/lower `department_tier` (`422`), removing `rbac:manage` or deactivating the last active `admin` (`409`), user deactivation immediately invalidating existing sessions, missing CSRF header on `POST`/`PUT`/`DELETE` (`403`).
+  - **Playwright E2E Growth (`U2`)**: First real end-to-end authentication flow against `ringi-qa` (`:8090`) — full login + Email OTP retrieval via QA Mailpit API (`:8026`) in parallel workers with unique `worker{n}@qa.local` mailboxes and zero session backdoors.
 
 ### U3 — Request Types & Chain Configuration (Amount Rule as Data)
 - **Branch**: `unit/3-request-types-and-chains`
@@ -116,6 +131,7 @@ flowchart TD
     - Substantive rejection/return comment edge cases: `""`, `"   "`, `"\n\t"`, `"NG"`, `"不可"`, 9-rune string (`422`) vs exact 10-rune Japanese/English rationale (`200`), plus multi-byte UTF-8 rune-count verification.
     - Direct-resume return (`Q1=B`) & withdrawal （取り下げ） edge cases: Step 2 returns → text-only edit → Cycle 2 resumes directly at Step 2 (`Step 1 = carried_forward`); Step 2 returns → amount edited from `¥85,000` to `¥120,000` (crossing threshold & changing chain structure) → newly inserted Department Head step cannot be bypassed; `Withdraw` succeeds for `applicant_id` on `in_review` with `>= 10`-rune reason (marks active step `withdrawn`, cancels queued steps, notifies active approver + watchers, emits `request.withdrawn`), and fails on another user's request (`404`), on `draft`/`approved`/`rejected`/`withdrawn` (`409`), or with blank/short reason (`422`); illegal edits/actions on `in_review`, `approved`, `rejected`, or `withdrawn` requests (`409`); concurrent double-approve race (`:execrows == 0 -> 409`).
     - Department-Chain, Workflow-Chain & Watcher IDOR matrix: same-dept peer `employee` (`404`), subordinate probing own `manager` (`404`), `manager` probing own `department_head` (`404`), `Product` `department_head` probing `Sales` request (`404`), `Finance` probing unshared `Sales` Leave (`404`), Watcher probing `draft` (`404`), Watcher attempting `approve`/`return`/`reject` (`403`), removed Watcher probing post-removal (`404`).
+  - **Journey Engine Landings (`U4`)**: Register real service journeys **`P1`–`P7` and `P10`** (`Submitted`, `First approval done`, `Fully approved`, `Rejected`, `Returned`, `Returned & resubmitted`, `Withdrawn`, `Amount rule`) in `internal/testdata` using real `workflow.Service` + `testdata_records` ledger stamping.
 
 ### U5 — Main Screens: Pending-Approvals Dashboard, My/Department Requests & Timeline
 - **Branch**: `unit/5-core-screens`
@@ -128,6 +144,7 @@ flowchart TD
   - Create/update `docs/{en,jp}/screens/user/` for Pending Dashboard, My/Watched/Department Requests, Request Form, Request Detail Timeline, and Decided Print View.
   - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
     - Vitest component & composable unit tests: Pending Dashboard `activated_at ASC` ordering & elapsed waiting-time formatter edge cases (`< 1m`, `59m`, `23h`, `72h` stale threshold crossover in JA/EN), live chain-preview updates on Yen input edits, rejection modal disabling submit until trimmed rune count `>= 10`, and Decided Print View (`/requests/:id/print`) guarding against undecided statuses (`409`).
+  - **Playwright E2E Growth (`U5`)**: Core persona browser E2E flows against `ringi-qa` consuming per-worker generated batches (`P1`–`P7`, `P10`): Pending-Approvals Dashboard oldest-first queue, approve / return & resubmit / proper-comment reject / applicant withdraw, My/Watched/Department Requests, and Decided Print View.
 
 ### U6 — Delegation （代理承認）, Persistent Navbar Notification Bar & Stale-Step Reminder Job
 - **Branch**: `unit/6-delegation-notifications-reminders`
@@ -145,6 +162,7 @@ flowchart TD
     - Delegation window boundaries: `now == starts_at` (inclusive active), `now == ends_at` (exclusive expired), `ends_at <= starts_at` (`422`), `delegate_id == principal_id` (`422`), delegate attempting to proxy-approve a request where *the delegate themselves* is `applicant_id` (`403`), expired/revoked delegate immediately losing read visibility (`404`) on untouched principal requests.
     - Stale-step reminder worker: `71h59m59s` (untouched) vs `72h00m00s` (flagged), idempotency on repeated ticks (`reminded_at != nil` skipped), clean goroutine shutdown on `ctx` cancellation verified deterministically with `testing/synctest` (zero `time.Sleep`).
     - Navbar Notification Bar: every lifecycle/comment/watcher/delegation/reminder transition increments unread count accurately; cross-user `PUT /notifications/{otherUserNotifId}/read` returns `404`.
+  - **Journey Engine & Playwright E2E Growth (`U6`)**: Register journeys **`P8` (`Delegated step`)** and **`P9` (`Stale step` via backdated `Clock`)**; add parallel Playwright specs for proxy approval (`on_behalf_of`), stale reminder alerts, and live Navbar Notification Bar updates.
 
 ### U7 — Append-Only Audit Coverage, Auditor Explorer & Actionable System Manager Operational Dashboard
 - **Branch**: `unit/7-audit-and-ops-dashboard`
@@ -162,6 +180,7 @@ flowchart TD
   - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
     - Append-only audit & CSV export edge cases: DB trigger rejecting `UPDATE`/`DELETE` on `audit_events`; CSV formula-injection neutralisation on leading `=`, `+`, `-`, `@`, `\t`, `\r` (`FuzzSanitizeCSVCell`), embedded quotes/commas/CRLF escaping, UTF-8 BOM header verification, and `auditor` read-only enforcement (`403` on any write endpoint).
     - System Manager Operational Dashboard diagnostics: detecting departments with 0 active heads/managers, chains referencing deactivated users, and roleless users; `/admin/docs` rejecting path traversal (`..`, `%2e%2e`, unsupported `lang`) with `400`/`404`.
+  - **Admin Dev-Tools UI & Playwright E2E Growth (`U7`)**: Add the `TESTDATA_ENABLED`-gated System Dev Tools panel inside `/admin` (hidden when flag off; triggers async batch generation & cleanup when on), plus Playwright E2E specs for Operational Dashboard triage, Audit Explorer, and `/admin/docs` (note: Audit CSV Export `US-22` is verified in `make test-endpoint`, not Playwright file downloads, per `ADR-019`).
 
 ### U8 — Design System & JA/EN i18n Polish Pass
 - **Branch**: `unit/8-design-and-i18n-polish`
@@ -177,7 +196,7 @@ flowchart TD
 - **Deliverables**:
   - Exhaustive security pass: 2FA pre-auth isolation, CSRF, RBAC permission matrix, **cross-department / peer / subordinate IDOR matrix (`Product` vs `Sales` vs `Customer Service`)**, body caps, `govulncheck`.
   - `testcontainers-go` PostgreSQL integration suite covering migrations, append-only audit trigger, amount rule, direct-resume return (`Q1=B`), proper rejection comments, delegation, and reminders.
-  - Explicit `seed-demo` command (guarded out of production startup) loading Product (2 Department Heads), Sales, Customer Service, Finance & Admin, and Internal Audit + end-to-end verification of all 10 persona flows.
+  - Explicit `seed-demo` preset over `ringi app:generate-test-data` (`ADR-020` — single journey engine, zero separate static seeder, guarded out of production startup) loading Product (2 Department Heads), Sales, Customer Service, Finance & Admin, and Internal Audit + full completion of the `P1`–`P10` pattern matrix across request types and full parallel Playwright E2E CI gate (`make test-all`).
   - **TDD & Edge-Case Integration/Fuzz Suite**: `testcontainers-go` DB-per-test parallel integration tests (`go test -race`), concurrent step-action race tests (`SELECT ... FOR UPDATE`), `seed-demo` refusal test when `APP_ENV=production`, and Go fuzz targets (`FuzzSanitizeCSVCell`, `FuzzValidateSubstantiveComment`).
 
 ### U10 — Product Documentation & Close-Out
