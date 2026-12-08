@@ -1,3 +1,4 @@
+// Command ringi runs the Ringi HTTP server, embedded goose migrations, and test-data generation CLI.
 package main
 
 import (

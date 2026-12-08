@@ -385,7 +385,7 @@ func centralErrorHandler(c *echo.Context, err error) {
 }
 
 func registerSPA(e *echo.Echo, fsys fs.FS) {
-	notFoundHandler := func(c *echo.Context) error {
+	notFoundHandler := func(_ *echo.Context) error {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
 	}
 	e.Any("/api", notFoundHandler)

@@ -1,5 +1,7 @@
+SHELL := /usr/bin/env bash
+
 .PHONY: env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
-	test test-unit test-endpoint test-e2e test-all lint build gen-api sqlc check-skills
+	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills
 
 DEV_COMPOSE := docker compose --env-file .env.local
 QA_COMPOSE := docker compose -p ringi-qa -f compose.qa.yaml --env-file .env.qa
@@ -83,11 +85,16 @@ check-skills:
 	test -z "$$(gofmt -l .)"
 	python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
 	python3 .agents/skills/go-context/scripts/check_ctx.py .
+	diff -u <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
 	cd web && npm run lint:tokens
 
 lint: check-skills
 	go vet ./...
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 	cd web && npm run types:check
+
+vulncheck:
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 build:
 	cd web && npm run build
