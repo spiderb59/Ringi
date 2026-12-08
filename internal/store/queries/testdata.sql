@@ -1,0 +1,67 @@
+-- name: InsertTestdataBatch :one
+INSERT INTO testdata_batches (
+    id,
+    job_id,
+    pattern,
+    seed,
+    requested_count,
+    counts,
+    status,
+    created_by
+) VALUES (
+    $1, $2, $3, $4, $5, $6, 'queued', $7
+)
+RETURNING id, job_id, pattern, seed, requested_count, counts, status, created_by, created_at, completed_at;
+
+-- name: GetTestdataBatchByID :one
+SELECT id, job_id, pattern, seed, requested_count, counts, status, created_by, created_at, completed_at
+FROM testdata_batches
+WHERE id = $1;
+
+-- name: GetTestdataBatchByJobID :one
+SELECT id, job_id, pattern, seed, requested_count, counts, status, created_by, created_at, completed_at
+FROM testdata_batches
+WHERE job_id = $1;
+
+-- name: ListTestdataBatches :many
+SELECT id, job_id, pattern, seed, requested_count, counts, status, created_by, created_at, completed_at
+FROM testdata_batches
+ORDER BY created_at DESC;
+
+-- name: MarkTestdataBatchRunning :exec
+UPDATE testdata_batches
+SET status = 'running'
+WHERE id = $1;
+
+-- name: CompleteTestdataBatch :exec
+UPDATE testdata_batches
+SET status = 'completed',
+    counts = $2,
+    completed_at = now()
+WHERE id = $1;
+
+-- name: FailTestdataBatch :exec
+UPDATE testdata_batches
+SET status = 'failed',
+    completed_at = now()
+WHERE id = $1;
+
+-- name: InsertTestdataRecord :exec
+INSERT INTO testdata_records (
+    batch_id,
+    pattern,
+    entity_type,
+    entity_id
+) VALUES (
+    $1, $2, $3, $4
+);
+
+-- name: ListTestdataRecordsByBatch :many
+SELECT batch_id, pattern, entity_type, entity_id, created_at
+FROM testdata_records
+WHERE batch_id = $1
+ORDER BY created_at DESC;
+
+-- name: DeleteTestdataBatchRow :execrows
+DELETE FROM testdata_batches
+WHERE id = $1;

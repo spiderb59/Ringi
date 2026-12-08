@@ -5,7 +5,9 @@ info:
   description: Approval workflow engine (稟議システム) REST API
 servers:
   - url: http://localhost:8080
-    description: Local development server
+    description: Local development environment
+  - url: http://localhost:8090
+    description: Isolated QA environment (ringi-qa)
 paths:
   /healthz:
     get:
@@ -35,17 +37,170 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/openapi.yaml:
+    get:
+      summary: Embedded OpenAPI 3.1 contract
+      operationId: getOpenAPISpec
+      responses:
+        "200":
+          description: YAML OpenAPI specification served by this binary
+          content:
+            application/yaml:
+              schema:
+                type: string
   /api/v1/meta:
     get:
-      summary: System metadata (walking skeleton)
+      summary: System metadata and backend environment
       operationId: getMeta
       responses:
         "200":
-          description: System metadata from PostgreSQL
+          description: System metadata from PostgreSQL and runtime config
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MetaResponse"
+  /api/v1/admin/dev-tools/testdata/generate:
+    post:
+      summary: Enqueue asynchronous journey test-data generation (admin + TESTDATA_ENABLED=on)
+      operationId: generateTestdata
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateTestdataRequest"
+      responses:
+        "202":
+          description: Generation job enqueued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateTestdataResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden (requires admin role)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Disabled (TESTDATA_ENABLED is off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/dev-tools/testdata/jobs/{jobId}:
+    get:
+      summary: Inspect asynchronous test-data generation job status
+      operationId: getTestdataJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Job status and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestdataJobResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden (requires admin role)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found or TESTDATA_ENABLED is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/dev-tools/testdata/batches:
+    get:
+      summary: List test-data generation batches
+      operationId: listTestdataBatches
+      responses:
+        "200":
+          description: List of generation batches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestdataBatchListResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden (requires admin role)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Disabled (TESTDATA_ENABLED is off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/dev-tools/testdata/batches/{batchId}:
+    delete:
+      summary: Clean up a single generated batch via the ledger (preserving audit_events)
+      operationId: deleteTestdataBatch
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Batch deleted via ledger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteTestdataBatchResponse"
+        "401":
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden (requires admin role)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found or TESTDATA_ENABLED is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthResponse:
@@ -57,7 +212,7 @@ components:
           example: ok
     MetaResponse:
       type: object
-      required: [product_name, version, default_locale]
+      required: [product_name, version, default_locale, environment]
       properties:
         product_name:
           type: string
@@ -68,6 +223,113 @@ components:
         default_locale:
           type: string
           example: ja
+        environment:
+          type: string
+          enum: [development, qa, production]
+          example: development
+    GenerateTestdataRequest:
+      type: object
+      required: [pattern]
+      properties:
+        pattern:
+          type: string
+          description: Pattern code (e.g. P1) or "all"
+          example: all
+        count:
+          type: integer
+          minimum: 1
+          default: 1
+        seed:
+          type: integer
+        clean:
+          type: boolean
+          default: false
+    GenerateTestdataResponse:
+      type: object
+      required: [job_id, batch_id, status]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        batch_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued]
+    TestdataJobResponse:
+      type: object
+      required: [id, type, status, progress, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: testdata.generate
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        progress:
+          type: object
+          additionalProperties: true
+        error:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: [string, "null"]
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+    TestdataBatchItem:
+      type: object
+      required: [id, pattern, seed, requested_count, counts, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_id:
+          type: [string, "null"]
+          format: uuid
+        pattern:
+          type: string
+        seed:
+          type: integer
+        requested_count:
+          type: integer
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+    TestdataBatchListResponse:
+      type: object
+      required: [batches]
+      properties:
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestdataBatchItem"
+    DeleteTestdataBatchResponse:
+      type: object
+      required: [batch_id, deleted_records]
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        deleted_records:
+          type: integer
     ErrorResponse:
       type: object
       required: [error]

@@ -8,8 +8,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditEvent struct {
+	ID           int64
+	PublicID     pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	ActorKind    string
+	ActorID      pgtype.UUID
+	OnBehalfOfID pgtype.UUID
+	DepartmentID pgtype.UUID
+	EventType    string
+	EntityType   string
+	EntityID     pgtype.UUID
+	RequestID    pgtype.UUID
+	Metadata     []byte
+}
+
+type Job struct {
+	ID          pgtype.UUID
+	Type        string
+	Payload     []byte
+	Status      string
+	Progress    []byte
+	Error       pgtype.Text
+	CreatedBy   pgtype.UUID
+	StartedAt   pgtype.Timestamptz
+	CompletedAt pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type SystemMetum struct {
 	Key       string
 	Value     string
 	UpdatedAt pgtype.Timestamptz
+}
+
+type TestdataBatch struct {
+	ID             pgtype.UUID
+	JobID          pgtype.UUID
+	Pattern        string
+	Seed           int64
+	RequestedCount int32
+	Counts         []byte
+	Status         string
+	CreatedBy      pgtype.UUID
+	CreatedAt      pgtype.Timestamptz
+	CompletedAt    pgtype.Timestamptz
+}
+
+type TestdataRecord struct {
+	BatchID    pgtype.UUID
+	Pattern    string
+	EntityType string
+	EntityID   pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
 }
