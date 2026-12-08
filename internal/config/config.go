@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,10 +25,12 @@ type Config struct {
 	AppEnv          string
 	HTTPAddr        string
 	DatabaseURL     Secret
+	SessionSecret   Secret
 	DBMaxConns      int32
 	ShutdownTimeout time.Duration
 	RequestTimeout  time.Duration
 	DevCORSOrigin   string
+	TestdataEnabled bool
 	Version         string
 }
 
@@ -36,6 +39,7 @@ func Load(defaultVersion string) (Config, error) {
 	appEnv := getEnvDefault("APP_ENV", "development")
 	addr := getEnvDefault("HTTP_ADDR", ":8080")
 	dbURL := getEnvDefault("DATABASE_URL", "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable")
+	sessionSecret := getEnvDefault("SESSION_SECRET", "dev-only-local-placeholder-session-secret")
 
 	maxConns := int32(16)
 	if raw := os.Getenv("DB_MAX_CONNS"); raw != "" {
@@ -64,6 +68,8 @@ func Load(defaultVersion string) (Config, error) {
 		reqTimeout = d
 	}
 
+	testdataEnabled := strings.EqualFold(strings.TrimSpace(os.Getenv("TESTDATA_ENABLED")), "on")
+
 	ver := os.Getenv("APP_VERSION")
 	if ver == "" {
 		ver = defaultVersion
@@ -76,21 +82,34 @@ func Load(defaultVersion string) (Config, error) {
 		AppEnv:          appEnv,
 		HTTPAddr:        addr,
 		DatabaseURL:     Secret(dbURL),
+		SessionSecret:   Secret(sessionSecret),
 		DBMaxConns:      maxConns,
 		ShutdownTimeout: shutdown,
 		RequestTimeout:  reqTimeout,
 		DevCORSOrigin:   os.Getenv("DEV_CORS_ORIGIN"),
+		TestdataEnabled: testdataEnabled,
 		Version:         ver,
 	}, nil
 }
 
 // Validate checks required configuration invariants fail-fast before opening pools or listeners.
 func (c Config) Validate() error {
+	switch c.AppEnv {
+	case "development", "qa", "production":
+	default:
+		return fmt.Errorf("app_env must be development, qa, or production, got %q", c.AppEnv)
+	}
 	if c.HTTPAddr == "" {
 		return errors.New("http_addr is required")
 	}
 	if c.DatabaseURL == "" {
 		return errors.New("database_url is required")
+	}
+	if len(c.SessionSecret) < 32 {
+		return errors.New("session_secret must be at least 32 characters")
+	}
+	if c.AppEnv == "production" && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
+		return errors.New("session_secret must not use a placeholder value in production")
 	}
 	if c.DBMaxConns <= 0 {
 		return errors.New("db_max_conns must be positive")
@@ -106,6 +125,9 @@ func (c Config) Validate() error {
 	}
 	if c.AppEnv == "production" && c.DevCORSOrigin != "" {
 		return errors.New("dev_cors_origin must be empty in production")
+	}
+	if c.AppEnv == "production" && c.TestdataEnabled {
+		return errors.New("testdata_enabled must be off in production")
 	}
 	return nil
 }
