@@ -1,207 +1,590 @@
-# Units of Work & Delivery Plan — Ringi
+# Units of Work & Installment Feeding Plan — Ringi
 
 ## Process Discipline (Hard Rules)
 
 1. **Never commit to `main`**: Bootstrap (`LICENSE`, `.gitignore`, planning `README.md` / `README.ja.md`) was the sole direct-to-`main` work.
 2. **Pull `main` before branching**: At the start of every unit, fetch and pull the author-merged `main` (`git checkout main && git pull origin main && git checkout -b unit/<N>-<slug>`).
-3. **One branch and one Pull Request per unit (`U0`–`U10`)**: Never merge any PR — the author reviews and merges every PR himself.
+3. **One branch and one Pull Request per unit (`U0`–`U10`, plus post-`U4` docs pack `U4B`)**: Never merge any PR — the author reviews and merges every PR himself.
 4. **Hard Stop after `U0`**: No scaffolding or application code begins until the author reviews, edits (if needed), approves, and merges the `U0` Inception PR.
-5. **Skills installed before code**:
-   - At the start of **U1** (before writing any Go or Vue code): clone and install [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) (all 20 Go skills) and the 5 applicable frontend skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling` — excluding `banner-design` and `slides`) from `spiderb59/kafal-kids` (`develop`, `.agents/skills/`) into `.agents/skills/`.
+5. **Fixed Installment Commit Order & Lint Gate Inside Every Unit**:
+   - **Step 0 — Governing Skills Installment (`chore(skills)`)**: Before writing any code in a unit, audit `.agents/skills/` against that unit's governing skills list. Vendor **only** missing governing skills unchanged from [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) or `spiderb59/kafal-kids` (`develop`, `.agents/skills/` — never `banner-design` or `slides`) in a dedicated `chore(skills): vendor governing skills for unit <N>` commit (+ `aidlc-docs/audit.md`). If every governing skill for that unit is already present, make **no** manufactured commit and record that fact in the unit's audit entry.
+   - **Step 1..K — Single-Concern Chunks (`U<N>-C1`, `U<N>-C2`, ...)**: Work chunks strictly in order, **one concern and one commit per chunk**. Never bundle `schema + backend + frontend + tests` into one commit.
+   - **Mandatory Post-Commit Lint Gate**: Run `make lint` immediately after **every** installment commit and record the pass before starting the next chunk. Any lint failure stops the sequence and is fixed in its own `fix(lint): ...` commit — never bundled into the next chunk, never skipped, and never silenced by weakening a linter rule.
 6. **Contract-First API & Docker Swagger UI Per Unit ([api-design.md](api-design.md))**:
-   - `compose.yaml` hosts **`swagger-ui` (`:8081`)** mounting `api/openapi.yaml` live alongside `app` (`:8080`), `postgres` (`:5434`), and `mailpit` (`:8025`).
+   - `compose.yaml` hosts **`swagger-ui` (`:8081`)** mounting `api/openapi.yaml` live alongside `app` (`:8080`), `postgres` (`:5434`), and `mailpit` (`:8025`); `ringi-qa` runs isolated on `:8090` / `:5435` / `:8026` sharing `:8081` Swagger UI while each binary serves `/api/openapi.yaml`.
    - Every capability has its own dedicated REST endpoint (`GET`, `POST`, `PUT`, `DELETE` — no overloaded catch-all endpoints; `audit_events` and `docs` strictly `GET`-only).
-   - Every unit (`U1`–`U7`) updates `api/openapi.yaml` first, verifies its endpoints in Docker Swagger UI, regenerates `web/src/api/schema.d.ts` (`openapi-typescript`), and passes a CI OpenAPI/TypeScript drift check.
+   - Every API unit updates `api/openapi.yaml` in its own contract chunk, regenerates `web/src/api/schema.d.ts` (`openapi-typescript`), and passes the CI OpenAPI/TypeScript drift check.
 7. **Always Create or Update Bilingual Living Design & Diagram Docs (`docs/en/` & `docs/jp/`)**:
-   - Across **every unit (`U1`–`U10`)**, maintain three living design & diagram sets in **both English (`docs/en/`) and Japanese (`docs/jp/`)** in strict parity (enforced as part of every unit's Definition of Done):
-     1. **Architectural Diagram & System Flow (`docs/{en,jp}/architecture/`)**: Overall architecture for **local development** (Docker Compose stack, Vite proxy, Mailpit, Swagger UI) **and how production topology looks** (single embedded `distroless:nonroot` Go binary behind TLS ingress, managed Postgres, SMTP, cookie/CSRF trust boundaries), component diagrams, and end-to-end request/auth/approval/audit sequence flows.
-     2. **Database Schema Diagram & Catalog (`docs/{en,jp}/database/`)**: Updated **on every `goose` migration** — full `erDiagram`, table/column/index/FK definitions, and append-only trigger specs matching `migrations/` and `sqlc`.
-     3. **Screen Design Documents — Both User Side & Admin Side (`docs/{en,jp}/screens/user/` & `docs/{en,jp}/screens/admin/`)**: Layout structure, states (empty/loading/error), component hierarchy, interaction flows, and RBAC/IDOR visibility rules for every User screen and every Admin screen.
-   - `docs/en/` and `docs/jp/` are embedded into the Go binary via `//go:embed` and served read-only inside the **Admin Panel Design Docs Viewer (`/admin/docs`)** when the System Admin opens it (with live `JP` / `EN` toggle and Mermaid diagram rendering).
+   - Across **every unit (`U1`–`U10`)**, maintain Architectural Diagrams (local + production), Database Schema Diagrams (on every `goose` migration), Operations Runbooks, and User + Admin Screen Design Docs in **both English (`docs/en/`) and Japanese (`docs/jp/`)** in strict file parity.
+   - Immediately after `U4` merges to `main`, open a dedicated **Bilingual Docs Folder Consolidation PR (`U4B`, `unit/4b-bilingual-docs-pack`)** reviewing and freezing the complete `docs/en/` & `docs/jp/` architecture, ER schema, and screen design pack before `U5` screen construction starts.
+   - `docs/en/` and `docs/jp/` are embedded into the Go binary via `//go:embed` in `U7` and served read-only inside `/admin/docs`.
 8. **Strict Test-Driven Development (TDD: `Red → Green → Refactor`) & Edge-Case Unit Tests (`go-testing`)**:
-   - Every Construction unit (`U1`–`U9`) follows **TDD**: write the **failing test cases first (`Red`)** — ideally as the initial `test(unit-N): ...` commit on the unit branch — implement the minimal production code to pass (`Green`), and clean up (`Refactor`).
-   - Every domain package (`internal/config`, `internal/auth`, `internal/org`, `internal/catalog`, `internal/workflow`, `internal/notify`, `internal/opsdash`, `internal/audit`) and frontend logic module (`web/src/**/__tests__/` via **Vitest**) must include table-driven subtests (`t.Run` + `google/go-cmp`) explicitly covering **boundary values, negative authorisation/IDOR probes, invalid state transitions, concurrency races, and malformed inputs** before HTTP handlers or UI views are wired.
+   - Write failing test cases first (`Red`), pass with minimal production logic (`Green`), and clean up (`Refactor`).
+   - Every domain package and frontend logic module includes table-driven subtests (`t.Run` + `google/go-cmp`, `testing/synctest`, `testing.F`, Vitest) covering currency boundaries, negative authorisation/IDOR probes, invalid state transitions, concurrency races, and malformed inputs.
 
 ---
 
-## Dependency Graph
+## Dependency Graph & Phased QA Landings
 
 ```mermaid
 flowchart TD
-    U0["U0: Inception Pack + REST API Design (HARD STOP)"] --> U1["U1: Scaffold, Walking Skeleton & Docker Swagger UI (:8081)"]
-    U1 --> U1QA["U1-QA: QA Foundation (ringi-qa Stack, Ledger, Worker, Playwright Harness)"]
-    U1QA --> U2["U2: Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC (+ First Real E2E)"]
+    U0["U0: Inception Pack (MERGED PR #1)"] --> U1["U1 + U1-QA: Walking Skeleton & QA Foundation (OPEN PR #2)"]
+    U1 --> U2["U2: Auth, Mandatory 2FA, Multi-Dept Users & RBAC (+ Login & Mailpit OTP E2E)"]
     U2 --> U3["U3: Request Types & Data-Driven Chains (Amount Rule + Q2/Q3)"]
-    U3 --> U4["U4: Lifecycle Core (Direct-Resume Q1, Proper Reject Comments, Dept-Chain IDOR)"]
-    U4 --> U5["U5: Pending Dashboard, My/Dept Requests & Detail Timeline"]
-    U4 --> U6["U6: Delegation, Persistent Navbar Notification Bar & Stale Reminder Job"]
-    U5 --> U7["U7: Append-Only Audit Coverage, Auditor Explorer & Actionable System Manager Dashboard"]
+    U3 --> U4["U4: Lifecycle Core, Withdraw & Dept-Chain IDOR (+ Journeys P1-P7 & P10)"]
+    U4 --> U4B["U4B: Bilingual Docs Folder Pack PR (docs/en & docs/jp Milestone)"]
+    U4B --> U5["U5: Pending Dashboard, My/Dept Requests, Timeline & Print (+ Core Persona E2E)"]
+    U4B --> U6["U6: Delegation, Navbar Notification Bar & Reminders (+ Journeys P8-P9 + U6 E2E)"]
+    U5 --> U7["U7: Append-Only Audit, CSV Export, Ops Dashboard & /admin/docs (+ U7 E2E)"]
     U6 --> U7
     U7 --> U8["U8: Design System Token Audit & JA/EN i18n Polish"]
-    U8 --> U9["U9: Security/IDOR/RBAC/2FA Hardening, testcontainers & Multi-Dept Demo Seed"]
-    U9 --> U10["U10: Product README (EN/JA), Screenshots, CHANGELOG & Close-out"]
+    U8 --> U9["U9: Security/IDOR Hardening, Demo Seed Preset & Full E2E CI Gate"]
+    U9 --> U10["U10: Product README (EN/JA), Screenshots, CHANGELOG & Close-Out"]
 ```
 
 ---
 
-## Unit Breakdown (`U0`–`U10`)
+## Completed & Active Baseline (`U0`–`U1-QA`)
 
-### U0 — Inception Pack *(Current Unit — HARD STOP)*
-- **Branch**: `unit/0-inception`
-- **Deliverables**: `aidlc-docs/inception/` (`personas.md` with 10 multi-department personas, `stories.md` with `US-01`–`US-24`, `requirements.md`, `api-design.md` full per-unit REST catalog, `components.md`, `decisions.md`, `unit-of-work.md`, `inception-questions.md` answered `Q1=B, Q2=B, Q3=A, Q4=B`), `aidlc-docs/aidlc-state.md`, `aidlc-docs/audit.md`, and README status update.
-- **Gate**: Open PR #1 and stop. Wait for author review and merge.
+### U0 — Inception Pack *(Merged — PR #1)*
+- **Branch**: `unit/0-inception` → merged to `main` (`6cec531`).
+- **Delivered**: `personas.md`, `stories.md` (`US-01`–`US-25` + `US-13B` withdrawal 取り下げ), `requirements.md`, `api-design.md`, `components.md`, `decisions.md` (`ADR-001`–`ADR-014`), `inception-questions.md` (`Q1=B, Q2=B, Q3=A, Q4=B`), `unit-of-work.md`, `aidlc-state.md`, `audit.md`.
 
-### U1 — Scaffold & Walking Skeleton
-- **Branch**: `unit/1-scaffold`
-- **Governing skills**: `go-project-layout`, `go-quality-gates`, `go-config`, `go-logging`, `go-http-production`, `go-echo`, `go-pgx-deep`, `go-migrations-goose`, `go-sqlc-workflow`, `go-vue-spa-integration`, `go-docker-delivery`, `design-system`.
-- **Deliverables**:
-  - Install Go + frontend skills into `.agents/skills/`.
-  - Progressive Go layout (`cmd/ringi/main.go`, `internal/config`, `internal/store`, `internal/httpapi`), `migrations/00001_init_system_meta.sql` (walking skeleton table end-to-end via `sqlc`), `sqlc.yaml` v2 (`pgx/v5`), embedded `goose.NewProvider`.
-  - Embedded Vue 3 + Vite + TypeScript + `vue-i18n` (`ja` default, `en` secondary) SPA skeleton with 3-tier CSS token system (`paper`, `ink`, `pine`, `moss`, `vermillion`, `sand`) and `api/openapi.yaml` -> `openapi-typescript` wiring.
-  - Multi-stage `Dockerfile`, `.dockerignore`, `compose.yaml` (`app :8080`, `postgres:17-alpine :5434` per `Q4=B`, `mailpit :8025 / :1025`, and **`swagger-ui :8081`** mounting `./api/openapi.yaml` with `withCredentials: true`), `.golangci.yml`, `Makefile`, and GitHub Actions CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, OpenAPI -> TypeScript drift check, `docs/en` ↔ `docs/jp` bilingual parity check, `vue-tsc` + `vite build`).
-  - Seed initial `docs/en/` and `docs/jp/` foundation (`architecture/system-architecture.md` covering local vs. production topology & flows, `database/schema.md` for `00001`, and `screens/` index).
-  - **Unit 1 API Endpoints (`api/openapi.yaml` + Swagger UI)**: `GET /healthz`, `GET /readyz`, `GET /api/v1/meta`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - `Config.Validate()` fail-fast table tests (missing `DATABASE_URL`, zero/negative timeouts, out-of-range ports, `Secret.LogValue()` credential redaction in `slog`).
-    - HTTP routing boundary tests: `/healthz` `200`, `/readyz` `503` when DB pool ping fails, unknown `/api/v1/unknown` returning JSON `404` (never `index.html`), non-API `/requests/123` serving embedded `index.html`.
-    - Vitest setup + initial token/i18n smoke test.
+### U1 + U1-QA — Scaffold, Walking Skeleton & QA Foundation *(Open — PR #2)*
+- **Branch**: `unit/1-scaffold` (single PR #2, awaiting author review).
+- **Delivered**: Vendored all 20 Go skills + 5 frontend skills; Go 1.26 + Echo v5 + `pgx/v5` + `sqlc` + `goose` (`00001_init_system_meta.sql`, `00002_qa_foundation.sql` with FK-free append-only `audit_events`, `jobs`, `testdata_batches`, `testdata_records`); `Clock`-injected `internal/testgen` engine + gated worker + CLI `app:generate-test-data`; Vue 3 + `vue-i18n` + 3-layer CSS tokens + backend-driven vermillion `QA ENVIRONMENT` banner; isolated `ringi-qa` stack (`compose.qa.yaml`, `.env.example`, `.env.qa.example`, `make env-init`); `testcontainers-go` endpoint suite + Playwright QA smoke harness; bilingual `docs/{en,jp}/` foundation + operations runbooks; installment feeding plan + `make lint` pre-push gate.
 
-### U1-QA — QA Foundation (Isolated `ringi-qa` Environment, Async Journey Engine, Ledger & Playwright Harness)
-- **Governing skills**: `go-concurrency`, `go-postgres-testing`, `go-migrations-goose`, `go-sqlc-workflow`, `go-vue-spa-integration`, `go-docker-delivery`, `go-security`, `design-system`, `ui-ux-pro-max`.
-- **Deliverables**:
-  - Record finalized QA decisions `ADR-015`–`ADR-020` (`Q1`–`Q6`) and [test-data-matrix.md](../qa/test-data-matrix.md) (`P1`–`P10`).
-  - **Isolated QA Compose Stack (`compose.qa.yaml`, project `ringi-qa`, `.env.qa`)**: `app :8090` (`APP_ENV=qa`, `TESTDATA_ENABLED=on`), `postgres :5435` (volume `ringi_qa`), `mailpit :8026` UI / `:1026` SMTP (no QA Swagger container — shared dev `:8081` Swagger UI + each app serving `GET /api/openapi.yaml`). Make targets: `qa-up`, `qa-down`, `qa-reset`, `qa-seed`, `fe-qa`, `fe-dev`, `test-unit`, `test-endpoint`, `test-e2e`, `test-all`.
-  - **Backend-Truth QA Banner (`Q2`)**: `GET /api/v1/meta` exposes `environment`; SPA renders persistent vermillion **`QA ENVIRONMENT`** banner + `"(QA)"` document title suffix whenever `environment === "qa"`, plus unauthenticated login shell placeholder ready for `U2`.
-  - **Schema & Ledger (`Q1`)**: `00002_qa_foundation.sql` adding FK-free append-only `audit_events` (with `BEFORE UPDATE OR DELETE` trigger), `jobs`, `testdata_batches`, and `testdata_records` + `sqlc` queries.
-  - **Gated Worker, Journey Engine & CLI (`Q3`, `Q4`, `Q6`)**: Background `testdata.generate` worker (booting only when `TESTDATA_ENABLED=on`, drained on `SIGTERM`), `Clock`-injected journey engine + pattern registry (0 journeys registered until `U4`; completes truthfully reporting `0` patterns), CLI `ringi app:generate-test-data {pattern|--all}` (enqueues & waits by default; `--async` opts out), and admin-gated endpoints `POST /api/v1/admin/dev-tools/testdata/generate`, `GET .../jobs/{jobId}`, `GET .../batches`, `DELETE .../batches/{batchId}` (answering `404` when `TESTDATA_ENABLED` is off).
-  - **Playwright E2E Harness**: Configured strictly against QA (`:8090` + Mailpit `:8026`), per-worker mailbox identities (`worker{n}@qa.local`), `0` local / `2` CI retries with flaky-quarantine reporter, and initial QA boot + login shell + QA banner smoke spec wired into CI.
-- **TDD & Edge-Case Tests**:
-  - `GET /api/v1/meta` reflects `development` vs `qa` vs `production`; Vitest verifies QA banner & `(QA)` title appear **only** on `"qa"`.
-  - `testcontainers-go` endpoint suite (`make test-endpoint`) validating OpenAPI operations: `TESTDATA_ENABLED=off -> 404` on all 4 dev-tools routes; `on -> 401/403/202`; 0-pattern job truthful completion; batch `DELETE` removing exact ledger rows while preserving other batches and `audit_events` (plus trigger rejecting `UPDATE`/`DELETE` on `audit_events`).
+---
 
-### U2 — Mandatory 2FA (Email OTP + Passkeys), Multi-Department Users & Managed RBAC
-- **Branch**: `unit/2-auth-2fa-users-rbac`
-- **Governing skills**: `go-security`, `go-echo`, `go-vue-spa-integration`, `go-sqlc-workflow`, `go-testing`, `ui-styling`.
-- **Deliverables**:
-  - Migrations + `sqlc` for `departments` (`Product`, `Sales`, `Customer Service`, `Finance & Admin`, `Internal Audit` + custom), `users` (department-wise classification: `department_id`, `department_tier` supporting multiple managers and **multiple Department Heads**, `reports_to_id`), managed RBAC (`roles`, `permissions`, `role_permissions`, `user_roles`), `webauthn_credentials` (Passkeys), `auth_challenges`, and `sessions`.
-  - Two-stage login (`argon2id` password → mandatory 2FA via **Email OTP** over SMTP/Mailpit OR **WebAuthn Passkey**), self-service Account Security Passkey registration/removal (including from the Admin's own account), audited Admin Passkey reset, `httpOnly` + `SameSite=Lax` cookies + CSRF middleware.
-  - Admin Departments, Users, and RBAC Roles/Permissions management UI + API.
-  - Update `docs/{en,jp}/architecture/`, `docs/{en,jp}/database/schema.md` (auth/2FA/org/RBAC tables), and `docs/{en,jp}/screens/{user,admin}/` (Login/2FA, Account Security Passkeys, Admin Users/Departments/RBAC).
-  - **Unit 2 API Endpoints (`api/openapi.yaml` + Swagger UI)**:
-    - Auth & 2FA: `POST /api/v1/auth/login`, `POST /api/v1/auth/2fa/email/verify`, `POST /api/v1/auth/2fa/email/resend`, `POST /api/v1/auth/2fa/passkey/begin`, `POST /api/v1/auth/2fa/passkey/finish`, `DELETE /api/v1/auth/session`, `GET /api/v1/auth/me`, `PUT /api/v1/auth/me/preferences`, `PUT /api/v1/auth/me/password`.
-    - Passkeys: `GET /api/v1/auth/me/passkeys`, `POST /api/v1/auth/me/passkeys/begin`, `POST /api/v1/auth/me/passkeys/finish`, `PUT /api/v1/auth/me/passkeys/{passkeyId}`, `DELETE /api/v1/auth/me/passkeys/{passkeyId}`.
-    - Departments: `GET /api/v1/departments`, `GET`/`POST` `/api/v1/admin/departments`, `GET`/`PUT`/`DELETE` `/api/v1/admin/departments/{departmentId}`.
-    - Users & Security: `GET /api/v1/users/directory`, `GET`/`POST` `/api/v1/admin/users`, `GET`/`PUT`/`DELETE` `/api/v1/admin/users/{userId}`, `PUT /api/v1/admin/users/{userId}/roles`, `DELETE /api/v1/admin/users/{userId}/sessions`, `DELETE /api/v1/admin/users/{userId}/passkeys`.
-    - Managed RBAC: `GET /api/v1/admin/rbac/permissions`, `GET`/`POST` `/api/v1/admin/rbac/roles`, `GET`/`PUT`/`DELETE` `/api/v1/admin/rbac/roles/{roleId}`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - 2FA state isolation: `2fa_pending` pre-auth cookie rejected (`401`) on every protected `/api/v1/*` route; Email OTP exact 5-minute TTL boundary, wrong-code attempt increment, lockout at `max_attempts`, replay of consumed OTP, and resend rate-limit.
-    - WebAuthn Passkey edge cases: wrong RP origin, non-monotonic/cloned `sign_count` alert, cross-user `PUT`/`DELETE /auth/me/passkeys/{otherUserPasskeyId}` returning `404` (IDOR).
-    - Org & RBAC invariants: `reports_to_id` pointing across departments or to an equal/lower `department_tier` (`422`), removing `rbac:manage` or deactivating the last active `admin` (`409`), user deactivation immediately invalidating existing sessions, missing CSRF header on `POST`/`PUT`/`DELETE` (`403`).
-  - **Playwright E2E Growth (`U2`)**: First real end-to-end authentication flow against `ringi-qa` (`:8090`) — full login + Email OTP retrieval via QA Mailpit API (`:8026`) in parallel workers with unique `worker{n}@qa.local` mailboxes and zero session backdoors.
+## Installment Chunk Breakdown (`U2`–`U10`)
+
+Every unit below executes **Step 0 (`chore(skills)`)** first if any listed governing skill is missing from `.agents/skills/`, followed by its numbered chunks in strict order with `make lint` verified after every commit.
+
+---
+
+### U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Department Users & Managed RBAC
+- **Branch & PR**: `unit/2-auth-2fa-users-rbac` → single PR into `main` (never merged by agent).
+- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-security`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-testing`, `go-postgres-testing`, `go-vue-spa-integration`, `design-system`, `ui-styling`, `ui-ux-pro-max`.
+
+#### `U2-C1` — Org, User, RBAC & Auth Schema + `sqlc` Codegen
+- **Concern**: Append-only migration and typed `sqlc` queries for `departments`, `users` (tiers + `reports_to_id`), `roles`, `permissions`, `role_permissions`, `user_roles`, `webauthn_credentials`, `auth_challenges`, and `sessions`.
+- **Files**: `migrations/00003_auth_org_rbac.sql`, `internal/store/queries/{org,users,rbac,auth}.sql`, `internal/store/dbgen/*`.
+- **Commit**: `feat(u2-schema): add departments, users, managed RBAC, 2FA challenges, and sessions schema`
+- **DONE WHEN**: `make sqlc` produces zero git diff, `00003_auth_org_rbac.sql` applies cleanly up/down on Postgres 17, and `make lint` passes.
+
+#### `U2-C2` — Unit 2 OpenAPI 3.1 Contract & TypeScript Schema Sync
+- **Concern**: Add all Unit 2 auth, 2FA Email OTP, WebAuthn Passkey, department, user directory/admin, and managed RBAC endpoints/schemas to `api/openapi.yaml` and regenerate frontend types.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`.
+- **Commit**: `feat(u2-api): define auth, mandatory 2FA, passkey, department, user, and RBAC OpenAPI contract`
+- **DONE WHEN**: `make gen-api` leaves zero diff in `web/src/api/schema.d.ts`, Swagger UI parses `api/openapi.yaml` cleanly, and `make lint` passes.
+
+#### `U2-C3` — Org Hierarchy & Managed RBAC Domain Service + Edge-Case Unit Tests
+- **Concern**: Pure domain rules and TDD unit tests for multi-department hierarchy (`employee`, `manager`, multiple `department_head`s), same-department upward `reports_to_id` validation (`422`), permission lookup, and last-active-admin protection (`409`).
+- **Files**: `internal/org/org.go`, `internal/org/rbac.go`, `internal/org/org_test.go`.
+- **Commit**: `feat(u2-org): add multi-department hierarchy and managed RBAC domain rules with unit tests`
+- **DONE WHEN**: `go test -short -race ./internal/org/...` passes all boundary and negative invariant subtests and `make lint` passes.
+
+#### `U2-C4` — Password (`argon2id`), Email OTP (SMTP) & Session Domain + Unit Tests
+- **Concern**: Two-stage `argon2id` password verification, `2fa_pending` pre-auth token isolation, 6-digit Email OTP generation/TTL/lockout/replay/resend-cooldown rules, SMTP Mailpit sender interface, and full session lifecycle unit tests.
+- **Files**: `internal/auth/password.go`, `internal/auth/otp.go`, `internal/auth/session.go`, `internal/auth/mailer.go`, `internal/auth/auth_test.go`.
+- **Commit**: `feat(u2-auth): implement argon2id, Email OTP 2FA, and pre-auth session isolation with unit tests`
+- **DONE WHEN**: `go test -short -race ./internal/auth/...` passes exact 5-minute TTL, lockout, replay, and `2fa_pending` rejection subtests and `make lint` passes.
+
+#### `U2-C5` — WebAuthn Passkey Domain Service + Edge-Case Unit Tests
+- **Concern**: Self-service Passkey registration/assertion ceremony verification, RP origin binding, cloned/non-monotonic `sign_count` rejection, and cross-user Passkey IDOR (`404`) unit tests.
+- **Files**: `internal/auth/passkey.go`, `internal/auth/passkey_test.go`, `go.mod`, `go.sum`.
+- **Commit**: `feat(u2-passkey): add WebAuthn passkey ceremonies and sign-count/IDOR unit tests`
+- **DONE WHEN**: `go test -short -race ./internal/auth/...` passes wrong-origin, cloned `sign_count`, and cross-user IDOR subtests and `make lint` passes.
+
+#### `U2-C6` — PostgreSQL Auth/Org/RBAC Store Adapters & Ledger Cleaners
+- **Concern**: `pgx/v5` + `sqlc` store implementations for `internal/auth` and `internal/org`, session revocation on user deactivation, `audit_events` emission, and `TestdataCoordinator` cleaners for generated users/departments/roles.
+- **Files**: `internal/store/auth_store.go`, `internal/store/org_store.go`, `internal/store/testdata_store.go`.
+- **Commit**: `feat(u2-store): wire PostgreSQL store adapters and audit logging for auth, org, and RBAC`
+- **DONE WHEN**: `go build ./...` and `make test-unit` pass cleanly and `make lint` passes.
+
+#### `U2-C7` — Echo v5 Auth, Cookie/CSRF, Org & RBAC HTTP Handlers
+- **Concern**: Same-origin `httpOnly` + `SameSite=Lax` session cookie middleware, CSRF token middleware (`403` on missing/invalid mutating token), `Authenticator` wiring, and all Unit 2 Echo v5 route handlers.
+- **Files**: `internal/httpapi/csrf.go`, `internal/httpapi/auth_handlers.go`, `internal/httpapi/org_rbac_handlers.go`, `internal/httpapi/server.go`, `internal/httpapi/auth_handlers_test.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u2-http): expose auth, 2FA, passkey, org, and RBAC handlers with cookie and CSRF middleware`
+- **DONE WHEN**: `go test -short -race ./internal/httpapi/...` passes pre-auth isolation, CSRF `403`, and RBAC guard tests and `make lint` passes.
+
+#### `U2-C8` — `testcontainers-go` Auth, 2FA, CSRF & RBAC Endpoint Suite
+- **Concern**: Real PostgreSQL integration tests verifying every Unit 2 OpenAPI operation, deactivation session kill, last-admin `409`, Passkey IDOR `404`, and `audit_events` auth entries.
+- **Files**: `internal/store/auth_org_postgres_test.go`.
+- **Commit**: `test(u2-endpoint): add testcontainers PostgreSQL suite for auth, 2FA, org, and RBAC endpoints`
+- **DONE WHEN**: `make test-endpoint` passes with `-race` against `postgres:17-alpine` and `make lint` passes.
+
+#### `U2-C9` — Frontend Login, Mandatory 2FA, Account Passkey UI & Vitest
+- **Concern**: Replace the `U1` disabled login placeholder with the real two-stage Login → Email OTP / Passkey 2FA flow, session store, CSRF header injection, and Account Security Passkey management screen + Vitest specs.
+- **Files**: `web/src/api/client.ts`, `web/src/stores/auth.ts`, `web/src/views/{LoginView.vue,TwoFactorView.vue,AccountSecurityView.vue}`, `web/src/App.vue`, `web/src/i18n/{ja,en}.json`, `web/src/__tests__/auth-flow.spec.ts`.
+- **Commit**: `feat(u2-web-auth): build two-stage login, 2FA verification, and self-service passkey views`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
+
+#### `U2-C10` — Frontend Admin Departments, Users & Managed RBAC Views + Vitest
+- **Concern**: Admin UI screens for managing multi-department structures (including multiple Department Heads), user provisioning/2FA reset/session revoke, and custom/built-in RBAC role permissions + Vitest specs.
+- **Files**: `web/src/views/admin/{DepartmentsView.vue,UsersView.vue,RolesView.vue}`, `web/src/i18n/{ja,en}.json`, `web/src/__tests__/admin-rbac.spec.ts`.
+- **Commit**: `feat(u2-web-admin): add admin departments, multi-tier users, and managed RBAC screens`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes and `make lint` passes.
+
+#### `U2-C11` — First Real Playwright QA E2E (Login + Mailpit OTP) & Bilingual Docs
+- **Concern**: Parallel Playwright E2E spec authenticating against `ringi-qa` (`:8090`) and fetching real 6-digit OTPs from QA Mailpit (`:8026`) using per-worker `worker{n}@qa.local` mailboxes (zero session backdoors), plus bilingual `docs/{en,jp}/` & AIDLC tracking updates.
+- **Files**: `web/e2e/auth-2fa.spec.ts`, `docs/{en,jp}/{architecture/system-architecture.md,database/schema.md,screens/user/README.md,screens/admin/README.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `test(u2-e2e-docs): add parallel login + Mailpit OTP Playwright E2E and bilingual U2 docs`
+- **DONE WHEN**: `make test-e2e` passes in parallel workers against `ringi-qa`, `docs/en` ↔ `docs/jp` parity holds, and `make lint` passes.
+
+---
 
 ### U3 — Request Types & Chain Configuration (Amount Rule as Data)
-- **Branch**: `unit/3-request-types-and-chains`
-- **Governing skills**: `go-interfaces-and-design`, `go-sqlc-workflow`, `go-echo`, `go-testing`, `ui-styling`.
-- **Deliverables**:
-  - `request_types` (経費 Expense, 休暇 Leave, 購買 Purchase, 汎用 Generic + manager chains) and `workflow_steps` (ordered `position`, `user` or `role IN ('applicant_section_chief', 'applicant_department_head', 'finance_approver')` per `Q3=A`, nullable `min_amount_yen` threshold) migrations + `sqlc` queries.
-  - Pure chain-resolution engine + table-driven unit tests verifying `min_amount_yen` insertion, multi-department / multi-head resolution, and strict self-resolution rejection (`Q2=B`).
-  - Admin Request Types & Chain Builder form UI + API.
-  - Update `docs/{en,jp}/database/schema.md` (`request_types`, `workflow_steps`) and `docs/{en,jp}/screens/admin/` (Request Types & Chain Builder).
-  - **Unit 3 API Endpoints (`api/openapi.yaml` + Swagger UI)**:
-    - Catalog & Live Chain Preview: `GET /api/v1/request-types`, `GET /api/v1/request-types/{typeId}`, `POST /api/v1/request-types/{typeId}/preview-chain`.
-    - Admin Catalog & Chains: `GET`/`POST` `/api/v1/admin/request-types`, `GET`/`PUT`/`DELETE` `/api/v1/admin/request-types/{typeId}`, `GET`/`PUT` `/api/v1/admin/request-types/{typeId}/steps`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - Amount-threshold boundary table tests: `amount_yen = 99_999` (omits `min_amount_yen = 100_000` step), `amount_yen = 100_000` (includes step — exact inclusive boundary), `amount_yen = 100_001` (includes step), `amount_yen = 0`, negative Yen (`422`), missing amount on `required` policy vs present amount on `none` policy (`422`).
-    - Multi-Department-Head resolution: deterministic resolution via `applicant.reports_to_id` vs `department.primary_department_head_id` when a department (e.g., Product) has 2+ Department Heads; explicit error when a target role has zero active holders.
-    - Self-approval ban (`Q2=B`): submitting a chain where any step resolves to `applicant_id` fails with `422` (never silently skipped).
+- **Branch & PR**: `unit/3-request-types-and-chains` → single PR into `main`.
+- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-interfaces-and-design`, `go-error-handling`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-styling`, `ui-ux-pro-max`.
 
-### U4 — Lifecycle Core Service, Direct-Resume Return (`Q1=B`), Proper Rejection Comments & Department-Chain IDOR
-- **Branch**: `unit/4-lifecycle-core`
-- **Governing skills**: `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-sqlc-workflow`, `go-echo`, `go-security`, `go-testing`.
-- **Deliverables**:
-  - `requests`, `step_instances` (with `char_length(btrim(comment)) >= 10` proper comment constraint on `returned`/`rejected`), `request_watchers` （Watchers / CC 参考共有）, `comments`, and foundational `audit_events` migrations + `sqlc` queries.
-  - Single `internal/workflow` service implementing `CreateDraft`, `UpdateDraft`, `Submit`, `ApproveStep`, `ReturnStep` （差し戻し with proper comment）, `Resubmit` (resuming directly at the returning step unless amount edit changed chain structure per `Q1=B`), `RejectStep` （却下 with proper comment）, `Withdraw` （取り下げ — terminal applicant cancellation with reason）, `AddWatcher`, `RemoveWatcher`, `AddComment`, and **Department-Chain + Workflow-Chain + Watcher IDOR enforcement** (`404 Not Found` on cross-department / peer / subordinate / draft probes) — thoroughly unit-tested as pure domain logic before HTTP handlers wrap it.
-  - Update `docs/{en,jp}/architecture/` (lifecycle & IDOR sequence flows) and `docs/{en,jp}/database/schema.md` (`requests`, `step_instances`, `request_watchers`, `comments`, `audit_events`).
-  - Echo v5 handlers + `api/openapi.yaml` + Swagger UI endpoints:
-    - Queues & Scoped Lists: `GET /api/v1/dashboard/pending`, `GET /api/v1/requests`, `GET /api/v1/requests/watched`, `GET /api/v1/requests/department`.
-    - Request CRUD, Lifecycle & Print Payload: `POST /api/v1/requests`, `GET`/`PUT`/`DELETE` `/api/v1/requests/{requestId}`, `POST /api/v1/requests/{requestId}/submit`, `POST /api/v1/requests/{requestId}/resubmit`, `POST /api/v1/requests/{requestId}/withdraw`, `GET /api/v1/requests/{requestId}/print`.
-    - Step Decisions: `POST /api/v1/requests/{requestId}/steps/{stepId}/approve`, `POST .../return`, `POST .../reject`.
-    - Watchers / CC & Comments: `GET`/`POST` `/api/v1/requests/{requestId}/watchers`, `DELETE /api/v1/requests/{requestId}/watchers/{userId}`, `GET`/`POST` `/api/v1/requests/{requestId}/comments`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - Substantive rejection/return comment edge cases: `""`, `"   "`, `"\n\t"`, `"NG"`, `"不可"`, 9-rune string (`422`) vs exact 10-rune Japanese/English rationale (`200`), plus multi-byte UTF-8 rune-count verification.
-    - Direct-resume return (`Q1=B`) & withdrawal （取り下げ） edge cases: Step 2 returns → text-only edit → Cycle 2 resumes directly at Step 2 (`Step 1 = carried_forward`); Step 2 returns → amount edited from `¥85,000` to `¥120,000` (crossing threshold & changing chain structure) → newly inserted Department Head step cannot be bypassed; `Withdraw` succeeds for `applicant_id` on `in_review` with `>= 10`-rune reason (marks active step `withdrawn`, cancels queued steps, notifies active approver + watchers, emits `request.withdrawn`), and fails on another user's request (`404`), on `draft`/`approved`/`rejected`/`withdrawn` (`409`), or with blank/short reason (`422`); illegal edits/actions on `in_review`, `approved`, `rejected`, or `withdrawn` requests (`409`); concurrent double-approve race (`:execrows == 0 -> 409`).
-    - Department-Chain, Workflow-Chain & Watcher IDOR matrix: same-dept peer `employee` (`404`), subordinate probing own `manager` (`404`), `manager` probing own `department_head` (`404`), `Product` `department_head` probing `Sales` request (`404`), `Finance` probing unshared `Sales` Leave (`404`), Watcher probing `draft` (`404`), Watcher attempting `approve`/`return`/`reject` (`403`), removed Watcher probing post-removal (`404`).
-  - **Journey Engine Landings (`U4`)**: Register real service journeys **`P1`–`P7` and `P10`** (`Submitted`, `First approval done`, `Fully approved`, `Rejected`, `Returned`, `Returned & resubmitted`, `Withdrawn`, `Amount rule`) in `internal/testdata` using real `workflow.Service` + `testdata_records` ledger stamping.
+#### `U3-C1` — Request Types & Ordered Workflow Steps Schema + `sqlc` Codegen
+- **Concern**: Migration and `sqlc` queries for `request_types` (経費, 休暇, 購買, 汎用 + structured field definitions + amount policy) and `workflow_steps` (`position`, `target_kind`, `applicant_section_chief` / `applicant_department_head` / `finance_approver` per `Q3=A`, nullable `min_amount_yen`).
+- **Files**: `migrations/00004_request_types_and_chains.sql`, `internal/store/queries/catalog.sql`, `internal/store/dbgen/*`.
+- **Commit**: `feat(u3-schema): add request_types and data-driven workflow_steps schema`
+- **DONE WHEN**: `make sqlc` produces zero diff, migration applies cleanly up/down, and `make lint` passes.
 
-### U5 — Main Screens: Pending-Approvals Dashboard, My/Department Requests & Timeline
-- **Branch**: `unit/5-core-screens`
-- **Governing skills**: `design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `go-vue-spa-integration`.
-- **Deliverables**:
-  - **Pending-Approvals Dashboard** (`/`): *"Waiting for you"*, oldest-waiting first, live elapsed wait times, department badges, inline/detail approve, return, and proper-comment reject flows.
-  - **My Requests**, **Shared with Me / CC （参考共有）**, upward manager/head **Department Requests**, and **Request Compose/Edit/Resubmit** form (with live resolved-chain preview and Watchers/CC selector).
-  - **Request Detail & Multi-Cycle Step Timeline** + Watchers panel + scoped discussion comments.
-  - **Print View of Decided Requests (`/requests/:id/print`)**: formal Japanese 稟議書 sheet (`approved` / `rejected`) with `@media print` A4 layout, 決裁欄 approval stamp grid (including proxy attribution), structured fields, and full decision/rejection comments.
-  - Create/update `docs/{en,jp}/screens/user/` for Pending Dashboard, My/Watched/Department Requests, Request Form, Request Detail Timeline, and Decided Print View.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - Vitest component & composable unit tests: Pending Dashboard `activated_at ASC` ordering & elapsed waiting-time formatter edge cases (`< 1m`, `59m`, `23h`, `72h` stale threshold crossover in JA/EN), live chain-preview updates on Yen input edits, rejection modal disabling submit until trimmed rune count `>= 10`, and Decided Print View (`/requests/:id/print`) guarding against undecided statuses (`409`).
-  - **Playwright E2E Growth (`U5`)**: Core persona browser E2E flows against `ringi-qa` consuming per-worker generated batches (`P1`–`P7`, `P10`): Pending-Approvals Dashboard oldest-first queue, approve / return & resubmit / proper-comment reject / applicant withdraw, My/Watched/Department Requests, and Decided Print View.
+#### `U3-C2` — Unit 3 OpenAPI 3.1 Contract & TypeScript Schema Sync
+- **Concern**: Add catalog listing, live chain-preview (`POST /api/v1/request-types/{typeId}/preview-chain`), and `workflow_admin`/`admin` request-type & step CRUD endpoints to `api/openapi.yaml` and regenerate `schema.d.ts`.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`.
+- **Commit**: `feat(u3-api): define request-type catalog and data-driven chain builder OpenAPI contract`
+- **DONE WHEN**: `make gen-api` leaves zero diff and `make lint` passes.
+
+#### `U3-C3` — Data-Driven Chain Resolution Engine & Boundary Unit Tests
+- **Concern**: Pure chain resolver and table-driven TDD tests covering `min_amount_yen` inclusive boundaries (`99_999` vs `100_000` vs `100_001`), amount policy validation (`required`/`optional`/`none`, negative Yen `422`), deterministic multi-Department-Head resolution, zero-holder failure, and strict `Q2=B` self-approval ban (`422`).
+- **Files**: `internal/catalog/chain.go`, `internal/catalog/service.go`, `internal/catalog/chain_test.go`.
+- **Commit**: `feat(u3-domain): implement data-driven chain resolver and amount-threshold boundary tests`
+- **DONE WHEN**: `go test -short -race ./internal/catalog/...` passes all threshold and self-approval subtests and `make lint` passes.
+
+#### `U3-C4` — Catalog PostgreSQL Store & Echo v5 Handlers
+- **Concern**: Store persistence, atomic chain-step replacement transaction, audit event emission, and Echo v5 handlers for catalog read, chain preview, and admin CRUD.
+- **Files**: `internal/store/catalog_store.go`, `internal/httpapi/catalog_handlers.go`, `internal/httpapi/catalog_handlers_test.go`, `internal/httpapi/server.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u3-http): wire catalog store and Echo handlers for request types and chain preview`
+- **DONE WHEN**: `go test -short -race ./internal/httpapi/...` passes RBAC (`workflow_admin`/`admin`) and validation checks and `make lint` passes.
+
+#### `U3-C5` — `testcontainers-go` Catalog & Chain-Preview Endpoint Suite
+- **Concern**: PostgreSQL integration suite exercising request-type CRUD, atomic step updates, multi-head chain preview, self-approval `422`, and ledger cleanup registration.
+- **Files**: `internal/store/catalog_postgres_test.go`, `internal/store/testdata_store.go`.
+- **Commit**: `test(u3-endpoint): add testcontainers endpoint tests for request types and amount-rule chains`
+- **DONE WHEN**: `make test-endpoint` passes with `-race` and `make lint` passes.
+
+#### `U3-C6` — Admin Request Types & Structured Chain Builder UI + Vitest
+- **Concern**: Structured admin forms for request types, ordered chain steps, `min_amount_yen` threshold rules, and interactive chain preview + Vitest unit tests.
+- **Files**: `web/src/views/admin/{RequestTypesView.vue,ChainBuilderView.vue}`, `web/src/i18n/{ja,en}.json`, `web/src/__tests__/chain-builder.spec.ts`.
+- **Commit**: `feat(u3-web): build admin request-type and structured approval-chain configuration UI`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
+
+#### `U3-C7` — Unit 3 Bilingual Schema/Screen Docs & AIDLC Tracking
+- **Concern**: Update bilingual ER schema and admin screen design docs for `request_types` and `workflow_steps`, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/{database/schema.md,screens/admin/README.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u3): update bilingual schema and admin chain-builder design docs`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` file parity holds and `make lint` passes.
+
+---
+
+### U4 — Lifecycle Core (Direct-Resume Return `Q1=B`, Proper Reject Comments, Withdraw & Dept-Chain IDOR)
+- **Branch & PR**: `unit/4-lifecycle-core` → single PR into `main`.
+- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-security`, `go-testing`, `go-postgres-testing`.
+
+#### `U4-C1` — Lifecycle Schema (`requests`, `step_instances`, `request_watchers`, `comments`) + `sqlc`
+- **Concern**: Migration and `sqlc` queries for `requests` (including `withdrawn` terminal state and cycle counter), `step_instances` (DB check constraint enforcing `char_length(btrim(comment)) >= 10` on `returned`/`rejected`/`withdrawn`), `request_watchers` （参考共有）, and `comments`.
+- **Files**: `migrations/00005_workflow_lifecycle.sql`, `internal/store/queries/workflow.sql`, `internal/store/dbgen/*`.
+- **Commit**: `feat(u4-schema): add requests, multi-cycle step_instances, watchers, and comments schema`
+- **DONE WHEN**: `make sqlc` leaves zero diff, DB check constraints enforce substantive comments on Postgres 17, and `make lint` passes.
+
+#### `U4-C2` — Unit 4 OpenAPI 3.1 Contract & TypeScript Schema Sync
+- **Concern**: Add pending queue, my/watched/department request lists, draft CRUD, submit/resubmit/withdraw, step approve/return/reject, watchers, comments, and decided print-payload endpoints to `api/openapi.yaml` + regenerate `schema.d.ts`.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`.
+- **Commit**: `feat(u4-api): define workflow lifecycle, withdrawal, watchers, comments, and print OpenAPI contract`
+- **DONE WHEN**: `make gen-api` leaves zero diff and `make lint` passes.
+
+#### `U4-C3` — Lifecycle State Machine, Direct-Resume (`Q1=B`) & Withdrawal Domain + Unit Tests
+- **Concern**: Pure `internal/workflow` state machine and TDD table tests for `CreateDraft`, `UpdateDraft`, `DeleteDraft`, `Submit`, `ApproveStep`, `ReturnStep` (`>= 10` runes), `Resubmit` (resuming at returning step unless amount edit altered chain structure), `RejectStep` (`>= 10` runes), and `Withdraw` （取り下げ — applicant-only while `in_review`, `>= 10`-rune reason, terminal `withdrawn`, cancelling queued steps).
+- **Files**: `internal/workflow/comment_rule.go`, `internal/workflow/lifecycle.go`, `internal/workflow/lifecycle_test.go`.
+- **Commit**: `feat(u4-domain): implement workflow state machine, Q1 direct-resume, and applicant withdrawal`
+- **DONE WHEN**: `go test -short -race ./internal/workflow/...` passes UTF-8 rune boundary (`9` vs `10` runes), threshold-crossing resubmit, and terminal transition `409` subtests and `make lint` passes.
+
+#### `U4-C4` — Department-Chain, Workflow-Chain & Watcher IDOR Policy + Matrix Unit Tests
+- **Concern**: Upward department-chain + explicit step-chain + watcher read-only visibility policy returning `404` on peer, subordinate, cross-department, removed-watcher, and non-applicant `draft` probes, and `403` when a watcher attempts step actions.
+- **Files**: `internal/workflow/visibility.go`, `internal/workflow/visibility_test.go`.
+- **Commit**: `feat(u4-idor): enforce department-chain, step-chain, and watcher IDOR visibility rules`
+- **DONE WHEN**: `go test -short -race ./internal/workflow/...` passes the full multi-department IDOR matrix and `make lint` passes.
+
+#### `U4-C5` — Workflow PostgreSQL Store & Echo v5 Handlers
+- **Concern**: Transactional `pgx/v5` store (`SELECT ... FOR UPDATE` / `:execrows` concurrency guard returning `409` on double-approve), `audit_events` recording on every transition, and Echo v5 handlers for all Unit 4 endpoints.
+- **Files**: `internal/store/workflow_store.go`, `internal/httpapi/workflow_handlers.go`, `internal/httpapi/workflow_handlers_test.go`, `internal/httpapi/server.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u4-http): wire transactional workflow store and Echo v5 lifecycle handlers`
+- **DONE WHEN**: `go test -short -race ./internal/httpapi/...` passes handler validation/status mapping tests and `make lint` passes.
+
+#### `U4-C6` — `testcontainers-go` Lifecycle, Concurrency & IDOR Endpoint Suite
+- **Concern**: Real PostgreSQL endpoint tests verifying OpenAPI schemas, direct-resume vs amount-escalation resubmission, applicant withdrawal, concurrent double-approve `409`, decided-only `/print` guard (`409` on undecided), and cross-department IDOR `404`.
+- **Files**: `internal/store/workflow_postgres_test.go`.
+- **Commit**: `test(u4-endpoint): add testcontainers suite for lifecycle, withdrawal, races, and IDOR`
+- **DONE WHEN**: `make test-endpoint` passes with `-race` and `make lint` passes.
+
+#### `U4-C7` — QA Journey Registrations `P1`–`P7` & `P10` + Ledger Cleaners
+- **Concern**: Register real service-driven journeys **`P1` (`Submitted`), `P2` (`First approval done`), `P3` (`Fully approved`), `P4` (`Rejected`), `P5` (`Returned`), `P6` (`Returned & resubmitted`), `P7` (`Withdrawn`), and `P10` (`Amount rule`)** in `internal/testgen` with `testdata_records` stamping and ordered batch cleaners.
+- **Files**: `internal/testgen/journeys_lifecycle.go`, `internal/testgen/journeys_lifecycle_test.go`, `internal/store/testdata_store.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u4-testgen): register real service journeys P1-P7 and P10 with ledger cleanup`
+- **DONE WHEN**: `make test-unit` and `make test-endpoint` verify `app:generate-test-data` generates and cleanly deletes `P1`–`P7` and `P10` batches while preserving `audit_events`, and `make lint` passes.
+
+#### `U4-C8` — Unit 4 Bilingual Architecture/Schema Docs & AIDLC Tracking
+- **Concern**: Update `docs/{en,jp}/` lifecycle/IDOR sequence diagrams and ER schema for `00005_workflow_lifecycle.sql`, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/{architecture/system-architecture.md,database/schema.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u4): document lifecycle state machine, withdrawal, IDOR flows, and 00005 schema`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
+
+### U4B — Post-`U4` Bilingual Docs Folder Pack *(Dedicated Docs PR After `U4` Merges)*
+- **Branch & PR**: `unit/4b-bilingual-docs-pack` (branched from `main` immediately after `U4` merges) → single docs-only PR into `main`.
+- **Governing skills**: `design-system`, `ui-ux-pro-max`, `go-quality-gates`.
+
+#### `U4B-C1` — Complete Bilingual `docs/en/` & `docs/jp/` Architecture, Schema & Screen Blueprint Pack
+- **Concern**: Consolidate and cross-verify the full bilingual `docs/en/` and `docs/jp/` folder structure (local/QA/production architecture diagrams, `00001`–`00005` ER schema catalog, and complete User + Admin screen blueprints ahead of `U5` UI implementation).
+- **Files**: `docs/en/**/*.md`, `docs/jp/**/*.md`, `aidlc-docs/{aidlc-state.md,audit.md}`.
+- **Commit**: `docs(u4b): publish consolidated bilingual architecture, schema, and screen design pack`
+- **DONE WHEN**: `docs/en/` and `docs/jp/` match 1:1 in file paths and Mermaid diagrams, zero application code files are touched, and `make lint` passes.
+
+---
+
+### U5 — Main Screens: Pending-Approvals Dashboard, My/Dept Requests, Timeline & Print View
+- **Branch & PR**: `unit/5-core-screens` → single PR into `main`.
+- **Governing skills**: `design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `brand`, `go-vue-spa-integration`.
+
+#### `U5-C1` — Elapsed Wait-Time Formatter, Non-Colour Status Badges & App Navigation Shell
+- **Concern**: Shared JA/EN elapsed wait-time utilities (`< 1m` → `> 72h` stale crossover), glyph-paired status badges (`draft`, `in_review`, `returned`, `approved`, `rejected`, `withdrawn`), department badges, and authenticated shell navigation.
+- **Files**: `web/src/utils/waitTime.ts`, `web/src/components/{StatusBadge.vue,DepartmentBadge.vue,AppNavbar.vue}`, `web/src/styles/tokens.css`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u5-shell): add elapsed wait-time formatter, glyph status badges, and navigation shell`
+- **DONE WHEN**: `cd web && npm run lint:tokens && npm run types:check` passes with `0` violations and `make lint` passes.
+
+#### `U5-C2` — Vitest Edge-Case Specs for Wait-Time Crossover, Status Glyphs & 10-Rune Modal Guard
+- **Concern**: TDD Vitest unit tests covering `activated_at ASC` sorting, JA/EN wait-time boundary formatting (`59s`, `59m`, `23h`, `72h`), non-colour status glyphs, and trimmed UTF-8 rune count (`>= 10`) gating for return/reject/withdraw modals.
+- **Files**: `web/src/__tests__/{wait-time.spec.ts,decision-modal.spec.ts}`, `web/src/components/DecisionModal.vue`.
+- **Commit**: `test(u5-vitest): add wait-time boundary, status glyph, and 10-rune comment modal unit tests`
+- **DONE WHEN**: `cd web && npm test` passes all subtests and `make lint` passes.
+
+#### `U5-C3` — Pending-Approvals Dashboard (`/`)
+- **Concern**: Post-login home view displaying requests currently waiting on the signed-in approver ordered oldest-waiting first (`activated_at ASC`), live wait indicators, department badges, empty/loading/error states, and quick/detail decision triggers.
+- **Files**: `web/src/views/PendingDashboardView.vue`, `web/src/App.vue`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u5-dashboard): implement oldest-first pending approvals dashboard`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
+
+#### `U5-C4` — Scoped Request Lists (My / Shared CC / Department) & Compose/Resubmit Form
+- **Concern**: **My Requests**, **Shared with Me （参考共有）**, manager/head **Department Requests**, and the structured Request Compose / Edit / Resubmit form with live amount-threshold chain preview and watcher picker.
+- **Files**: `web/src/views/{RequestsListView.vue,RequestComposeView.vue}`, `web/src/components/{ChainPreviewPanel.vue,WatcherPicker.vue}`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u5-requests): build scoped request lists and compose/resubmit form with live chain preview`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes and `make lint` passes.
+
+#### `U5-C5` — Request Detail Multi-Cycle Timeline, Comments & Decided A4 Print View (`/requests/:id/print`)
+- **Concern**: Multi-cycle step timeline (Cycle 1 return → Cycle 2 direct-resume history), applicant withdrawal modal, watcher management, discussion comments, and formal `@media print` A4 稟議書 sheet with 決裁欄 stamp grid for decided (`approved`/`rejected`) requests + undecided guard test.
+- **Files**: `web/src/views/{RequestDetailView.vue,RequestPrintView.vue}`, `web/src/__tests__/print-guard.spec.ts`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u5-detail-print): add multi-cycle request timeline, comments, withdrawal, and A4 print view`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes and `make lint` passes.
+
+#### `U5-C6` — Core Persona Playwright E2E Suite Against `ringi-qa` (`P1`–`P7`, `P10`)
+- **Concern**: Parallel browser E2E specs consuming per-worker generated batches (`P1`–`P7`, `P10`) to verify oldest-first Pending Dashboard, approve, return & resubmit, proper-comment reject, applicant withdraw, amount-threshold step insertion, My/Watched/Department views, and Decided Print View.
+- **Files**: `web/e2e/{pending-dashboard.spec.ts,lifecycle-decisions.spec.ts,print-view.spec.ts}`.
+- **Commit**: `test(u5-e2e): add core persona Playwright E2E flows across P1-P7 and P10 on ringi-qa`
+- **DONE WHEN**: `make test-e2e` passes in parallel workers against `ringi-qa` (`0` retries locally) and `make lint` passes.
+
+#### `U5-C7` — Unit 5 Bilingual User Screen Docs & AIDLC Tracking
+- **Concern**: Update bilingual user screen design specifications for Pending Dashboard, Request Lists, Compose Form, Detail Timeline, and Print View, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/screens/user/README.md`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u5): update bilingual user screen design docs for dashboard, timeline, and print view`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
 
 ### U6 — Delegation （代理承認）, Persistent Navbar Notification Bar & Stale-Step Reminder Job
-- **Branch**: `unit/6-delegation-notifications-reminders`
-- **Governing skills**: `go-concurrency`, `go-context`, `go-http-production`, `go-testing`, `ui-styling`.
-- **Deliverables**:
-  - `delegations` and `notifications` migrations + `sqlc` queries.
-  - Active delegation routing, proxy authorisation, `on_behalf_of` attribution, and Delegation settings UI.
-  - **Persistent Top-Navbar Notification Bar / Drawer** with live unread count and entries for **each and every workflow update** (`step_assigned`, `request_resubmitted`, `step_progressed`, `request_approved`, `request_returned`, `request_rejected`, `comment_added`, `watcher_added`, `delegation_updated`, `stale_reminder`).
-  - Scheduled stale-step reminder worker (`default 72h`, clean `ctx.Done()` shutdown, deterministic tests).
-  - Update `docs/{en,jp}/architecture/` (reminder scheduler & delegation flow), `docs/{en,jp}/database/schema.md` (`delegations`, `notifications`), and `docs/{en,jp}/screens/user/` (Delegations & Navbar Notification Bar).
-  - **Unit 6 API Endpoints (`api/openapi.yaml` + Swagger UI)**:
-    - Delegations: `GET`/`POST` `/api/v1/delegations`, `PUT`/`DELETE` `/api/v1/delegations/{delegationId}`.
-    - Navbar Notification Bar: `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PUT /api/v1/notifications/{notificationId}/read`, `PUT /api/v1/notifications/read-all`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - Delegation window boundaries: `now == starts_at` (inclusive active), `now == ends_at` (exclusive expired), `ends_at <= starts_at` (`422`), `delegate_id == principal_id` (`422`), delegate attempting to proxy-approve a request where *the delegate themselves* is `applicant_id` (`403`), expired/revoked delegate immediately losing read visibility (`404`) on untouched principal requests.
-    - Stale-step reminder worker: `71h59m59s` (untouched) vs `72h00m00s` (flagged), idempotency on repeated ticks (`reminded_at != nil` skipped), clean goroutine shutdown on `ctx` cancellation verified deterministically with `testing/synctest` (zero `time.Sleep`).
-    - Navbar Notification Bar: every lifecycle/comment/watcher/delegation/reminder transition increments unread count accurately; cross-user `PUT /notifications/{otherUserNotifId}/read` returns `404`.
-  - **Journey Engine & Playwright E2E Growth (`U6`)**: Register journeys **`P8` (`Delegated step`)** and **`P9` (`Stale step` via backdated `Clock`)**; add parallel Playwright specs for proxy approval (`on_behalf_of`), stale reminder alerts, and live Navbar Notification Bar updates.
+- **Branch & PR**: `unit/6-delegation-notifications-reminders` → single PR into `main`.
+- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-concurrency`, `go-context`, `go-http-production`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-styling`, `ui-ux-pro-max`.
 
-### U7 — Append-Only Audit Coverage, Auditor Explorer & Actionable System Manager Operational Dashboard
-- **Branch**: `unit/7-audit-and-ops-dashboard`
-- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-security`, `ui-ux-pro-max`, `ui-styling`.
-- **Deliverables**:
-  - Full audit-coverage review across all auth/2FA, workflow, comment, delegation, reminder, and RBAC/admin events + PostgreSQL append-only trigger verification.
-  - Filterable **Audit Explorer** (`department`, `request`, `actor`, `period`, event type) + **Audit CSV Export (`GET /api/v1/admin/audit/export.csv`)** (UTF-8 BOM, CSV formula-injection sanitised, self-audited `audit.exported_csv`) for `auditor` (read-only) and `admin`.
-  - **Actionable System Manager Operational Dashboard (`/admin`)**: live Stalled & Blocked Workflows triage across departments (with inline Emergency Delegation & manual Reminder Sweep triggers), Organisation & Chain Readiness diagnostics (missing department heads/managers, broken chains, roleless users with 1-click fixes), Departmental Flow matrix (`Product`, `Sales`, `Customer Service`, `Finance`), 2FA/Passkey & session controls, and live governance activity stream.
-  - **Embedded Admin Design Docs Viewer (`/admin/docs`)**: embeds `docs/en/` and `docs/jp/` via `//go:embed` so the System Admin can browse the live Architectural Diagrams (local + production), Database Schema Diagrams, and User + Admin Screen Design Documents directly inside the Admin Panel in Japanese or English.
-  - Update `docs/{en,jp}/database/schema.md` (append-only trigger & indexes) and `docs/{en,jp}/screens/admin/` (Operational Dashboard, Audit Explorer, and Design Docs Viewer).
-  - **Unit 7 API Endpoints (`api/openapi.yaml` + Swagger UI)**:
-    - Append-Only Audit (`GET`-only by design): `GET /api/v1/admin/audit-events`, `GET /api/v1/admin/audit-events/{eventId}`, `GET /api/v1/admin/audit-events/export.csv`.
-    - System Manager Operational Commands: `GET /api/v1/admin/dashboard`, `POST /api/v1/admin/delegations`, `DELETE /api/v1/admin/delegations/{delegationId}`, `POST /api/v1/admin/jobs/stale-reminders/run`.
-    - Embedded Bilingual Design Docs (`GET`-only): `GET /api/v1/admin/docs`, `GET /api/v1/admin/docs/{lang}/{category}/{slug}`.
-  - **TDD & Edge-Case Unit Tests (`Red → Green → Refactor`)**:
-    - Append-only audit & CSV export edge cases: DB trigger rejecting `UPDATE`/`DELETE` on `audit_events`; CSV formula-injection neutralisation on leading `=`, `+`, `-`, `@`, `\t`, `\r` (`FuzzSanitizeCSVCell`), embedded quotes/commas/CRLF escaping, UTF-8 BOM header verification, and `auditor` read-only enforcement (`403` on any write endpoint).
-    - System Manager Operational Dashboard diagnostics: detecting departments with 0 active heads/managers, chains referencing deactivated users, and roleless users; `/admin/docs` rejecting path traversal (`..`, `%2e%2e`, unsupported `lang`) with `400`/`404`.
-  - **Admin Dev-Tools UI & Playwright E2E Growth (`U7`)**: Add the `TESTDATA_ENABLED`-gated System Dev Tools panel inside `/admin` (hidden when flag off; triggers async batch generation & cleanup when on), plus Playwright E2E specs for Operational Dashboard triage, Audit Explorer, and `/admin/docs` (note: Audit CSV Export `US-22` is verified in `make test-endpoint`, not Playwright file downloads, per `ADR-019`).
+#### `U6-C1` — Delegations & In-App Notifications Schema + `sqlc` Codegen
+- **Concern**: Migration and `sqlc` queries for `delegations` (`principal_id`, `delegate_id`, `starts_at`, `ends_at`, `revoked_at`), `step_instances.acted_on_behalf_of_id` / `reminded_at`, and `notifications` (all workflow event types + `read_at`).
+- **Files**: `migrations/00006_delegations_and_notifications.sql`, `internal/store/queries/{delegations,notifications}.sql`, `internal/store/dbgen/*`.
+- **Commit**: `feat(u6-schema): add delegations, proxy attribution, and in-app notifications schema`
+- **DONE WHEN**: `make sqlc` leaves zero diff, migration applies cleanly up/down, and `make lint` passes.
+
+#### `U6-C2` — Unit 6 OpenAPI 3.1 Contract & TypeScript Schema Sync
+- **Concern**: Add delegation CRUD (`GET`/`POST`/`PUT`/`DELETE /api/v1/delegations*`) and navbar notification bar endpoints (`GET /notifications`, `GET /notifications/unread-count`, `PUT .../read`, `PUT /notifications/read-all`) to `api/openapi.yaml` + regenerate `schema.d.ts`.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`.
+- **Commit**: `feat(u6-api): define delegations and navbar notifications OpenAPI contract`
+- **DONE WHEN**: `make gen-api` leaves zero diff and `make lint` passes.
+
+#### `U6-C3` — Delegation Window & Proxy-Approval Domain + Boundary Unit Tests
+- **Concern**: Pure delegation rules and TDD unit tests covering `now == starts_at` (inclusive), `now == ends_at` (exclusive), `ends_at <= starts_at` (`422`), self-delegation ban (`422`), delegate-is-applicant conflict (`403`), `on_behalf_of` audit attribution, and immediate visibility revocation (`404`) upon expiry/revoke.
+- **Files**: `internal/notify/delegation.go`, `internal/notify/delegation_test.go`.
+- **Commit**: `feat(u6-delegation): implement delegation window, proxy conflict guards, and boundary tests`
+- **DONE WHEN**: `go test -short -race ./internal/notify/...` passes all boundary and conflict subtests and `make lint` passes.
+
+#### `U6-C4` — Notification Fan-Out & `testing/synctest` Stale-Step Reminder Worker
+- **Concern**: Event-to-notification fan-out (every lifecycle, comment, watcher, delegation, and withdrawal transition) plus bounded background stale-step reminder worker (`71h59m59s` untouched vs `72h00m00s` reminded, idempotent via `reminded_at`, clean `ctx.Done()` drain tested deterministically with `testing/synctest`).
+- **Files**: `internal/notify/service.go`, `internal/notify/reminder_worker.go`, `internal/notify/reminder_worker_test.go`.
+- **Commit**: `feat(u6-reminders): add notification fan-out and synctest-verified stale reminder worker`
+- **DONE WHEN**: `go test -short -race ./internal/notify/...` passes deterministic `synctest` reminder and shutdown subtests (zero `time.Sleep`) and `make lint` passes.
+
+#### `U6-C5` — Delegation/Notification Store, Echo Handlers & QA Journeys `P8`–`P9`
+- **Concern**: PostgreSQL store integration, Echo v5 delegation & notification handlers, ordered shutdown wiring in `cmd/ringi`, and registration of journeys **`P8` (`Delegated step`)** and **`P9` (`Stale step` via backdated `Clock`)** in `internal/testgen`.
+- **Files**: `internal/store/notify_store.go`, `internal/httpapi/notify_handlers.go`, `internal/testgen/journeys_delegation_stale.go`, `internal/testgen/journeys_delegation_stale_test.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u6-http-testgen): wire delegation/notification handlers and register journeys P8-P9`
+- **DONE WHEN**: `make test-unit` passes including `P8`/`P9` backdated `Clock` journey tests and `make lint` passes.
+
+#### `U6-C6` — `testcontainers-go` Delegation, Reminder & Notification IDOR Endpoint Suite
+- **Concern**: Real PostgreSQL endpoint tests verifying proxy approval attribution, expired delegation `404`, cross-user `PUT /notifications/{otherId}/read` `404`, stale reminder sweep idempotency, and `P8`/`P9` batch cleanup.
+- **Files**: `internal/store/notify_postgres_test.go`.
+- **Commit**: `test(u6-endpoint): add testcontainers suite for delegations, notifications, and P8-P9 journeys`
+- **DONE WHEN**: `make test-endpoint` passes with `-race` and `make lint` passes.
+
+#### `U6-C7` — Frontend Delegation Settings & Persistent Top-Navbar Notification Drawer + Vitest
+- **Concern**: User Delegation configuration view and persistent top-navbar notification bar/drawer with live unread badge, mark-read/mark-all-read actions, proxy attribution badges on timeline/print views, and Vitest specs.
+- **Files**: `web/src/views/DelegationSettingsView.vue`, `web/src/components/{NotificationDrawer.vue,AppNavbar.vue}`, `web/src/__tests__/notification-drawer.spec.ts`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u6-web): build delegation settings and persistent navbar notification drawer`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
+
+#### `U6-C8` — Playwright QA E2E for Proxy Approval (`P8`), Stale Reminders (`P9`) & Notifications
+- **Concern**: Parallel Playwright specs verifying delegated queue routing, `on_behalf_of` timeline/print attribution, stale-step reminder badges, and live unread notification counts on `ringi-qa`.
+- **Files**: `web/e2e/delegation-notifications.spec.ts`.
+- **Commit**: `test(u6-e2e): add Playwright E2E specs for proxy approval, stale reminders, and notifications`
+- **DONE WHEN**: `make test-e2e` passes against `ringi-qa` and `make lint` passes.
+
+#### `U6-C9` — Unit 6 Bilingual Architecture/Schema/Screen Docs & AIDLC Tracking
+- **Concern**: Update bilingual architecture (scheduler & proxy flow), `00006` ER schema, and user screen docs, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/{architecture/system-architecture.md,database/schema.md,screens/user/README.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u6): document delegation routing, stale-reminder worker, and notification bar`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
+
+### U7 — Append-Only Audit Coverage, Auditor Explorer, Streaming CSV, Ops Dashboard & `/admin/docs`
+- **Branch & PR**: `unit/7-audit-and-ops-dashboard` → single PR into `main`.
+- **Governing skills**: `go-migrations-goose`, `go-sqlc-workflow`, `go-security`, `go-error-handling`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-ux-pro-max`, `ui-styling`.
+
+#### `U7-C1` — Audit Explorer Indexes & System Manager Diagnostics `sqlc` Queries
+- **Concern**: Composite filter indexes on `audit_events` (`department`, `entity`, `actor`, `created_at`) and read-model `sqlc` queries for Audit Explorer pagination/streaming and System Manager Operational Dashboard health checks.
+- **Files**: `migrations/00007_audit_indexes.sql`, `internal/store/queries/{audit_explorer,ops_dashboard}.sql`, `internal/store/dbgen/*`.
+- **Commit**: `feat(u7-schema): add audit explorer indexes and operational dashboard sqlc queries`
+- **DONE WHEN**: `make sqlc` leaves zero diff, migration applies cleanly, and `make lint` passes.
+
+#### `U7-C2` — Unit 7 OpenAPI 3.1 Contract & TypeScript Schema Sync
+- **Concern**: Add `GET`-only Audit Explorer & streaming `export.csv` (`US-22`), System Manager Operational Dashboard & emergency delegation/reminder sweep commands, and `GET`-only `/api/v1/admin/docs*` endpoints to `api/openapi.yaml` + regenerate `schema.d.ts`.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`.
+- **Commit**: `feat(u7-api): define audit explorer, CSV export, ops dashboard, and embedded docs OpenAPI contract`
+- **DONE WHEN**: `make gen-api` leaves zero diff and `make lint` passes.
+
+#### `U7-C3` — Audit CSV Formula-Injection Sanitizer, Embedded Docs Reader & Unit Tests
+- **Concern**: Streaming UTF-8 BOM CSV formatter neutralising leading `=`, `+`, `-`, `@`, `\t`, `\r` cells, `//go:embed` reader for `docs/{en,jp}` with strict path-traversal rejection (`..`, `%2e%2e`, unknown `lang`), and org/chain readiness diagnostics + table/fuzz unit tests.
+- **Files**: `docs/embed.go`, `internal/audit/csv.go`, `internal/audit/csv_test.go`, `internal/opsdash/docs_reader.go`, `internal/opsdash/diagnostics.go`, `internal/opsdash/opsdash_test.go`.
+- **Commit**: `feat(u7-domain): implement CSV injection sanitizer, embedded docs reader, and ops diagnostics`
+- **DONE WHEN**: `go test -short -race ./internal/audit/... ./internal/opsdash/...` passes CSV injection, UTF-8 BOM, path-traversal, and readiness diagnostic subtests and `make lint` passes.
+
+#### `U7-C4` — Audit Explorer, Operational Dashboard & `/admin/docs` Store + Echo Handlers
+- **Concern**: System-wide audit event coverage verification, streaming `export.csv` handler emitting `audit.exported_csv`, `auditor` read-only RBAC enforcement (`403` on writes), emergency admin delegation/reminder triggers, and `/api/v1/admin/docs*` handlers.
+- **Files**: `internal/store/ops_audit_store.go`, `internal/httpapi/admin_ops_handlers.go`, `internal/httpapi/admin_ops_handlers_test.go`, `internal/httpapi/server.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u7-http): wire audit explorer, streaming CSV export, ops commands, and /admin/docs handlers`
+- **DONE WHEN**: `go test -short -race ./internal/httpapi/...` passes `auditor` read-only `403` and traversal `400`/`404` tests and `make lint` passes.
+
+#### `U7-C5` — `testcontainers-go` Audit Coverage, Streaming CSV (`US-22`) & Ops Endpoint Suite
+- **Concern**: PostgreSQL endpoint suite verifying append-only trigger immunity across all event types, filterable Audit Explorer, streaming UTF-8 BOM CSV export (`ADR-019`), emergency delegation/reminder sweep actions, and `/api/v1/admin/docs`.
+- **Files**: `internal/store/audit_ops_postgres_test.go`.
+- **Commit**: `test(u7-endpoint): add testcontainers suite for audit explorer, streaming CSV export, and ops API`
+- **DONE WHEN**: `make test-endpoint` passes with `-race` and `make lint` passes.
+
+#### `U7-C6` — Frontend Ops Dashboard (`/admin`), Audit Explorer, Dev-Tools Panel & `/admin/docs` + Vitest
+- **Concern**: Actionable System Manager command dashboard, filterable Audit Explorer, `TESTDATA_ENABLED`-gated System Dev-Tools batch UI (hidden outside QA/enabled dev), and read-only `/admin/docs` Mermaid/Markdown viewer with `JA`/`EN` toggle + Vitest specs.
+- **Files**: `web/src/views/admin/{OpsDashboardView.vue,AuditExplorerView.vue,DesignDocsView.vue,DevToolsPanel.vue}`, `web/src/__tests__/admin-ops.spec.ts`, `web/src/i18n/{ja,en}.json`.
+- **Commit**: `feat(u7-web): build operational command dashboard, audit explorer, dev-tools panel, and docs viewer`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
+
+#### `U7-C7` — Playwright QA E2E for Operational Triage, Audit Explorer, Dev-Tools & `/admin/docs`
+- **Concern**: Parallel Playwright specs verifying `/admin` stalled-workflow triage, Audit Explorer filtering, gated Dev-Tools batch generation/cleanup UI, and `/admin/docs` `JA`/`EN` rendering on `ringi-qa`.
+- **Files**: `web/e2e/admin-ops-audit.spec.ts`.
+- **Commit**: `test(u7-e2e): add Playwright E2E specs for ops dashboard, audit explorer, dev-tools, and /admin/docs`
+- **DONE WHEN**: `make test-e2e` passes against `ringi-qa` and `make lint` passes.
+
+#### `U7-C8` — Unit 7 Bilingual Schema/Admin Screen Docs & AIDLC Tracking
+- **Concern**: Update bilingual `00007` schema and admin screen design docs for `/admin`, Audit Explorer, Dev-Tools, and `/admin/docs`, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/{database/schema.md,screens/admin/README.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u7): update bilingual schema and admin screen docs for ops dashboard and audit explorer`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
 
 ### U8 — Design System & JA/EN i18n Polish Pass
-- **Branch**: `unit/8-design-and-i18n-polish`
+- **Branch & PR**: `unit/8-design-and-i18n-polish` → single PR into `main`.
 - **Governing skills**: `design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`.
-- **Deliverables**:
-  - Full CSS token audit, non-colour-only status audit, WCAG AA contrast & keyboard navigation review, responsive layout verification.
-  - Complete Japanese (`ja`) and English (`en`) translation coverage, empty / loading / error states on every view, and idiomatic waiting-time displays.
-  - **TDD & Edge-Case Unit Tests**: Automated `ja.json` ↔ `en.json` key-set & interpolation-placeholder parity test (zero missing or orphan keys) + Vitest accessibility/non-colour-only status badge assertions.
 
-### U9 — Hardening, `testcontainers` Integration Tests & Multi-Department Demo Seed E2E
-- **Branch**: `unit/9-hardening-and-demo-seed`
-- **Governing skills**: `go-security`, `go-postgres-testing`, `go-observability`, `go-quality-gates`.
-- **Deliverables**:
-  - Exhaustive security pass: 2FA pre-auth isolation, CSRF, RBAC permission matrix, **cross-department / peer / subordinate IDOR matrix (`Product` vs `Sales` vs `Customer Service`)**, body caps, `govulncheck`.
-  - `testcontainers-go` PostgreSQL integration suite covering migrations, append-only audit trigger, amount rule, direct-resume return (`Q1=B`), proper rejection comments, delegation, and reminders.
-  - Explicit `seed-demo` preset over `ringi app:generate-test-data` (`ADR-020` — single journey engine, zero separate static seeder, guarded out of production startup) loading Product (2 Department Heads), Sales, Customer Service, Finance & Admin, and Internal Audit + full completion of the `P1`–`P10` pattern matrix across request types and full parallel Playwright E2E CI gate (`make test-all`).
-  - **TDD & Edge-Case Integration/Fuzz Suite**: `testcontainers-go` DB-per-test parallel integration tests (`go test -race`), concurrent step-action race tests (`SELECT ... FOR UPDATE`), `seed-demo` refusal test when `APP_ENV=production`, and Go fuzz targets (`FuzzSanitizeCSVCell`, `FuzzValidateSubstantiveComment`).
+#### `U8-C1` — Strict 3-Layer CSS Token & Responsive Layout Sweep
+- **Concern**: Audit and refine all Vue views/components so spacing, typography (`Fraunces`, `Plus Jakarta Sans`, `IBM Plex Mono`, `tabular-nums`), surfaces, and `@media print` A4 rules bind strictly through Layer 3 component tokens with zero hardcoded literals or gradients.
+- **Files**: `web/src/styles/tokens.css`, `web/src/views/**/*.vue`, `web/src/components/**/*.vue`.
+- **Commit**: `style(u8-tokens): enforce strict three-layer CSS tokens and tabular-nums across all views`
+- **DONE WHEN**: `cd web && npm run lint:tokens && npm run build` reports `0` violations and `make lint` passes.
 
-### U10 — Product Documentation & Close-Out
-- **Branch**: `unit/10-docs-and-closeout`
-- **Governing skills**: `brand`, `design`, `go-quality-gates`.
-- **Deliverables**:
-  - Evolve planning README into product `README.md` + `README.ja.md` (overview, problem, screenshots, architecture, explicit attribution of which `go-agent-skills` shaped each part, local quickstart, author section).
-  - `CHANGELOG.md`, full `docs/en/` ↔ `docs/jp/` accuracy audit against final migrations/routes/screens, and final `aidlc-docs/` close-out audit.
+#### `U8-C2` — Complete `ja`/`en` Copy, Empty/Loading/Error States & Placeholder Parity Spec
+- **Concern**: Audit every user and admin screen for idiomatic corporate Japanese (`ja`) and English (`en`) copy, uniform empty/loading/error states, and automated Vitest key-set + `{placeholder}` parity verification.
+- **Files**: `web/src/i18n/{ja,en}.json`, `web/src/__tests__/i18n-placeholder-parity.spec.ts`, `web/src/views/**/*.vue`.
+- **Commit**: `feat(u8-i18n): complete JA/EN copy, empty-loading-error states, and placeholder parity tests`
+- **DONE WHEN**: `cd web && npm test` verifies zero missing/orphan keys or mismatched interpolation placeholders and `make lint` passes.
+
+#### `U8-C3` — WCAG AA Contrast, Keyboard Focus & Non-Colour-Only Status Vitest Audit
+- **Concern**: Verify focus trapping in decision modals, ARIA landmarks/live regions, WCAG AA contrast pairings, and Vitest assertions that every status/alert badge renders both text and glyph alongside colour.
+- **Files**: `web/src/components/**/*.vue`, `web/src/__tests__/a11y-status.spec.ts`.
+- **Commit**: `test(u8-a11y): enforce keyboard focus management, ARIA landmarks, and non-colour status tests`
+- **DONE WHEN**: `cd web && npm test && npm run build` passes and `make lint` passes.
+
+#### `U8-C4` — Playwright Locale-Switching & Responsive Viewport Regression Spec
+- **Concern**: Playwright E2E spec verifying live `JA` ↔ `EN` toggle persistence, keyboard modal navigation, and mobile/desktop viewport layout integrity on `ringi-qa`.
+- **Files**: `web/e2e/i18n-a11y.spec.ts`.
+- **Commit**: `test(u8-e2e): add Playwright JA/EN locale-switching and keyboard/responsive regression spec`
+- **DONE WHEN**: `make test-e2e` passes against `ringi-qa` and `make lint` passes.
+
+#### `U8-C5` — Unit 8 Bilingual Screen Docs Polish & AIDLC Tracking
+- **Concern**: Sync `docs/{en,jp}/screens/{user,admin}/` with final polished states, tokens, and accessibility rules, plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/screens/{user,admin}/README.md`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u8): align bilingual screen specs with final design-token and i18n polish`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
+
+### U9 — Security/IDOR Hardening, Multi-Dept Demo Seed Preset & Full E2E CI Gate
+- **Branch & PR**: `unit/9-hardening-and-demo-seed` → single PR into `main`.
+- **Governing skills**: `go-security`, `go-postgres-testing`, `go-testing`, `go-observability`, `go-quality-gates`.
+
+#### `U9-C1` — Exhaustive Cross-Handler 2FA, CSRF, RBAC & Cross-Department IDOR Matrix Suite
+- **Concern**: Hardening audit across every HTTP route (`go-security` headers, body limits, `2fa_pending` isolation, CSRF enforcement) paired with a full multi-department (`Product` 2 heads vs `Sales` vs `Customer Service` vs `Finance` vs `Internal Audit`) `testcontainers-go` IDOR matrix test.
+- **Files**: `internal/httpapi/security_headers.go`, `internal/httpapi/server.go`, `internal/store/security_idor_matrix_test.go`.
+- **Commit**: `test(u9-security): add full route security audit and cross-department IDOR matrix suite`
+- **DONE WHEN**: `make test-endpoint` passes every negative 2FA/CSRF/RBAC/IDOR probe and `make lint` passes.
+
+#### `U9-C2` — Concurrent Step-Action Race (`SELECT ... FOR UPDATE`) & Go Fuzz Suite
+- **Concern**: High-concurrency `testcontainers-go` race tests (simultaneous approve/reject/withdraw/delegate actions on the same step) plus Go `testing.F` fuzz targets (`FuzzSanitizeCSVCell`, `FuzzValidateSubstantiveComment`).
+- **Files**: `internal/store/concurrency_race_test.go`, `internal/workflow/comment_fuzz_test.go`, `internal/audit/csv_fuzz_test.go`.
+- **Commit**: `test(u9-race-fuzz): add concurrent step-transition race suite and CSV/comment fuzz targets`
+- **DONE WHEN**: `make test-endpoint` (`-race`) and short fuzz smoke (`go test -fuzz=FuzzSanitizeCSVCell -fuzztime=3s ./internal/audit`) pass cleanly and `make lint` passes.
+
+#### `U9-C3` — Request/Trace Correlation & `pgx` Query Observability Hooks
+- **Concern**: End-to-end `X-Request-ID` correlation across Echo `slog` logs and `pgx` query tracer hooks + `/metrics` Prometheus RED counters on a gated/internal surface (`go-observability`).
+- **Files**: `internal/httpapi/observability.go`, `internal/httpapi/observability_test.go`, `internal/store/tracer.go`, `cmd/ringi/main.go`.
+- **Commit**: `feat(u9-observability): add request-ID log correlation, pgx tracer hooks, and RED metrics`
+- **DONE WHEN**: `make test-unit` verifies request-ID propagation and metric counters and `make lint` passes.
+
+#### `U9-C4` — Multi-Department Demo Seed Preset (`US-23`) Over Unified Journey Engine (`ADR-020`)
+- **Concern**: Implement `--preset=demo` (`make demo-seed` / `make qa-seed`) as a thin preset over `ringi app:generate-test-data` (zero separate static seeder, strictly blocked in `APP_ENV=production`) populating the 10 multi-department personas across `Product` (2 Department Heads), `Sales`, `Customer Service`, `Finance & Admin`, and `Internal Audit` across all `P1`–`P10` patterns and request types.
+- **Files**: `internal/testgen/preset_demo.go`, `internal/testgen/preset_demo_test.go`, `cmd/ringi/main.go`, `Makefile`.
+- **Commit**: `feat(u9-demo-seed): add multi-department US-23 demo preset over unified journey engine`
+- **DONE WHEN**: `make test-endpoint` verifies `--preset=demo` populates all 10 personas + `P1`–`P10` journeys and refuses execution when `APP_ENV=production`, and `make lint` passes.
+
+#### `U9-C5` — Complete Parallel Playwright Persona E2E Matrix & Full `make test-all` CI Gate
+- **Concern**: Complete the end-to-end Playwright suite across all `P1`–`P10` patterns and persona roles against `ringi-qa`, enforce zero quarantined flaky specs, and promote `make test-all` + `govulncheck` as non-bypassable CI merge gates.
+- **Files**: `web/e2e/persona-matrix.spec.ts`, `.github/workflows/ci.yml`, `Makefile`.
+- **Commit**: `test(u9-e2e-ci): complete multi-persona Playwright E2E matrix and enforce full CI gate`
+- **DONE WHEN**: `make test-all`, `make vulncheck`, and `make lint` all pass with zero flaky retries.
+
+#### `U9-C6` — Unit 9 Bilingual Architecture/Operations Docs & AIDLC Tracking
+- **Concern**: Update bilingual architecture (observability & security boundaries) and local operations runbooks (`--preset=demo` & full E2E matrix), plus `aidlc-state.md`, `audit.md`, and READMEs.
+- **Files**: `docs/{en,jp}/{architecture/system-architecture.md,operations/local-setup.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
+- **Commit**: `docs(u9): update bilingual security, observability, and demo-seed operations docs`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds and `make lint` passes.
+
+---
+
+### U10 — Product Documentation (`README.md` + `README.ja.md`), `CHANGELOG.md` & Close-Out
+- **Branch & PR**: `unit/10-docs-and-closeout` → single PR into `main`.
+- **Governing skills**: `brand`, `design`, `design-system`, `go-quality-gates`.
+
+#### `U10-C1` — Final Bilingual `docs/en/` & `docs/jp/` Accuracy Audit
+- **Concern**: Reconcile every Mermaid diagram, ER table/column/trigger definition, OpenAPI endpoint list, and screen specification across `docs/en/` and `docs/jp/` against the shipped migrations (`00001`–`00007`), `api/openapi.yaml`, and Vue routes.
+- **Files**: `docs/en/**/*.md`, `docs/jp/**/*.md`.
+- **Commit**: `docs(u10-specs): audit and reconcile bilingual architecture, schema, and screen docs`
+- **DONE WHEN**: `docs/en` ↔ `docs/jp` parity holds with zero stale table/route references and `make lint` passes.
+
+#### `U10-C2` — Product `README.md` & `README.ja.md` With Screenshots & Skill Attribution
+- **Concern**: Evolve the planning READMEs into complete bilingual product documentation (problem statement, shipped v1 feature walkthrough, QA screenshots, architecture summary, explicit attribution of how `go-agent-skills` and the frontend skills shaped the system, quickstart, and author section).
+- **Files**: `README.md`, `README.ja.md`, `docs/assets/*`.
+- **Commit**: `docs(u10-readme): evolve planning READMEs into bilingual product docs with skill attribution`
+- **DONE WHEN**: All links and embedded assets resolve cleanly in both `README.md` and `README.ja.md` and `make lint` passes.
+
+#### `U10-C3` — `CHANGELOG.md` (`v1.0.0`)
+- **Concern**: Author `CHANGELOG.md` summarising every unit (`U0`–`U10`), schema migration, API surface, security/QA capability, and architectural decision (`ADR-001`–`ADR-020`).
+- **Files**: `CHANGELOG.md`.
+- **Commit**: `docs(u10-changelog): add v1.0.0 CHANGELOG covering U0-U10`
+- **DONE WHEN**: `CHANGELOG.md` accurately cross-references all units and ADRs and `make lint` passes.
+
+#### `U10-C4` — Final AIDLC Close-Out Audit & State Completion
+- **Concern**: Final verification sweep (`make lint`, `make vulncheck`, `make test-all`) recorded in `aidlc-docs/audit.md` and final milestone completion marked in `aidlc-docs/aidlc-state.md`.
+- **Files**: `aidlc-docs/aidlc-state.md`, `aidlc-docs/audit.md`.
+- **Commit**: `docs(u10-closeout): record final AIDLC audit and complete v1 execution state`
+- **DONE WHEN**: All checklist items in `aidlc-state.md` are complete and `make lint` passes.
+
+---
+
+## Installment Chunk Index (`U2`–`U10` Feeding Plan)
+
+| Unit | Chunk | Concern | Status |
+|------|-------|---------|--------|
+| `U2` | `U2-C1` | Org, user, RBAC, 2FA challenge & session schema + `sqlc` codegen | `not fed` |
+| `U2` | `U2-C2` | Unit 2 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
+| `U2` | `U2-C3` | Org hierarchy & managed RBAC domain service + edge-case unit tests | `not fed` |
+| `U2` | `U2-C4` | `argon2id`, Email OTP 2FA & pre-auth session isolation domain + unit tests | `not fed` |
+| `U2` | `U2-C5` | WebAuthn Passkey ceremonies & `sign_count`/IDOR domain + unit tests | `not fed` |
+| `U2` | `U2-C6` | PostgreSQL auth/org/RBAC store adapters, audit writes & ledger cleaners | `not fed` |
+| `U2` | `U2-C7` | Echo v5 auth, `httpOnly` cookie/CSRF, org & RBAC HTTP handlers | `not fed` |
+| `U2` | `U2-C8` | `testcontainers-go` auth, 2FA, CSRF & RBAC endpoint suite | `not fed` |
+| `U2` | `U2-C9` | Frontend two-stage login, 2FA verification & passkey security views + Vitest | `not fed` |
+| `U2` | `U2-C10` | Frontend admin departments, multi-tier users & RBAC screens + Vitest | `not fed` |
+| `U2` | `U2-C11` | First real Playwright QA E2E (login + Mailpit OTP) & bilingual U2 docs | `not fed` |
+| `U3` | `U3-C1` | `request_types` & data-driven `workflow_steps` schema + `sqlc` codegen | `not fed` |
+| `U3` | `U3-C2` | Unit 3 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
+| `U3` | `U3-C3` | Data-driven chain resolver & amount-threshold/`Q2=B` boundary unit tests | `not fed` |
+| `U3` | `U3-C4` | Catalog PostgreSQL store & Echo v5 catalog/chain-preview handlers | `not fed` |
+| `U3` | `U3-C5` | `testcontainers-go` catalog & amount-rule chain endpoint suite | `not fed` |
+| `U3` | `U3-C6` | Admin request-type & structured chain-builder UI + Vitest | `not fed` |
+| `U3` | `U3-C7` | Unit 3 bilingual schema/admin screen docs & AIDLC tracking | `not fed` |
+| `U4` | `U4-C1` | `requests`, `step_instances`, `request_watchers` & `comments` schema + `sqlc` | `not fed` |
+| `U4` | `U4-C2` | Unit 4 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
+| `U4` | `U4-C3` | Lifecycle state machine, `Q1=B` direct-resume & withdrawal domain + unit tests | `not fed` |
+| `U4` | `U4-C4` | Department-chain, step-chain & watcher IDOR policy + matrix unit tests | `not fed` |
+| `U4` | `U4-C5` | Transactional workflow store & Echo v5 lifecycle/queue/print handlers | `not fed` |
+| `U4` | `U4-C6` | `testcontainers-go` lifecycle, withdrawal, race & IDOR endpoint suite | `not fed` |
+| `U4` | `U4-C7` | QA journey registrations `P1`–`P7` & `P10` + ledger cleaners | `not fed` |
+| `U4` | `U4-C8` | Unit 4 bilingual architecture/schema docs & AIDLC tracking | `not fed` |
+| `U4B` | `U4B-C1` | Post-`U4` consolidated bilingual `docs/en/` & `docs/jp/` folder pack PR | `not fed` |
+| `U5` | `U5-C1` | Elapsed wait-time formatter, glyph status badges & navigation shell | `not fed` |
+| `U5` | `U5-C2` | Vitest specs for wait-time crossover, status glyphs & 10-rune modal guard | `not fed` |
+| `U5` | `U5-C3` | Oldest-first Pending-Approvals Dashboard (`/`) | `not fed` |
+| `U5` | `U5-C4` | Scoped request lists (My / Shared CC / Dept) & compose/resubmit form | `not fed` |
+| `U5` | `U5-C5` | Multi-cycle timeline, comments, withdrawal UI & decided A4 print view | `not fed` |
+| `U5` | `U5-C6` | Core persona Playwright E2E suite across `P1`–`P7` & `P10` on `ringi-qa` | `not fed` |
+| `U5` | `U5-C7` | Unit 5 bilingual user screen design docs & AIDLC tracking | `not fed` |
+| `U6` | `U6-C1` | `delegations`, proxy attribution & `notifications` schema + `sqlc` codegen | `not fed` |
+| `U6` | `U6-C2` | Unit 6 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
+| `U6` | `U6-C3` | Delegation window, proxy conflict guards & boundary unit tests | `not fed` |
+| `U6` | `U6-C4` | Notification fan-out & `testing/synctest` stale-step reminder worker | `not fed` |
+| `U6` | `U6-C5` | Delegation/notification store, Echo handlers & QA journeys `P8`–`P9` | `not fed` |
+| `U6` | `U6-C6` | `testcontainers-go` delegation, notification IDOR & `P8`–`P9` endpoint suite | `not fed` |
+| `U6` | `U6-C7` | Frontend delegation settings & persistent navbar notification drawer + Vitest | `not fed` |
+| `U6` | `U6-C8` | Playwright QA E2E for proxy approval (`P8`), stale reminders (`P9`) & notifications | `not fed` |
+| `U6` | `U6-C9` | Unit 6 bilingual architecture/schema/screen docs & AIDLC tracking | `not fed` |
+| `U7` | `U7-C1` | Audit explorer indexes & operational dashboard `sqlc` queries | `not fed` |
+| `U7` | `U7-C2` | Unit 7 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
+| `U7` | `U7-C3` | Audit CSV formula-injection sanitizer, embedded docs reader & unit tests | `not fed` |
+| `U7` | `U7-C4` | Audit explorer, streaming CSV, ops commands & `/admin/docs` store + handlers | `not fed` |
+| `U7` | `U7-C5` | `testcontainers-go` audit explorer, streaming CSV (`US-22`) & ops endpoint suite | `not fed` |
+| `U7` | `U7-C6` | Frontend `/admin` ops dashboard, audit explorer, dev-tools & `/admin/docs` + Vitest | `not fed` |
+| `U7` | `U7-C7` | Playwright QA E2E for ops triage, audit explorer, dev-tools & `/admin/docs` | `not fed` |
+| `U7` | `U7-C8` | Unit 7 bilingual schema/admin screen docs & AIDLC tracking | `not fed` |
+| `U8` | `U8-C1` | Strict 3-layer CSS token & `tabular-nums` sweep across all views | `not fed` |
+| `U8` | `U8-C2` | Complete `ja`/`en` copy, empty/loading/error states & placeholder parity tests | `not fed` |
+| `U8` | `U8-C3` | WCAG AA contrast, keyboard focus & non-colour status Vitest audit | `not fed` |
+| `U8` | `U8-C4` | Playwright `JA`/`EN` locale-switching & responsive/keyboard regression spec | `not fed` |
+| `U8` | `U8-C5` | Unit 8 bilingual screen docs alignment & AIDLC tracking | `not fed` |
+| `U9` | `U9-C1` | Full route security audit & cross-department IDOR matrix suite | `not fed` |
+| `U9` | `U9-C2` | Concurrent step-transition race (`FOR UPDATE`) suite & CSV/comment fuzz targets | `not fed` |
+| `U9` | `U9-C3` | Request-ID log correlation, `pgx` tracer hooks & Prometheus RED metrics | `not fed` |
+| `U9` | `U9-C4` | Multi-department `US-23` demo seed preset over unified journey engine | `not fed` |
+| `U9` | `U9-C5` | Complete parallel Playwright persona E2E matrix & full `make test-all` CI gate | `not fed` |
+| `U9` | `U9-C6` | Unit 9 bilingual security, observability & demo-seed operations docs | `not fed` |
+| `U10` | `U10-C1` | Final bilingual `docs/en/` & `docs/jp/` accuracy reconciliation | `not fed` |
+| `U10` | `U10-C2` | Evolve planning READMEs into bilingual product docs with skill attribution | `not fed` |
+| `U10` | `U10-C3` | Author `v1.0.0` `CHANGELOG.md` covering `U0`–`U10` & `ADR-001`–`ADR-020` | `not fed` |
+| `U10` | `U10-C4` | Final AIDLC close-out audit & v1 execution state completion | `not fed` |
