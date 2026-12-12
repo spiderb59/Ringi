@@ -23,6 +23,34 @@ type AuditEvent struct {
 	Metadata     []byte
 }
 
+type AuthChallenge struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	Kind         string
+	TokenHash    []byte
+	OtpHash      []byte
+	CeremonyData []byte
+	Attempts     int32
+	MaxAttempts  int32
+	ResendCount  int32
+	LastSentAt   pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
+	ConsumedAt   pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+}
+
+type Department struct {
+	ID                      pgtype.UUID
+	Code                    string
+	NameJa                  string
+	NameEn                  string
+	PrimarySectionChiefID   pgtype.UUID
+	PrimaryDepartmentHeadID pgtype.UUID
+	IsActive                bool
+	CreatedAt               pgtype.Timestamptz
+	UpdatedAt               pgtype.Timestamptz
+}
+
 type Job struct {
 	ID          pgtype.UUID
 	Type        string
@@ -35,6 +63,45 @@ type Job struct {
 	CompletedAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type Permission struct {
+	Code          string
+	DescriptionJa string
+	DescriptionEn string
+	CreatedAt     pgtype.Timestamptz
+}
+
+type Role struct {
+	ID            pgtype.UUID
+	Code          string
+	NameJa        string
+	NameEn        string
+	DescriptionJa string
+	DescriptionEn string
+	IsSystem      bool
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type RolePermission struct {
+	RoleID         pgtype.UUID
+	PermissionCode string
+	CreatedAt      pgtype.Timestamptz
+}
+
+type Session struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	TokenHash  []byte
+	CsrfToken  string
+	AuthMethod string
+	UserAgent  string
+	IpAddress  string
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
 }
 
 type SystemMetum struct {
@@ -62,4 +129,44 @@ type TestdataRecord struct {
 	EntityType string
 	EntityID   pgtype.UUID
 	CreatedAt  pgtype.Timestamptz
+}
+
+type User struct {
+	ID                pgtype.UUID
+	Email             string
+	PasswordHash      string
+	DisplayNameJa     string
+	DisplayNameEn     string
+	DepartmentID      pgtype.UUID
+	DepartmentTier    string
+	ReportsToID       pgtype.UUID
+	IsFinanceApprover bool
+	Locale            string
+	IsActive          bool
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
+type UserRole struct {
+	UserID     pgtype.UUID
+	RoleID     pgtype.UUID
+	AssignedBy pgtype.UUID
+	AssignedAt pgtype.Timestamptz
+}
+
+type WebauthnCredential struct {
+	ID              pgtype.UUID
+	UserID          pgtype.UUID
+	CredentialID    []byte
+	PublicKey       []byte
+	SignCount       int64
+	Aaguid          pgtype.UUID
+	AttestationType string
+	Transports      []string
+	BackupEligible  bool
+	BackupState     bool
+	Label           string
+	LastUsedAt      pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
 }
