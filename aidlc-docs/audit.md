@@ -57,3 +57,6 @@
   - Added `migrations/00003_auth_org_rbac.sql` (`departments`, `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `webauthn_credentials`, `auth_challenges`, `sessions`) with circular leader FKs broken via `ALTER TABLE`, case-insensitive email uniqueness (`uq_users_email_lower`), `BIGINT` `sign_count`, SHA-256 `token_hash`/`otp_hash` digests, and clean `-- +goose Down`.
   - Added typed `sqlc` queries in `internal/store/queries/{org,users,rbac,auth}.sql` and regenerated `internal/store/dbgen/*` via `make sqlc`.
   - Verified `00003_auth_org_rbac.sql` up (15 tables) → down (6 tables) → up (15 tables) cleanly on `postgres:17-alpine` via `goose v3.30.2`.
+- **Chunk `U2-C2` — OpenAPI 3.1 Contract & TypeScript Schema Sync**:
+  - Expanded `api/openapi.yaml` (`0.2.0`) with all 35 Unit 2 endpoints from `api-design.md` §2.1–2.5 (43 total operations across 33 paths), documenting `sessionCookie` (`ringi_session`), `preAuthCookie` (`ringi_2fa_pending`), and `csrfHeader` (`X-CSRF-Token`) security schemes and reusable error responses (`401`/`403`/`404`/`409`/`422`/`429`).
+  - Regenerated `web/src/api/schema.d.ts` via `make gen-api` (`openapi-typescript 7.13.0`); verified `211` `$ref` pointers (`0` broken), zero sensitive hash/ceremony fields exposed, and `csrf_token` returned exclusively on `AuthMeResponse` (`GET /api/v1/auth/me`).
