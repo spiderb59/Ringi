@@ -49,6 +49,11 @@ SELECT count(*)
 FROM users
 WHERE department_id = $1;
 
+-- name: CountUsersGroupByDepartment :many
+SELECT department_id, count(*) AS member_count
+FROM users
+GROUP BY department_id;
+
 -- name: DeleteDepartment :execrows
 DELETE FROM departments
 WHERE id = $1;

@@ -19,6 +19,18 @@ import (
 	"github.com/spiderb59/ringi/internal/testgen"
 )
 
+// Registered testdata ledger entity_type names and children-first cleanup orders for Unit 2 entities.
+// Lower orders (< 100) are reserved for downstream workflow/catalog rows added in U3-U6.
+const (
+	TestdataEntityUser       = "user"
+	TestdataEntityRole       = "role"
+	TestdataEntityDepartment = "department"
+
+	CleanerOrderUser       = 100
+	CleanerOrderRole       = 110
+	CleanerOrderDepartment = 120
+)
+
 // EntityCleanerFunc deletes generated domain rows matching ids inside an active cleanup transaction.
 type EntityCleanerFunc func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error)
 
@@ -38,12 +50,30 @@ type TestdataCoordinator struct {
 	cleaners []registeredCleaner
 }
 
-// NewTestdataCoordinator constructs a TestdataCoordinator backed by Store and testgen.Engine.
+// NewTestdataCoordinator constructs a TestdataCoordinator backed by Store and testgen.Engine
+// with built-in children-first ledger cleaners for Unit 2 entities (user -> role -> department).
 func NewTestdataCoordinator(st *Store, eng *testgen.Engine) *TestdataCoordinator {
-	return &TestdataCoordinator{
+	tc := &TestdataCoordinator{
 		store:  st,
 		engine: eng,
 	}
+	tc.registerUnit2Cleaners()
+	return tc
+}
+
+func (tc *TestdataCoordinator) registerUnit2Cleaners() {
+	tc.RegisterCleaner(TestdataEntityUser, CleanerOrderUser, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteUsersByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
+	tc.RegisterCleaner(TestdataEntityRole, CleanerOrderRole, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteCustomRolesByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
+	tc.RegisterCleaner(TestdataEntityDepartment, CleanerOrderDepartment, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteDepartmentsByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
 }
 
 // SetNotifier wires the background worker's wake function so HTTP enqueues wake the worker immediately.
@@ -63,6 +93,17 @@ func (tc *TestdataCoordinator) RegisterCleaner(entityType string, order int, fn 
 	slices.SortFunc(tc.cleaners, func(a, b registeredCleaner) int {
 		return cmp.Compare(a.order, b.order)
 	})
+}
+
+// RegisteredCleanerTypes returns the registered entity types in their children-first execution order.
+func (tc *TestdataCoordinator) RegisteredCleanerTypes() []string {
+	tc.mu.RLock()
+	defer tc.mu.RUnlock()
+	out := make([]string, 0, len(tc.cleaners))
+	for _, cl := range tc.cleaners {
+		out = append(out, cl.entityType)
+	}
+	return out
 }
 
 type generateJobPayload struct {

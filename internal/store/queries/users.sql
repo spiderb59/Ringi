@@ -103,3 +103,20 @@ SELECT count(*)
 FROM users
 WHERE reports_to_id = $1
   AND is_active = true;
+
+-- name: GetUserRefByID :one
+SELECT id, department_id, department_tier, is_active, reports_to_id
+FROM users
+WHERE id = $1;
+
+-- name: ListUserRefsByDepartment :many
+SELECT id, department_id, department_tier, is_active, reports_to_id
+FROM users
+WHERE department_id = $1;
+
+-- name: ListActiveDepartmentHeads :many
+SELECT id, display_name_ja, display_name_en, department_id, department_tier
+FROM users
+WHERE is_active = true
+  AND department_tier = 'department_head'
+ORDER BY department_id ASC, display_name_ja ASC;

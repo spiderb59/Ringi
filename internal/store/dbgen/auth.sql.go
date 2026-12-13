@@ -60,6 +60,38 @@ func (q *Queries) CountWebAuthnCredentialsByUser(ctx context.Context, userID pgt
 	return count, err
 }
 
+const countWebAuthnCredentialsByUsers = `-- name: CountWebAuthnCredentialsByUsers :many
+SELECT user_id, count(*) AS passkey_count
+FROM webauthn_credentials
+WHERE user_id = ANY($1::uuid[])
+GROUP BY user_id
+`
+
+type CountWebAuthnCredentialsByUsersRow struct {
+	UserID       pgtype.UUID
+	PasskeyCount int64
+}
+
+func (q *Queries) CountWebAuthnCredentialsByUsers(ctx context.Context, userIds []pgtype.UUID) ([]CountWebAuthnCredentialsByUsersRow, error) {
+	rows, err := q.db.Query(ctx, countWebAuthnCredentialsByUsers, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountWebAuthnCredentialsByUsersRow
+	for rows.Next() {
+		var i CountWebAuthnCredentialsByUsersRow
+		if err := rows.Scan(&i.UserID, &i.PasskeyCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAuthChallenge = `-- name: CreateAuthChallenge :one
 INSERT INTO auth_challenges (
     id,
@@ -326,6 +358,84 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash []b
 		&i.ExpiresAt,
 		&i.ConsumedAt,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getLatestActiveAuthChallengeForUser = `-- name: GetLatestActiveAuthChallengeForUser :one
+SELECT id, user_id, kind, token_hash, otp_hash, ceremony_data, attempts, max_attempts, resend_count, last_sent_at, expires_at, consumed_at, created_at
+FROM auth_challenges
+WHERE user_id = $1
+  AND kind = $2
+  AND consumed_at IS NULL
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetLatestActiveAuthChallengeForUserParams struct {
+	UserID pgtype.UUID
+	Kind   string
+}
+
+func (q *Queries) GetLatestActiveAuthChallengeForUser(ctx context.Context, arg GetLatestActiveAuthChallengeForUserParams) (AuthChallenge, error) {
+	row := q.db.QueryRow(ctx, getLatestActiveAuthChallengeForUser, arg.UserID, arg.Kind)
+	var i AuthChallenge
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.TokenHash,
+		&i.OtpHash,
+		&i.CeremonyData,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.ResendCount,
+		&i.LastSentAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getSessionWithUserStatusByTokenHash = `-- name: GetSessionWithUserStatusByTokenHash :one
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
+FROM sessions AS s
+JOIN users AS u ON u.id = s.user_id
+WHERE s.token_hash = $1
+`
+
+type GetSessionWithUserStatusByTokenHashRow struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	TokenHash    []byte
+	CsrfToken    string
+	AuthMethod   string
+	UserAgent    string
+	IpAddress    string
+	LastSeenAt   pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
+	RevokedAt    pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+	UserIsActive bool
+}
+
+func (q *Queries) GetSessionWithUserStatusByTokenHash(ctx context.Context, tokenHash []byte) (GetSessionWithUserStatusByTokenHashRow, error) {
+	row := q.db.QueryRow(ctx, getSessionWithUserStatusByTokenHash, tokenHash)
+	var i GetSessionWithUserStatusByTokenHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.TokenHash,
+		&i.CsrfToken,
+		&i.AuthMethod,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+		&i.CreatedAt,
+		&i.UserIsActive,
 	)
 	return i, err
 }
@@ -599,22 +709,30 @@ func (q *Queries) UpdateWebAuthnCredentialLabelForUser(ctx context.Context, arg 
 	return i, err
 }
 
-const updateWebAuthnCredentialSignCount = `-- name: UpdateWebAuthnCredentialSignCount :execrows
+const updateWebAuthnCredentialOnLogin = `-- name: UpdateWebAuthnCredentialOnLogin :execrows
 UPDATE webauthn_credentials
 SET sign_count = $2,
-    last_used_at = now(),
+    backup_state = $3,
+    last_used_at = $4,
     updated_at = now()
 WHERE id = $1
-  AND sign_count <= $2
+  AND ((sign_count = 0 AND $2 = 0) OR sign_count < $2)
 `
 
-type UpdateWebAuthnCredentialSignCountParams struct {
-	ID        pgtype.UUID
-	SignCount int64
+type UpdateWebAuthnCredentialOnLoginParams struct {
+	ID          pgtype.UUID
+	SignCount   int64
+	BackupState bool
+	LastUsedAt  pgtype.Timestamptz
 }
 
-func (q *Queries) UpdateWebAuthnCredentialSignCount(ctx context.Context, arg UpdateWebAuthnCredentialSignCountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateWebAuthnCredentialSignCount, arg.ID, arg.SignCount)
+func (q *Queries) UpdateWebAuthnCredentialOnLogin(ctx context.Context, arg UpdateWebAuthnCredentialOnLoginParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateWebAuthnCredentialOnLogin,
+		arg.ID,
+		arg.SignCount,
+		arg.BackupState,
+		arg.LastUsedAt,
+	)
 	if err != nil {
 		return 0, err
 	}

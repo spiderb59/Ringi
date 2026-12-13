@@ -46,13 +46,20 @@ WHERE id = $1
   AND user_id = $2
 RETURNING id, user_id, label, updated_at;
 
--- name: UpdateWebAuthnCredentialSignCount :execrows
+-- name: UpdateWebAuthnCredentialOnLogin :execrows
 UPDATE webauthn_credentials
 SET sign_count = $2,
-    last_used_at = now(),
+    backup_state = $3,
+    last_used_at = $4,
     updated_at = now()
 WHERE id = $1
-  AND sign_count <= $2;
+  AND ((sign_count = 0 AND $2 = 0) OR sign_count < $2);
+
+-- name: CountWebAuthnCredentialsByUsers :many
+SELECT user_id, count(*) AS passkey_count
+FROM webauthn_credentials
+WHERE user_id = ANY(sqlc.arg(user_ids)::uuid[])
+GROUP BY user_id;
 
 -- name: DeleteWebAuthnCredentialForUser :execrows
 DELETE FROM webauthn_credentials
@@ -83,6 +90,15 @@ RETURNING id, user_id, kind, token_hash, otp_hash, ceremony_data, attempts, max_
 SELECT id, user_id, kind, token_hash, otp_hash, ceremony_data, attempts, max_attempts, resend_count, last_sent_at, expires_at, consumed_at, created_at
 FROM auth_challenges
 WHERE token_hash = $1;
+
+-- name: GetLatestActiveAuthChallengeForUser :one
+SELECT id, user_id, kind, token_hash, otp_hash, ceremony_data, attempts, max_attempts, resend_count, last_sent_at, expires_at, consumed_at, created_at
+FROM auth_challenges
+WHERE user_id = $1
+  AND kind = $2
+  AND consumed_at IS NULL
+ORDER BY created_at DESC
+LIMIT 1;
 
 -- name: IncrementAuthChallengeAttempts :one
 UPDATE auth_challenges
@@ -139,6 +155,12 @@ WHERE s.token_hash = $1
   AND s.revoked_at IS NULL
   AND s.expires_at > now()
   AND u.is_active = true;
+
+-- name: GetSessionWithUserStatusByTokenHash :one
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
+FROM sessions AS s
+JOIN users AS u ON u.id = s.user_id
+WHERE s.token_hash = $1;
 
 -- name: TouchSession :exec
 UPDATE sessions

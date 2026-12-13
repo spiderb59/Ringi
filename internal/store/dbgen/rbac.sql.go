@@ -69,6 +69,37 @@ func (q *Queries) CountActiveUsersWithPermission(ctx context.Context, permission
 	return count, err
 }
 
+const countUsersGroupByRole = `-- name: CountUsersGroupByRole :many
+SELECT role_id, count(*) AS user_count
+FROM user_roles
+GROUP BY role_id
+`
+
+type CountUsersGroupByRoleRow struct {
+	RoleID    pgtype.UUID
+	UserCount int64
+}
+
+func (q *Queries) CountUsersGroupByRole(ctx context.Context) ([]CountUsersGroupByRoleRow, error) {
+	rows, err := q.db.Query(ctx, countUsersGroupByRole)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountUsersGroupByRoleRow
+	for rows.Next() {
+		var i CountUsersGroupByRoleRow
+		if err := rows.Scan(&i.RoleID, &i.UserCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countUsersWithRole = `-- name: CountUsersWithRole :one
 SELECT count(*)
 FROM user_roles
@@ -212,6 +243,37 @@ func (q *Queries) GetRoleByID(ctx context.Context, id pgtype.UUID) (Role, error)
 	return i, err
 }
 
+const listAllRolePermissions = `-- name: ListAllRolePermissions :many
+SELECT role_id, permission_code
+FROM role_permissions
+ORDER BY role_id ASC, permission_code ASC
+`
+
+type ListAllRolePermissionsRow struct {
+	RoleID         pgtype.UUID
+	PermissionCode string
+}
+
+func (q *Queries) ListAllRolePermissions(ctx context.Context) ([]ListAllRolePermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listAllRolePermissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllRolePermissionsRow
+	for rows.Next() {
+		var i ListAllRolePermissionsRow
+		if err := rows.Scan(&i.RoleID, &i.PermissionCode); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPermissionCodesByRole = `-- name: ListPermissionCodesByRole :many
 SELECT permission_code
 FROM role_permissions
@@ -288,6 +350,39 @@ func (q *Queries) ListPermissions(ctx context.Context) ([]Permission, error) {
 			&i.DescriptionEn,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoleCodesByUsers = `-- name: ListRoleCodesByUsers :many
+SELECT ur.user_id, r.code
+FROM user_roles AS ur
+JOIN roles AS r ON r.id = ur.role_id
+WHERE ur.user_id = ANY($1::uuid[])
+ORDER BY ur.user_id ASC, r.code ASC
+`
+
+type ListRoleCodesByUsersRow struct {
+	UserID pgtype.UUID
+	Code   string
+}
+
+func (q *Queries) ListRoleCodesByUsers(ctx context.Context, userIds []pgtype.UUID) ([]ListRoleCodesByUsersRow, error) {
+	rows, err := q.db.Query(ctx, listRoleCodesByUsers, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoleCodesByUsersRow
+	for rows.Next() {
+		var i ListRoleCodesByUsersRow
+		if err := rows.Scan(&i.UserID, &i.Code); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

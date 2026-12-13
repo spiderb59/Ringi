@@ -161,6 +161,75 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 	return i, err
 }
 
+const getUserRefByID = `-- name: GetUserRefByID :one
+SELECT id, department_id, department_tier, is_active, reports_to_id
+FROM users
+WHERE id = $1
+`
+
+type GetUserRefByIDRow struct {
+	ID             pgtype.UUID
+	DepartmentID   pgtype.UUID
+	DepartmentTier string
+	IsActive       bool
+	ReportsToID    pgtype.UUID
+}
+
+func (q *Queries) GetUserRefByID(ctx context.Context, id pgtype.UUID) (GetUserRefByIDRow, error) {
+	row := q.db.QueryRow(ctx, getUserRefByID, id)
+	var i GetUserRefByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.DepartmentID,
+		&i.DepartmentTier,
+		&i.IsActive,
+		&i.ReportsToID,
+	)
+	return i, err
+}
+
+const listActiveDepartmentHeads = `-- name: ListActiveDepartmentHeads :many
+SELECT id, display_name_ja, display_name_en, department_id, department_tier
+FROM users
+WHERE is_active = true
+  AND department_tier = 'department_head'
+ORDER BY department_id ASC, display_name_ja ASC
+`
+
+type ListActiveDepartmentHeadsRow struct {
+	ID             pgtype.UUID
+	DisplayNameJa  string
+	DisplayNameEn  string
+	DepartmentID   pgtype.UUID
+	DepartmentTier string
+}
+
+func (q *Queries) ListActiveDepartmentHeads(ctx context.Context) ([]ListActiveDepartmentHeadsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveDepartmentHeads)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveDepartmentHeadsRow
+	for rows.Next() {
+		var i ListActiveDepartmentHeadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayNameJa,
+			&i.DisplayNameEn,
+			&i.DepartmentID,
+			&i.DepartmentTier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveFinanceApprovers = `-- name: ListActiveFinanceApprovers :many
 SELECT id, email, display_name_ja, display_name_en, department_id, department_tier
 FROM users
@@ -194,6 +263,46 @@ func (q *Queries) ListActiveFinanceApprovers(ctx context.Context) ([]ListActiveF
 			&i.DisplayNameEn,
 			&i.DepartmentID,
 			&i.DepartmentTier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserRefsByDepartment = `-- name: ListUserRefsByDepartment :many
+SELECT id, department_id, department_tier, is_active, reports_to_id
+FROM users
+WHERE department_id = $1
+`
+
+type ListUserRefsByDepartmentRow struct {
+	ID             pgtype.UUID
+	DepartmentID   pgtype.UUID
+	DepartmentTier string
+	IsActive       bool
+	ReportsToID    pgtype.UUID
+}
+
+func (q *Queries) ListUserRefsByDepartment(ctx context.Context, departmentID pgtype.UUID) ([]ListUserRefsByDepartmentRow, error) {
+	rows, err := q.db.Query(ctx, listUserRefsByDepartment, departmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserRefsByDepartmentRow
+	for rows.Next() {
+		var i ListUserRefsByDepartmentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DepartmentID,
+			&i.DepartmentTier,
+			&i.IsActive,
+			&i.ReportsToID,
 		); err != nil {
 			return nil, err
 		}

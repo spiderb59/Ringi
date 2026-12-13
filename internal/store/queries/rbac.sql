@@ -119,3 +119,20 @@ JOIN user_roles AS ur ON ur.user_id = u.id
 JOIN role_permissions AS rp ON rp.role_id = ur.role_id
 WHERE u.is_active = true
   AND rp.permission_code = $1;
+
+-- name: ListAllRolePermissions :many
+SELECT role_id, permission_code
+FROM role_permissions
+ORDER BY role_id ASC, permission_code ASC;
+
+-- name: CountUsersGroupByRole :many
+SELECT role_id, count(*) AS user_count
+FROM user_roles
+GROUP BY role_id;
+
+-- name: ListRoleCodesByUsers :many
+SELECT ur.user_id, r.code
+FROM user_roles AS ur
+JOIN roles AS r ON r.id = ur.role_id
+WHERE ur.user_id = ANY(sqlc.arg(user_ids)::uuid[])
+ORDER BY ur.user_id ASC, r.code ASC;

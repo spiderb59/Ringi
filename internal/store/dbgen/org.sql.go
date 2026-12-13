@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countUsersGroupByDepartment = `-- name: CountUsersGroupByDepartment :many
+SELECT department_id, count(*) AS member_count
+FROM users
+GROUP BY department_id
+`
+
+type CountUsersGroupByDepartmentRow struct {
+	DepartmentID pgtype.UUID
+	MemberCount  int64
+}
+
+func (q *Queries) CountUsersGroupByDepartment(ctx context.Context) ([]CountUsersGroupByDepartmentRow, error) {
+	rows, err := q.db.Query(ctx, countUsersGroupByDepartment)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountUsersGroupByDepartmentRow
+	for rows.Next() {
+		var i CountUsersGroupByDepartmentRow
+		if err := rows.Scan(&i.DepartmentID, &i.MemberCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countUsersInDepartment = `-- name: CountUsersInDepartment :one
 SELECT count(*)
 FROM users
