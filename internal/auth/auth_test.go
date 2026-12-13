@@ -130,16 +130,16 @@ func TestClosedSets_Valid(t *testing.T) {
 		t.Fatal("unknown ChallengeKind reported valid")
 	}
 
-	for _, m := range []auth.AuthMethod{
-		auth.AuthMethodEmailOTP,
-		auth.AuthMethodPasskey,
+	for _, m := range []auth.Method{
+		auth.MethodEmailOTP,
+		auth.MethodPasskey,
 	} {
 		if !m.Valid() {
-			t.Fatalf("AuthMethod(%q).Valid() = false, want true", m)
+			t.Fatalf("Method(%q).Valid() = false, want true", m)
 		}
 	}
-	if auth.AuthMethod("totp").Valid() {
-		t.Fatal("unknown AuthMethod reported valid")
+	if auth.Method("totp").Valid() {
+		t.Fatal("unknown Method reported valid")
 	}
 }
 
@@ -265,7 +265,7 @@ func TestPreAuthTokenCannotBeUsedAsSession(t *testing.T) {
 	}
 
 	// Conversely, presenting a full session token as a pre-auth token MUST fail.
-	_, sessTok, err := auth.NewSession("s-1", "user-1", auth.AuthMethodEmailOTP, "ua", "127.0.0.1", func() time.Time { return baseNow }, auth.DefaultSessionTTL)
+	_, sessTok, err := auth.NewSession("s-1", "user-1", auth.MethodEmailOTP, "ua", "127.0.0.1", func() time.Time { return baseNow }, auth.DefaultSessionTTL)
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
@@ -278,7 +278,7 @@ func TestSession_LifecycleValidationAndCSRF(t *testing.T) {
 	t.Parallel()
 
 	baseNow := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	sess, tok, err := auth.NewSession("s-1", "user-1", auth.AuthMethodPasskey, "Chrome", "127.0.0.1", func() time.Time { return baseNow }, auth.DefaultSessionTTL)
+	sess, tok, err := auth.NewSession("s-1", "user-1", auth.MethodPasskey, "Chrome", "127.0.0.1", func() time.Time { return baseNow }, auth.DefaultSessionTTL)
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}

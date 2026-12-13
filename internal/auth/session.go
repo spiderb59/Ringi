@@ -12,19 +12,19 @@ import (
 	"time"
 )
 
-// AuthMethod represents a closed set of second-factor authentication methods (mirrors DB CHECK and OpenAPI enum).
-type AuthMethod string
+// Method represents a closed set of second-factor authentication methods (mirrors DB CHECK and OpenAPI enum).
+type Method string
 
-// Closed AuthMethod constants.
+// Closed second-factor Method constants.
 const (
-	AuthMethodEmailOTP AuthMethod = "email_otp"
-	AuthMethodPasskey  AuthMethod = "passkey"
+	MethodEmailOTP Method = "email_otp"
+	MethodPasskey  Method = "passkey"
 )
 
-// Valid reports whether m is a recognised AuthMethod.
-func (m AuthMethod) Valid() bool {
+// Valid reports whether m is a recognised Method.
+func (m Method) Valid() bool {
 	switch m {
-	case AuthMethodEmailOTP, AuthMethodPasskey:
+	case MethodEmailOTP, MethodPasskey:
 		return true
 	default:
 		return false
@@ -55,7 +55,7 @@ type Session struct {
 	UserID     string
 	TokenHash  []byte
 	CSRFToken  string
-	AuthMethod AuthMethod
+	AuthMethod Method
 	UserAgent  string
 	IPAddress  string
 	LastSeenAt time.Time
@@ -128,7 +128,7 @@ func VerifyCSRFToken(expected, provided string) bool {
 // and a bound CSRF token.
 func NewSession(
 	id, userID string,
-	method AuthMethod,
+	method Method,
 	userAgent, ipAddress string,
 	clock Clock,
 	ttl time.Duration,
