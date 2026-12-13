@@ -11,22 +11,22 @@ type Permission string
 
 // Closed catalog of RBAC permission codes sourced from aidlc-docs/inception/{api-design,components,decisions}.md.
 const (
-	PermAdminDashboard                      Permission = "admin:dashboard"
-	PermAdminDocs                           Permission = "admin:docs"
-	PermAuditRead                           Permission = "audit:read"
-	PermCatalogManage                       Permission = "catalog:manage"
-	PermDelegationsManageAny                Permission = "delegations:manage_any"
-	PermDelegationsManageOwn                Permission = "delegations:manage_own"
-	PermDepartmentsManage                   Permission = "departments:manage"
-	PermJobsTrigger                         Permission = "jobs:trigger"
-	PermRBACManage                          Permission = "rbac:manage"
-	PermRequestsCreate                      Permission = "requests:create"
-	PermRequestsReadAllSubmitted            Permission = "requests:read_all_submitted"
-	PermRequestsReadDepartmentSubordinates  Permission = "requests:read_department_subordinates"
-	PermRequestsReadOwn                     Permission = "requests:read_own"
-	PermStepsActAssigned                    Permission = "steps:act_assigned"
-	PermUsersManage                         Permission = "users:manage"
-	PermUsersManage2FA                      Permission = "users:manage_2fa"
+	PermAdminDashboard                     Permission = "admin:dashboard"
+	PermAdminDocs                          Permission = "admin:docs"
+	PermAuditRead                          Permission = "audit:read"
+	PermCatalogManage                      Permission = "catalog:manage"
+	PermDelegationsManageAny               Permission = "delegations:manage_any"
+	PermDelegationsManageOwn               Permission = "delegations:manage_own"
+	PermDepartmentsManage                  Permission = "departments:manage"
+	PermJobsTrigger                        Permission = "jobs:trigger"
+	PermRBACManage                         Permission = "rbac:manage"
+	PermRequestsCreate                     Permission = "requests:create"
+	PermRequestsReadAllSubmitted           Permission = "requests:read_all_submitted"
+	PermRequestsReadDepartmentSubordinates Permission = "requests:read_department_subordinates"
+	PermRequestsReadOwn                    Permission = "requests:read_own"
+	PermStepsActAssigned                   Permission = "steps:act_assigned"
+	PermUsersManage                        Permission = "users:manage"
+	PermUsersManage2FA                     Permission = "users:manage_2fa"
 )
 
 var allPermissions = []Permission{
