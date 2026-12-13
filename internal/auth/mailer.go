@@ -1,0 +1,36 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+)
+
+// EmailOTPMessage carries the payload needed by an SMTP/Mailpit transport to deliver a 2FA code.
+type EmailOTPMessage struct {
+	ToEmail     string
+	DisplayName string
+	Locale      string
+	Code        string
+	ExpiresAt   time.Time
+}
+
+// OTPMailer is the narrow consumer-side interface for delivering 2FA Email OTP messages (SMTP/Mailpit in U2-C6/C7).
+type OTPMailer interface {
+	SendEmailOTP(ctx context.Context, msg EmailOTPMessage) error
+}
+
+// SendLoginOTP validates msg fields and dispatches the 2FA Email OTP via mailer.
+func SendLoginOTP(ctx context.Context, mailer OTPMailer, msg EmailOTPMessage) error {
+	if mailer == nil {
+		return errors.New("otp mailer is required")
+	}
+	if strings.TrimSpace(msg.ToEmail) == "" {
+		return &ValidationError{Field: "to_email", Message: "recipient email is required"}
+	}
+	if !isSixDigitNumeric(msg.Code) {
+		return &ValidationError{Field: "code", Message: "must be a 6-digit numeric code"}
+	}
+	return mailer.SendEmailOTP(ctx, msg)
+}
