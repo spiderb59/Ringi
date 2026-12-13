@@ -38,6 +38,16 @@ FROM users
 WHERE (sqlc.narg(department_id)::uuid IS NULL OR department_id = sqlc.narg(department_id)::uuid)
   AND (sqlc.narg(department_tier)::text IS NULL OR department_tier = sqlc.narg(department_tier)::text)
   AND (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)::boolean)
+  AND (
+    sqlc.narg(role_code)::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = sqlc.narg(role_code)::text
+    )
+  )
 ORDER BY department_id ASC, department_tier DESC, email ASC;
 
 -- name: ListUsersByDepartmentAndTier :many

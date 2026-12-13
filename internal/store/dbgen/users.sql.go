@@ -314,6 +314,16 @@ FROM users
 WHERE ($1::uuid IS NULL OR department_id = $1::uuid)
   AND ($2::text IS NULL OR department_tier = $2::text)
   AND ($3::boolean IS NULL OR is_active = $3::boolean)
+  AND (
+    $4::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = $4::text
+    )
+  )
 ORDER BY department_id ASC, department_tier DESC, email ASC
 `
 
@@ -321,6 +331,7 @@ type ListUsersFilteredParams struct {
 	DepartmentID   pgtype.UUID
 	DepartmentTier pgtype.Text
 	IsActive       pgtype.Bool
+	RoleCode       pgtype.Text
 }
 
 type ListUsersFilteredRow struct {
@@ -339,7 +350,12 @@ type ListUsersFilteredRow struct {
 }
 
 func (q *Queries) ListUsersFiltered(ctx context.Context, arg ListUsersFilteredParams) ([]ListUsersFilteredRow, error) {
-	rows, err := q.db.Query(ctx, listUsersFiltered, arg.DepartmentID, arg.DepartmentTier, arg.IsActive)
+	rows, err := q.db.Query(ctx, listUsersFiltered,
+		arg.DepartmentID,
+		arg.DepartmentTier,
+		arg.IsActive,
+		arg.RoleCode,
+	)
 	if err != nil {
 		return nil, err
 	}
