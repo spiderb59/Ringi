@@ -117,12 +117,14 @@ func NewPasskeyService(cfg PasskeyConfig) (*PasskeyService, error) {
 			UserVerification: protocol.VerificationRequired,
 		},
 		Timeouts: webauthn.TimeoutsConfig{
+			// Enforce is false because go-webauthn compares SessionData.Expires against real time.Now()
+			// rather than an injected Clock; validateChallengeState enforces ch.ExpiresAt via s.clock().
 			Login: webauthn.TimeoutConfig{
-				Enforce: true,
+				Enforce: false,
 				Timeout: ttl,
 			},
 			Registration: webauthn.TimeoutConfig{
-				Enforce: true,
+				Enforce: false,
 				Timeout: ttl,
 			},
 		},
@@ -350,8 +352,9 @@ func (s *PasskeyService) packChallenge(
 	sessionData *webauthn.SessionData,
 ) ([]byte, PasskeyChallenge, PreAuthToken, error) {
 	now := s.clock()
-	// Align library session expiry with our injected Clock so deterministic TTL tests work cleanly.
-	sessionData.Expires = now.Add(s.challengeTTL)
+	// Leave sessionData.Expires zero so go-webauthn does not check un-injected time.Now();
+	// validateChallengeState enforces ch.ExpiresAt deterministically using s.clock().
+	sessionData.Expires = time.Time{}
 
 	optionsJSON, err := json.Marshal(optionsPayload)
 	if err != nil {
