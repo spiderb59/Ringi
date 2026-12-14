@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,159 +19,44 @@ import (
 // TierLabelsMetaKey is the system_meta primary key storing JSON-encoded admin tier-label overrides.
 const TierLabelsMetaKey = "org.tier_labels"
 
-// DepartmentSummaryRecord mirrors OpenAPI DepartmentSummary for active department lists.
-type DepartmentSummaryRecord struct {
-	ID     string
-	Code   string
-	NameJA string
-	NameEN string
-}
+// DepartmentSummaryRecord aliases org.DepartmentSummary so OrgStore satisfies consumer interfaces directly.
+type DepartmentSummaryRecord = org.DepartmentSummary
 
-// UserDirectoryRecord mirrors OpenAPI UserDirectoryItem for safe user pickers and department head lists.
-type UserDirectoryRecord struct {
-	ID            string
-	DisplayNameJA string
-	DisplayNameEN string
-	DepartmentID  string
-	Tier          org.Tier
-}
+// UserDirectoryRecord aliases org.UserDirectoryItem so OrgStore satisfies consumer interfaces directly.
+type UserDirectoryRecord = org.UserDirectoryItem
 
-// AdminDepartmentRecord mirrors OpenAPI AdminDepartmentDetail including member count and department heads.
-type AdminDepartmentRecord struct {
-	ID                      string
-	Code                    string
-	NameJA                  string
-	NameEN                  string
-	PrimarySectionChiefID   *string
-	PrimaryDepartmentHeadID *string
-	IsActive                bool
-	MemberCount             int
-	DepartmentHeads         []UserDirectoryRecord
-	CreatedAt               time.Time
-	UpdatedAt               time.Time
-}
+// AdminDepartmentRecord aliases org.AdminDepartment so OrgStore satisfies consumer interfaces directly.
+type AdminDepartmentRecord = org.AdminDepartment
 
-// CreateDepartmentInput defines fields for creating a department.
-type CreateDepartmentInput struct {
-	Code                    string
-	NameJA                  string
-	NameEN                  string
-	PrimarySectionChiefID   *string
-	PrimaryDepartmentHeadID *string
-	IsActive                bool
-	ActorID                 string
-}
+// CreateDepartmentInput aliases org.CreateDepartmentInput so OrgStore satisfies consumer interfaces directly.
+type CreateDepartmentInput = org.CreateDepartmentInput
 
-// UpdateDepartmentInput defines fields for updating an existing department.
-type UpdateDepartmentInput struct {
-	ID                      string
-	NameJA                  string
-	NameEN                  string
-	PrimarySectionChiefID   *string
-	PrimaryDepartmentHeadID *string
-	IsActive                bool
-	ActorID                 string
-}
+// UpdateDepartmentInput aliases org.UpdateDepartmentInput so OrgStore satisfies consumer interfaces directly.
+type UpdateDepartmentInput = org.UpdateDepartmentInput
 
-// UserFilter specifies optional filters for ListAdminUsers.
-type UserFilter struct {
-	DepartmentID *string
-	Tier         *org.Tier
-	RoleCode     *string
-	IsActive     *bool
-}
+// UserFilter aliases org.UserFilter so OrgStore satisfies consumer interfaces directly.
+type UserFilter = org.UserFilter
 
-// AdminUserRecord mirrors OpenAPI AdminUserDetail.
-type AdminUserRecord struct {
-	ID                string
-	Email             string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	Tier              org.Tier
-	ReportsToID       *string
-	IsFinanceApprover bool
-	Locale            string
-	IsActive          bool
-	Roles             []string
-	PasskeyCount      int
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
+// AdminUserRecord aliases org.AdminUser so OrgStore satisfies consumer interfaces directly.
+type AdminUserRecord = org.AdminUser
 
-// CreateUserInput defines fields for creating a user and assigning initial RBAC roles.
-type CreateUserInput struct {
-	Email             string
-	PasswordHash      string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	Tier              org.Tier
-	ReportsToID       *string
-	IsFinanceApprover bool
-	Locale            string
-	IsActive          bool
-	RoleIDs           []string
-	ActorID           string
-}
+// CreateUserInput aliases org.CreateUserInput so OrgStore satisfies consumer interfaces directly.
+type CreateUserInput = org.CreateUserInput
 
-// UpdateUserInput defines fields for updating a user (deactivating revokes active sessions atomically).
-type UpdateUserInput struct {
-	ID                string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	Tier              org.Tier
-	ReportsToID       *string
-	IsFinanceApprover bool
-	IsActive          bool
-	ActorID           string
-}
+// UpdateUserInput aliases org.UpdateUserInput so OrgStore satisfies consumer interfaces directly.
+type UpdateUserInput = org.UpdateUserInput
 
-// PermissionRecord mirrors OpenAPI PermissionItem.
-type PermissionRecord struct {
-	Code          org.Permission
-	DescriptionJA string
-	DescriptionEN string
-}
+// PermissionRecord aliases org.PermissionItem so OrgStore satisfies consumer interfaces directly.
+type PermissionRecord = org.PermissionItem
 
-// RoleRecord mirrors OpenAPI RoleDetail.
-type RoleRecord struct {
-	ID            string
-	Code          string
-	NameJA        string
-	NameEN        string
-	DescriptionJA string
-	DescriptionEN string
-	IsSystem      bool
-	Permissions   []org.Permission
-	UserCount     int
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-}
+// RoleRecord aliases org.RoleDetail so OrgStore satisfies consumer interfaces directly.
+type RoleRecord = org.RoleDetail
 
-// CreateRoleInput defines fields for creating a custom RBAC role.
-type CreateRoleInput struct {
-	Code          string
-	NameJA        string
-	NameEN        string
-	DescriptionJA string
-	DescriptionEN string
-	Permissions   []org.Permission
-	ActorID       string
-}
+// CreateRoleInput aliases org.CreateRoleInput so OrgStore satisfies consumer interfaces directly.
+type CreateRoleInput = org.CreateRoleInput
 
-// UpdateRoleInput defines fields for updating an RBAC role's metadata and permission mappings.
-type UpdateRoleInput struct {
-	ID            string
-	NewCode       string
-	NameJA        string
-	NameEN        string
-	DescriptionJA string
-	DescriptionEN string
-	Permissions   []org.Permission
-	ActorID       string
-}
+// UpdateRoleInput aliases org.UpdateRoleInput so OrgStore satisfies consumer interfaces directly.
+type UpdateRoleInput = org.UpdateRoleInput
 
 // DepartmentHierarchySnapshot is a value-backed org.ParentLookup loaded with explicit context (zero stored context.Context).
 type DepartmentHierarchySnapshot struct {

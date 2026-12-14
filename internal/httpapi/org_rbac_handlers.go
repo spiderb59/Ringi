@@ -16,16 +16,78 @@ import (
 
 const maxCodeRunes = 64
 
-// DepartmentSummaryView mirrors OpenAPI DepartmentSummary.
-type DepartmentSummaryView struct {
+// UserProvisioner executes multi-step user creation (password hashing + persistence).
+type UserProvisioner interface {
+	ProvisionUser(ctx context.Context, in org.ProvisionUserInput) (org.AdminUser, error)
+}
+
+// UserRoleAssigner executes multi-step user role replacement and reload.
+type UserRoleAssigner interface {
+	AssignUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) (org.AdminUser, error)
+}
+
+// ActiveDepartmentLister lists active departments for authenticated lookup pickers.
+type ActiveDepartmentLister interface {
+	ListActiveDepartments(ctx context.Context) ([]org.DepartmentSummary, error)
+}
+
+// AdminDepartmentReader loads administrative department summaries and details.
+type AdminDepartmentReader interface {
+	ListAdminDepartments(ctx context.Context) ([]org.AdminDepartment, error)
+	GetAdminDepartment(ctx context.Context, departmentID string) (org.AdminDepartment, error)
+}
+
+// AdminDepartmentWriter executes single-call atomic department mutations.
+type AdminDepartmentWriter interface {
+	CreateDepartment(ctx context.Context, in org.CreateDepartmentInput) (org.AdminDepartment, error)
+	UpdateDepartment(ctx context.Context, in org.UpdateDepartmentInput) (org.AdminDepartment, error)
+	DeleteDepartment(ctx context.Context, departmentID, actorID string) error
+}
+
+// UserDirectoryLister lists active users for safe directory pickers.
+type UserDirectoryLister interface {
+	ListUserDirectory(ctx context.Context) ([]org.UserDirectoryItem, error)
+}
+
+// AdminUserReader loads filtered and single administrative user records.
+type AdminUserReader interface {
+	ListAdminUsers(ctx context.Context, filter org.UserFilter) ([]org.AdminUser, error)
+	GetAdminUser(ctx context.Context, userID string) (org.AdminUser, error)
+}
+
+// AdminUserWriter executes single-call atomic user updates and deactivations.
+type AdminUserWriter interface {
+	UpdateUser(ctx context.Context, in org.UpdateUserInput) (org.AdminUser, error)
+	DeactivateUser(ctx context.Context, targetUserID, actorID string) (int, error)
+}
+
+// PermissionLister lists the closed RBAC permission catalog.
+type PermissionLister interface {
+	ListPermissions(ctx context.Context) ([]org.PermissionItem, error)
+}
+
+// AdminRoleReader loads managed RBAC role lists and details.
+type AdminRoleReader interface {
+	ListRoles(ctx context.Context) ([]org.RoleDetail, error)
+	GetRole(ctx context.Context, roleID string) (org.RoleDetail, error)
+}
+
+// AdminRoleWriter executes single-call atomic RBAC role mutations.
+type AdminRoleWriter interface {
+	CreateRole(ctx context.Context, in org.CreateRoleInput) (org.RoleDetail, error)
+	UpdateRole(ctx context.Context, in org.UpdateRoleInput) (org.RoleDetail, error)
+	DeleteRole(ctx context.Context, roleID, actorID string) error
+}
+
+// Wire response DTOs owned exclusively by httpapi (byte-identical to OpenAPI 3.1 contract).
+type departmentSummaryResp struct {
 	ID     string `json:"id"`
 	Code   string `json:"code"`
 	NameJA string `json:"name_ja"`
 	NameEN string `json:"name_en"`
 }
 
-// UserDirectoryView mirrors OpenAPI UserDirectoryItem.
-type UserDirectoryView struct {
+type userDirectoryResp struct {
 	ID            string   `json:"id"`
 	DisplayNameJA string   `json:"display_name_ja"`
 	DisplayNameEN string   `json:"display_name_en"`
@@ -33,8 +95,7 @@ type UserDirectoryView struct {
 	Tier          org.Tier `json:"department_tier"`
 }
 
-// AdminDepartmentView mirrors OpenAPI AdminDepartmentDetail.
-type AdminDepartmentView struct {
+type adminDepartmentResp struct {
 	ID                      string              `json:"id"`
 	Code                    string              `json:"code"`
 	NameJA                  string              `json:"name_ja"`
@@ -43,43 +104,12 @@ type AdminDepartmentView struct {
 	PrimaryDepartmentHeadID *string             `json:"primary_department_head_id"`
 	IsActive                bool                `json:"is_active"`
 	MemberCount             int                 `json:"member_count"`
-	DepartmentHeads         []UserDirectoryView `json:"department_heads"`
+	DepartmentHeads         []userDirectoryResp `json:"department_heads"`
 	CreatedAt               time.Time           `json:"created_at"`
 	UpdatedAt               time.Time           `json:"updated_at"`
 }
 
-// CreateDepartmentParams carries validated input for creating a department.
-type CreateDepartmentParams struct {
-	Code                    string
-	NameJA                  string
-	NameEN                  string
-	PrimarySectionChiefID   *string
-	PrimaryDepartmentHeadID *string
-	IsActive                bool
-	ActorID                 string
-}
-
-// UpdateDepartmentParams carries validated input for updating a department.
-type UpdateDepartmentParams struct {
-	ID                      string
-	NameJA                  string
-	NameEN                  string
-	PrimarySectionChiefID   *string
-	PrimaryDepartmentHeadID *string
-	IsActive                bool
-	ActorID                 string
-}
-
-// AdminUserFilter carries optional query filters for ListAdminUsers.
-type AdminUserFilter struct {
-	DepartmentID *string
-	Tier         *org.Tier
-	RoleCode     *string
-	IsActive     *bool
-}
-
-// AdminUserView mirrors OpenAPI AdminUserDetail.
-type AdminUserView struct {
+type adminUserResp struct {
 	ID                string    `json:"id"`
 	Email             string    `json:"email"`
 	DisplayNameJA     string    `json:"display_name_ja"`
@@ -96,44 +126,13 @@ type AdminUserView struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
-// CreateUserParams carries validated input (with pre-hashed password) for creating a user.
-type CreateUserParams struct {
-	Email             string
-	PasswordHash      string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	Tier              org.Tier
-	ReportsToID       *string
-	IsFinanceApprover bool
-	Locale            string
-	IsActive          bool
-	RoleIDs           []string
-	ActorID           string
-}
-
-// UpdateUserParams carries validated input for updating a user.
-type UpdateUserParams struct {
-	ID                string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	Tier              org.Tier
-	ReportsToID       *string
-	IsFinanceApprover bool
-	IsActive          bool
-	ActorID           string
-}
-
-// PermissionView mirrors OpenAPI PermissionItem.
-type PermissionView struct {
+type permissionResp struct {
 	Code          org.Permission `json:"code"`
 	DescriptionJA string         `json:"description_ja"`
 	DescriptionEN string         `json:"description_en"`
 }
 
-// RoleView mirrors OpenAPI RoleDetail.
-type RoleView struct {
+type roleResp struct {
 	ID            string           `json:"id"`
 	Code          string           `json:"code"`
 	NameJA        string           `json:"name_ja"`
@@ -147,59 +146,97 @@ type RoleView struct {
 	UpdatedAt     time.Time        `json:"updated_at"`
 }
 
-// CreateRoleParams carries validated input for creating a custom RBAC role.
-type CreateRoleParams struct {
-	Code          string
-	NameJA        string
-	NameEN        string
-	DescriptionJA string
-	DescriptionEN string
-	Permissions   []org.Permission
-	ActorID       string
+func toDepartmentSummaryResp(d org.DepartmentSummary) departmentSummaryResp {
+	return departmentSummaryResp{
+		ID:     d.ID,
+		Code:   d.Code,
+		NameJA: d.NameJA,
+		NameEN: d.NameEN,
+	}
 }
 
-// UpdateRoleParams carries validated input for updating an RBAC role.
-type UpdateRoleParams struct {
-	ID            string
-	NameJA        string
-	NameEN        string
-	DescriptionJA string
-	DescriptionEN string
-	Permissions   []org.Permission
-	ActorID       string
+func toUserDirectoryResp(u org.UserDirectoryItem) userDirectoryResp {
+	return userDirectoryResp{
+		ID:            u.ID,
+		DisplayNameJA: u.DisplayNameJA,
+		DisplayNameEN: u.DisplayNameEN,
+		DepartmentID:  u.DepartmentID,
+		Tier:          u.Tier,
+	}
 }
 
-// OrgBackend is the narrow consumer-side persistence interface required by Unit 2 org, user, and RBAC handlers.
-type OrgBackend interface {
-	ListActiveDepartments(ctx context.Context) ([]DepartmentSummaryView, error)
-	ListAdminDepartments(ctx context.Context) ([]AdminDepartmentView, error)
-	GetAdminDepartment(ctx context.Context, departmentID string) (AdminDepartmentView, error)
-	CreateDepartment(ctx context.Context, in CreateDepartmentParams) (AdminDepartmentView, error)
-	UpdateDepartment(ctx context.Context, in UpdateDepartmentParams) (AdminDepartmentView, error)
-	DeleteDepartment(ctx context.Context, departmentID, actorID string) error
-
-	ListUserDirectory(ctx context.Context) ([]UserDirectoryView, error)
-	ListAdminUsers(ctx context.Context, filter AdminUserFilter) ([]AdminUserView, error)
-	GetAdminUser(ctx context.Context, userID string) (AdminUserView, error)
-	CreateUser(ctx context.Context, in CreateUserParams) (AdminUserView, error)
-	UpdateUser(ctx context.Context, in UpdateUserParams) (AdminUserView, error)
-	DeactivateUser(ctx context.Context, targetUserID, actorID string) (int, error)
-	ReplaceUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) ([]string, error)
-
-	ListPermissions(ctx context.Context) ([]PermissionView, error)
-	ListRoles(ctx context.Context) ([]RoleView, error)
-	GetRole(ctx context.Context, roleID string) (RoleView, error)
-	CreateRole(ctx context.Context, in CreateRoleParams) (RoleView, error)
-	UpdateRole(ctx context.Context, in UpdateRoleParams) (RoleView, error)
-	DeleteRole(ctx context.Context, roleID, actorID string) error
+func toAdminDepartmentResp(d org.AdminDepartment) adminDepartmentResp {
+	heads := make([]userDirectoryResp, 0, len(d.DepartmentHeads))
+	for _, h := range d.DepartmentHeads {
+		heads = append(heads, toUserDirectoryResp(h))
+	}
+	return adminDepartmentResp{
+		ID:                      d.ID,
+		Code:                    d.Code,
+		NameJA:                  d.NameJA,
+		NameEN:                  d.NameEN,
+		PrimarySectionChiefID:   d.PrimarySectionChiefID,
+		PrimaryDepartmentHeadID: d.PrimaryDepartmentHeadID,
+		IsActive:                d.IsActive,
+		MemberCount:             d.MemberCount,
+		DepartmentHeads:         heads,
+		CreatedAt:               d.CreatedAt,
+		UpdatedAt:               d.UpdatedAt,
+	}
 }
 
-type orgRBACHandlers struct {
-	org  OrgBackend
-	auth AuthBackend
+func toAdminUserResp(u org.AdminUser) adminUserResp {
+	roles := u.Roles
+	if roles == nil {
+		roles = []string{}
+	}
+	return adminUserResp{
+		ID:                u.ID,
+		Email:             u.Email,
+		DisplayNameJA:     u.DisplayNameJA,
+		DisplayNameEN:     u.DisplayNameEN,
+		DepartmentID:      u.DepartmentID,
+		Tier:              u.Tier,
+		ReportsToID:       u.ReportsToID,
+		IsFinanceApprover: u.IsFinanceApprover,
+		Locale:            u.Locale,
+		IsActive:          u.IsActive,
+		Roles:             roles,
+		PasskeyCount:      u.PasskeyCount,
+		CreatedAt:         u.CreatedAt,
+		UpdatedAt:         u.UpdatedAt,
+	}
 }
 
-func registerOrgRBACRoutes(v1 *echo.Group, h *orgRBACHandlers, sessionGuard, csrfGuard echo.MiddlewareFunc) {
+func toPermissionResp(p org.PermissionItem) permissionResp {
+	return permissionResp{
+		Code:          p.Code,
+		DescriptionJA: p.DescriptionJA,
+		DescriptionEN: p.DescriptionEN,
+	}
+}
+
+func toRoleResp(r org.RoleDetail) roleResp {
+	perms := r.Permissions
+	if perms == nil {
+		perms = []org.Permission{}
+	}
+	return roleResp{
+		ID:            r.ID,
+		Code:          r.Code,
+		NameJA:        r.NameJA,
+		NameEN:        r.NameEN,
+		DescriptionJA: r.DescriptionJA,
+		DescriptionEN: r.DescriptionEN,
+		IsSystem:      r.IsSystem,
+		Permissions:   perms,
+		UserCount:     r.UserCount,
+		CreatedAt:     r.CreatedAt,
+		UpdatedAt:     r.UpdatedAt,
+	}
+}
+
+func registerOrgRBACRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc) {
 	// Authenticated non-admin lookup routes (§2.3, §2.4).
 	v1.GET("/departments", h.listActiveDepartments, sessionGuard)
 	v1.GET("/users/directory", h.listUserDirectory, sessionGuard)
@@ -237,37 +274,45 @@ func registerOrgRBACRoutes(v1 *echo.Group, h *orgRBACHandlers, sessionGuard, csr
 	rbacGroup.DELETE("/roles/:roleId", h.deleteRole)
 }
 
-func (h *orgRBACHandlers) listActiveDepartments(c *echo.Context) error {
-	ctx := c.Request().Context()
-	depts, err := h.org.ListActiveDepartments(ctx)
+func (h *Handler) listActiveDepartments(c *echo.Context) error {
+	if h.ActiveDepts == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
+	depts, err := h.ActiveDepts.ListActiveDepartments(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	if depts == nil {
-		depts = []DepartmentSummaryView{}
+	items := make([]departmentSummaryResp, 0, len(depts))
+	for _, d := range depts {
+		items = append(items, toDepartmentSummaryResp(d))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"departments": depts})
+	return c.JSON(http.StatusOK, map[string]any{"departments": items})
 }
 
-func (h *orgRBACHandlers) listAdminDepartments(c *echo.Context) error {
-	ctx := c.Request().Context()
-	depts, err := h.org.ListAdminDepartments(ctx)
+func (h *Handler) listAdminDepartments(c *echo.Context) error {
+	if h.AdminDeptRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
+	depts, err := h.AdminDeptRead.ListAdminDepartments(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	if depts == nil {
-		depts = []AdminDepartmentView{}
+	items := make([]adminDepartmentResp, 0, len(depts))
+	for _, d := range depts {
+		items = append(items, toAdminDepartmentResp(d))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"departments": depts})
+	return c.JSON(http.StatusOK, map[string]any{"departments": items})
 }
 
-func (h *orgRBACHandlers) getAdminDepartment(c *echo.Context) error {
-	ctx := c.Request().Context()
-	dept, err := h.org.GetAdminDepartment(ctx, c.Param("departmentId"))
+func (h *Handler) getAdminDepartment(c *echo.Context) error {
+	if h.AdminDeptRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
+	dept, err := h.AdminDeptRead.GetAdminDepartment(c.Request().Context(), c.Param("departmentId"))
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, dept)
+	return c.JSON(http.StatusOK, toAdminDepartmentResp(dept))
 }
 
 type createDepartmentReq struct {
@@ -293,8 +338,10 @@ func (r createDepartmentReq) Validate() error {
 	return nil
 }
 
-func (h *orgRBACHandlers) createDepartment(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) createDepartment(c *echo.Context) error {
+	if h.AdminDeptWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -310,7 +357,7 @@ func (h *orgRBACHandlers) createDepartment(c *echo.Context) error {
 	if req.IsActive != nil {
 		isActive = *req.IsActive
 	}
-	created, err := h.org.CreateDepartment(ctx, CreateDepartmentParams{
+	created, err := h.AdminDeptWrite.CreateDepartment(c.Request().Context(), org.CreateDepartmentInput{
 		Code:                    strings.TrimSpace(req.Code),
 		NameJA:                  strings.TrimSpace(req.NameJA),
 		NameEN:                  strings.TrimSpace(req.NameEN),
@@ -322,7 +369,7 @@ func (h *orgRBACHandlers) createDepartment(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusCreated, created)
+	return c.JSON(http.StatusCreated, toAdminDepartmentResp(created))
 }
 
 type updateDepartmentReq struct {
@@ -346,8 +393,10 @@ func (r updateDepartmentReq) Validate() error {
 	return nil
 }
 
-func (h *orgRBACHandlers) updateDepartment(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) updateDepartment(c *echo.Context) error {
+	if h.AdminDeptWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -359,7 +408,7 @@ func (h *orgRBACHandlers) updateDepartment(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	updated, err := h.org.UpdateDepartment(ctx, UpdateDepartmentParams{
+	updated, err := h.AdminDeptWrite.UpdateDepartment(c.Request().Context(), org.UpdateDepartmentInput{
 		ID:                      c.Param("departmentId"),
 		NameJA:                  strings.TrimSpace(req.NameJA),
 		NameEN:                  strings.TrimSpace(req.NameEN),
@@ -371,36 +420,43 @@ func (h *orgRBACHandlers) updateDepartment(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, updated)
+	return c.JSON(http.StatusOK, toAdminDepartmentResp(updated))
 }
 
-func (h *orgRBACHandlers) deleteDepartment(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) deleteDepartment(c *echo.Context) error {
+	if h.AdminDeptWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
 	}
-	if err := h.org.DeleteDepartment(ctx, c.Param("departmentId"), p.UserID); err != nil {
+	if err := h.AdminDeptWrite.DeleteDepartment(c.Request().Context(), c.Param("departmentId"), p.UserID); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusNoContent)
 }
 
-func (h *orgRBACHandlers) listUserDirectory(c *echo.Context) error {
-	ctx := c.Request().Context()
-	users, err := h.org.ListUserDirectory(ctx)
+func (h *Handler) listUserDirectory(c *echo.Context) error {
+	if h.UserDirectory == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user directory unavailable")
+	}
+	users, err := h.UserDirectory.ListUserDirectory(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	if users == nil {
-		users = []UserDirectoryView{}
+	items := make([]userDirectoryResp, 0, len(users))
+	for _, u := range users {
+		items = append(items, toUserDirectoryResp(u))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"users": users})
+	return c.JSON(http.StatusOK, map[string]any{"users": items})
 }
 
-func (h *orgRBACHandlers) listAdminUsers(c *echo.Context) error {
-	ctx := c.Request().Context()
-	var filter AdminUserFilter
+func (h *Handler) listAdminUsers(c *echo.Context) error {
+	if h.AdminUserRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	var filter org.UserFilter
 	if rawDept := strings.TrimSpace(c.QueryParam("department_id")); rawDept != "" {
 		filter.DepartmentID = &rawDept
 	}
@@ -422,23 +478,26 @@ func (h *orgRBACHandlers) listAdminUsers(c *echo.Context) error {
 		filter.IsActive = &b
 	}
 
-	users, err := h.org.ListAdminUsers(ctx, filter)
+	users, err := h.AdminUserRead.ListAdminUsers(c.Request().Context(), filter)
 	if err != nil {
 		return err
 	}
-	if users == nil {
-		users = []AdminUserView{}
+	items := make([]adminUserResp, 0, len(users))
+	for _, u := range users {
+		items = append(items, toAdminUserResp(u))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"users": users})
+	return c.JSON(http.StatusOK, map[string]any{"users": items})
 }
 
-func (h *orgRBACHandlers) getAdminUser(c *echo.Context) error {
-	ctx := c.Request().Context()
-	user, err := h.org.GetAdminUser(ctx, c.Param("userId"))
+func (h *Handler) getAdminUser(c *echo.Context) error {
+	if h.AdminUserRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	user, err := h.AdminUserRead.GetAdminUser(c.Request().Context(), c.Param("userId"))
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, user)
+	return c.JSON(http.StatusOK, toAdminUserResp(user))
 }
 
 type createUserReq struct {
@@ -480,8 +539,10 @@ func (r createUserReq) Validate() error {
 	return nil
 }
 
-func (h *orgRBACHandlers) createAdminUser(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) createAdminUser(c *echo.Context) error {
+	if h.UserProvision == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user provisioning unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -493,32 +554,23 @@ func (h *orgRBACHandlers) createAdminUser(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	pwHash, err := auth.HashPassword(req.Password)
-	if err != nil {
-		return err
-	}
-	locale := req.Locale
-	if locale == "" {
-		locale = "ja"
-	}
-	created, err := h.org.CreateUser(ctx, CreateUserParams{
-		Email:             strings.TrimSpace(req.Email),
-		PasswordHash:      pwHash,
-		DisplayNameJA:     strings.TrimSpace(req.DisplayNameJA),
-		DisplayNameEN:     strings.TrimSpace(req.DisplayNameEN),
-		DepartmentID:      strings.TrimSpace(req.DepartmentID),
+	created, err := h.UserProvision.ProvisionUser(c.Request().Context(), org.ProvisionUserInput{
+		Email:             req.Email,
+		Password:          req.Password,
+		DisplayNameJA:     req.DisplayNameJA,
+		DisplayNameEN:     req.DisplayNameEN,
+		DepartmentID:      req.DepartmentID,
 		Tier:              req.DepartmentTier,
 		ReportsToID:       req.ReportsToID,
 		IsFinanceApprover: req.IsFinanceApprover,
-		Locale:            locale,
-		IsActive:          true,
+		Locale:            req.Locale,
 		RoleIDs:           req.RoleIDs,
 		ActorID:           p.UserID,
 	})
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusCreated, created)
+	return c.JSON(http.StatusCreated, toAdminUserResp(created))
 }
 
 type updateUserReq struct {
@@ -553,8 +605,10 @@ func (r updateUserReq) Validate() error {
 	return nil
 }
 
-func (h *orgRBACHandlers) updateAdminUser(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) updateAdminUser(c *echo.Context) error {
+	if h.AdminUserWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -566,7 +620,7 @@ func (h *orgRBACHandlers) updateAdminUser(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	updated, err := h.org.UpdateUser(ctx, UpdateUserParams{
+	updated, err := h.AdminUserWrite.UpdateUser(c.Request().Context(), org.UpdateUserInput{
 		ID:                c.Param("userId"),
 		DisplayNameJA:     strings.TrimSpace(req.DisplayNameJA),
 		DisplayNameEN:     strings.TrimSpace(req.DisplayNameEN),
@@ -580,16 +634,18 @@ func (h *orgRBACHandlers) updateAdminUser(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, updated)
+	return c.JSON(http.StatusOK, toAdminUserResp(updated))
 }
 
-func (h *orgRBACHandlers) deactivateAdminUser(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) deactivateAdminUser(c *echo.Context) error {
+	if h.AdminUserWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
 	}
-	if _, err := h.org.DeactivateUser(ctx, c.Param("userId"), p.UserID); err != nil {
+	if _, err := h.AdminUserWrite.DeactivateUser(c.Request().Context(), c.Param("userId"), p.UserID); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -606,8 +662,10 @@ func (r replaceUserRolesReq) Validate() error {
 	return nil
 }
 
-func (h *orgRBACHandlers) replaceUserRoles(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) replaceUserRoles(c *echo.Context) error {
+	if h.UserRoles == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user roles unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -619,80 +677,82 @@ func (h *orgRBACHandlers) replaceUserRoles(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	userID := c.Param("userId")
-	if _, err := h.org.ReplaceUserRoles(ctx, userID, req.RoleIDs, p.UserID); err != nil {
-		return err
-	}
-	updated, err := h.org.GetAdminUser(ctx, userID)
+	updated, err := h.UserRoles.AssignUserRoles(c.Request().Context(), c.Param("userId"), req.RoleIDs, p.UserID)
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, updated)
+	return c.JSON(http.StatusOK, toAdminUserResp(updated))
 }
 
-func (h *orgRBACHandlers) revokeUserSessions(c *echo.Context) error {
-	if h.auth == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "auth backend unavailable")
+func (h *Handler) revokeUserSessions(c *echo.Context) error {
+	if h.UserSecurity == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user security unavailable")
 	}
-	ctx := c.Request().Context()
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
 	}
-	revoked, err := h.auth.AdminRevokeUserSessions(ctx, c.Param("userId"), p.UserID)
+	revoked, err := h.UserSecurity.AdminRevokeUserSessions(c.Request().Context(), c.Param("userId"), p.UserID)
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, map[string]int{"revoked_count": revoked})
 }
 
-func (h *orgRBACHandlers) resetUserPasskeys(c *echo.Context) error {
-	if h.auth == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "auth backend unavailable")
+func (h *Handler) resetUserPasskeys(c *echo.Context) error {
+	if h.UserSecurity == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user security unavailable")
 	}
-	ctx := c.Request().Context()
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
 	}
-	deleted, err := h.auth.AdminResetUserPasskeys(ctx, c.Param("userId"), p.UserID)
+	deleted, err := h.UserSecurity.AdminResetUserPasskeys(c.Request().Context(), c.Param("userId"), p.UserID)
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, map[string]int{"revoked_count": deleted})
 }
 
-func (h *orgRBACHandlers) listPermissions(c *echo.Context) error {
-	ctx := c.Request().Context()
-	perms, err := h.org.ListPermissions(ctx)
+func (h *Handler) listPermissions(c *echo.Context) error {
+	if h.Permissions == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "permissions unavailable")
+	}
+	perms, err := h.Permissions.ListPermissions(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	if perms == nil {
-		perms = []PermissionView{}
+	items := make([]permissionResp, 0, len(perms))
+	for _, p := range perms {
+		items = append(items, toPermissionResp(p))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"permissions": perms})
+	return c.JSON(http.StatusOK, map[string]any{"permissions": items})
 }
 
-func (h *orgRBACHandlers) listRoles(c *echo.Context) error {
-	ctx := c.Request().Context()
-	roles, err := h.org.ListRoles(ctx)
+func (h *Handler) listRoles(c *echo.Context) error {
+	if h.AdminRoleRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
+	}
+	roles, err := h.AdminRoleRead.ListRoles(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	if roles == nil {
-		roles = []RoleView{}
+	items := make([]roleResp, 0, len(roles))
+	for _, r := range roles {
+		items = append(items, toRoleResp(r))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"roles": roles})
+	return c.JSON(http.StatusOK, map[string]any{"roles": items})
 }
 
-func (h *orgRBACHandlers) getRole(c *echo.Context) error {
-	ctx := c.Request().Context()
-	role, err := h.org.GetRole(ctx, c.Param("roleId"))
+func (h *Handler) getRole(c *echo.Context) error {
+	if h.AdminRoleRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
+	}
+	role, err := h.AdminRoleRead.GetRole(c.Request().Context(), c.Param("roleId"))
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, role)
+	return c.JSON(http.StatusOK, toRoleResp(role))
 }
 
 type createRoleReq struct {
@@ -721,8 +781,10 @@ func (r createRoleReq) Validate() error {
 	return org.ValidatePermissions(r.Permissions)
 }
 
-func (h *orgRBACHandlers) createRole(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) createRole(c *echo.Context) error {
+	if h.AdminRoleWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -734,7 +796,7 @@ func (h *orgRBACHandlers) createRole(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	created, err := h.org.CreateRole(ctx, CreateRoleParams{
+	created, err := h.AdminRoleWrite.CreateRole(c.Request().Context(), org.CreateRoleInput{
 		Code:          strings.TrimSpace(req.Code),
 		NameJA:        strings.TrimSpace(req.NameJA),
 		NameEN:        strings.TrimSpace(req.NameEN),
@@ -746,7 +808,7 @@ func (h *orgRBACHandlers) createRole(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusCreated, created)
+	return c.JSON(http.StatusCreated, toRoleResp(created))
 }
 
 type updateRoleReq struct {
@@ -776,8 +838,10 @@ func (r updateRoleReq) Validate() error {
 	return org.ValidatePermissions(r.Permissions)
 }
 
-func (h *orgRBACHandlers) updateRole(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) updateRole(c *echo.Context) error {
+	if h.AdminRoleWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
@@ -789,7 +853,7 @@ func (h *orgRBACHandlers) updateRole(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	updated, err := h.org.UpdateRole(ctx, UpdateRoleParams{
+	updated, err := h.AdminRoleWrite.UpdateRole(c.Request().Context(), org.UpdateRoleInput{
 		ID:            c.Param("roleId"),
 		NameJA:        strings.TrimSpace(req.NameJA),
 		NameEN:        strings.TrimSpace(req.NameEN),
@@ -801,16 +865,18 @@ func (h *orgRBACHandlers) updateRole(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, updated)
+	return c.JSON(http.StatusOK, toRoleResp(updated))
 }
 
-func (h *orgRBACHandlers) deleteRole(c *echo.Context) error {
-	ctx := c.Request().Context()
+func (h *Handler) deleteRole(c *echo.Context) error {
+	if h.AdminRoleWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
+	}
 	p, err := mustPrincipal(c)
 	if err != nil {
 		return err
 	}
-	if err := h.org.DeleteRole(ctx, c.Param("roleId"), p.UserID); err != nil {
+	if err := h.AdminRoleWrite.DeleteRole(c.Request().Context(), c.Param("roleId"), p.UserID); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusNoContent)

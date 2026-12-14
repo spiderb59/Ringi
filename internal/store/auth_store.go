@@ -32,57 +32,21 @@ const (
 
 // Typed store-boundary sentinels translated from PostgreSQL unique/FK/check constraints.
 var (
-	ErrDuplicateEmail             = errors.New("email already exists")
-	ErrDuplicateDepartmentCode    = errors.New("department code already exists")
-	ErrDuplicateRoleCode          = errors.New("role code already exists")
-	ErrDuplicatePasskeyCredential = errors.New("passkey credential already registered")
+	ErrDuplicateEmail             = auth.ErrDuplicateEmail
+	ErrDuplicateDepartmentCode    = org.ErrDuplicateDepartmentCode
+	ErrDuplicateRoleCode          = org.ErrDuplicateRoleCode
+	ErrDuplicatePasskeyCredential = auth.ErrDuplicatePasskeyCredential
 	ErrCheckViolation             = errors.New("database check constraint violated")
 )
 
-// AuditEntry describes an append-only audit_events record with FK-free UUID snapshot columns.
-type AuditEntry struct {
-	ActorID      string
-	OnBehalfOfID string
-	DepartmentID string
-	RequestID    string
-	EventType    string
-	EntityType   string
-	EntityID     string
-	Metadata     map[string]any
-}
+// AuditEntry aliases auth.AuditEntry so AuthStore satisfies domain AuditRecorder directly.
+type AuditEntry = auth.AuditEntry
 
-// AuthUserRecord holds the user credentials and 2FA enrolment state required during primary login.
-type AuthUserRecord struct {
-	ID            string
-	Email         string
-	PasswordHash  string
-	DisplayNameJA string
-	DisplayNameEN string
-	DepartmentID  string
-	Tier          org.Tier
-	Locale        string
-	IsActive      bool
-	PasskeyCount  int
-}
+// AuthUserRecord aliases auth.UserRecord so AuthStore satisfies domain LoginUserStore directly.
+type AuthUserRecord = auth.UserRecord
 
-// AuthenticatedProfile holds the caller's full profile, department, and effective RBAC roles/permissions for /auth/me.
-type AuthenticatedProfile struct {
-	ID                string
-	Email             string
-	DisplayNameJA     string
-	DisplayNameEN     string
-	DepartmentID      string
-	DepartmentCode    string
-	DepartmentNameJA  string
-	DepartmentNameEN  string
-	Tier              org.Tier
-	IsFinanceApprover bool
-	Locale            string
-	IsActive          bool
-	Roles             []string
-	Permissions       []org.Permission
-	PasskeyCount      int
-}
+// AuthenticatedProfile aliases auth.AuthenticatedProfile so AuthStore satisfies domain AccountStore directly.
+type AuthenticatedProfile = auth.AuthenticatedProfile
 
 type unit2Queries interface {
 	InsertAuditEvent(ctx context.Context, arg dbgen.InsertAuditEventParams) (dbgen.AuditEvent, error)
@@ -1201,7 +1165,7 @@ func translateUnit2Error(err error, deleting bool) error {
 			case "users_department_tier_check":
 				return org.ErrInvalidTier
 			default:
-				return ErrCheckViolation
+				return fmt.Errorf("%w: %w", ErrCheckViolation, ErrInvalidReference)
 			}
 		}
 	}

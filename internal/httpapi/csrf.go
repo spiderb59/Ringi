@@ -32,89 +32,65 @@ var ErrInvalidCSRF = errors.New("missing or invalid csrf token")
 
 type principalCtxKey struct{}
 
-func withPrincipal(ctx context.Context, p Principal) context.Context {
+func withPrincipal(ctx context.Context, p auth.Principal) context.Context {
 	return context.WithValue(ctx, principalCtxKey{}, p)
 }
 
-func principalFromContext(ctx context.Context) (Principal, bool) {
-	p, ok := ctx.Value(principalCtxKey{}).(Principal)
+func principalFromContext(ctx context.Context) (auth.Principal, bool) {
+	p, ok := ctx.Value(principalCtxKey{}).(auth.Principal)
 	return p, ok
 }
 
-func mustPrincipal(c *echo.Context) (Principal, error) {
+func mustPrincipal(c *echo.Context) (auth.Principal, error) {
 	p, ok := principalFromContext(c.Request().Context())
 	if !ok || p.UserID == "" {
-		return Principal{}, ErrUnauthenticated
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
 	return p, nil
 }
 
-// SessionAuthenticator resolves an authenticated Principal from the httpOnly ringi_session cookie.
+// SessionVerifier resolves a raw session cookie token to an authenticated domain Principal.
+type SessionVerifier interface {
+	AuthenticateSession(ctx context.Context, rawToken string) (auth.Principal, error)
+}
+
+// SessionAuthenticator extracts the httpOnly ringi_session cookie and delegates validation to SessionVerifier.
 type SessionAuthenticator struct {
-	backend AuthBackend
-	clock   auth.Clock
+	verifier SessionVerifier
 }
 
 var _ Authenticator = (*SessionAuthenticator)(nil)
 
 // NewSessionAuthenticator constructs a cookie-backed SessionAuthenticator.
-func NewSessionAuthenticator(backend AuthBackend, clock auth.Clock) *SessionAuthenticator {
-	if clock == nil {
-		clock = time.Now
-	}
-	return &SessionAuthenticator{
-		backend: backend,
-		clock:   clock,
-	}
+func NewSessionAuthenticator(verifier SessionVerifier) *SessionAuthenticator {
+	return &SessionAuthenticator{verifier: verifier}
 }
 
-// Authenticate validates the ringi_session cookie against stored sessions and active user status.
-// Pre-auth tokens (r2fa_*) are rejected by construction inside auth.HashSessionToken.
-func (a *SessionAuthenticator) Authenticate(r *http.Request) (Principal, error) {
-	if a == nil || a.backend == nil {
-		return Principal{}, ErrUnauthenticated
+// Authenticate extracts ringi_session from r and delegates session + active-user resolution to the domain service.
+func (a *SessionAuthenticator) Authenticate(r *http.Request) (auth.Principal, error) {
+	if a == nil || a.verifier == nil {
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
 	ck, err := r.Cookie(SessionCookieName)
 	if err != nil || strings.TrimSpace(ck.Value) == "" {
-		return Principal{}, ErrUnauthenticated
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-
-	ctx := r.Context()
-	sess, userActive, err := a.backend.GetSessionByToken(ctx, ck.Value)
+	p, err := a.verifier.AuthenticateSession(r.Context(), ck.Value)
 	if err != nil {
-		return Principal{}, ErrUnauthenticated
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	if err := auth.ValidateSession(sess, userActive, a.clock()); err != nil {
-		return Principal{}, ErrUnauthenticated
-	}
-
-	profile, err := a.backend.GetAuthenticatedProfile(ctx, sess.UserID)
-	if err != nil || !profile.IsActive {
-		return Principal{}, ErrUnauthenticated
-	}
-
-	// Deliberately ignore telemetry touch failure so transient write contention does not drop valid requests.
-	_ = a.backend.TouchSession(ctx, sess.ID)
-
-	return Principal{
-		UserID:      profile.ID,
-		SessionID:   sess.ID,
-		CSRFToken:   sess.CSRFToken,
-		AuthMethod:  sess.AuthMethod,
-		Roles:       profile.Roles,
-		Permissions: profile.Permissions,
-	}, nil
+	return p, nil
 }
 
 func requireSessionMiddleware(authn Authenticator) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if authn == nil {
-				return ErrUnauthenticated
+				return auth.ErrUnauthenticated
 			}
 			p, err := authn.Authenticate(c.Request())
 			if err != nil {
-				return ErrUnauthenticated
+				return auth.ErrUnauthenticated
 			}
 			c.SetRequest(c.Request().WithContext(withPrincipal(c.Request().Context(), p)))
 			return next(c)
@@ -195,6 +171,12 @@ func writeCookie(c *echo.Context, env, name, value, path string, expiresAt, now 
 		Secure:   shouldUseSecureCookie(env, c.Request()),
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+func writeSessionCookie(c *echo.Context, env string, issued auth.SessionIssued) {
+	// issued.ExpiresAt and issued.RememberMe come from the domain service; transport owns HTTP cookie attributes.
+	_ = issued.RememberMe
+	writeCookie(c, env, SessionCookieName, string(issued.Token), sessionCookiePath, issued.ExpiresAt, issued.IssuedAt)
 }
 
 func clearCookie(c *echo.Context, env, name, path string) {

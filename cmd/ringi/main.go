@@ -24,6 +24,7 @@ import (
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
 	"github.com/spiderb59/ringi/web"
@@ -157,6 +158,23 @@ func runServe(cfg config.Config) error {
 		}
 	}()
 
+	authSvc := auth.NewService(auth.ServiceConfig{
+		Audit:             authStore,
+		LoginUsers:        authStore,
+		OTPChallenges:     authStore,
+		OTPAttempts:       authStore,
+		PasskeyChallenges: authStore,
+		PasskeyReader:     authStore,
+		PasskeyCommitter:  authStore,
+		Sessions:          authStore,
+		SessionIssuer:     authStore,
+		Accounts:          authStore,
+		Mailer:            otpMailer,
+		Passkeys:          passkeySvc,
+		Clock:             time.Now,
+	})
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+
 	e := httpapi.NewServer(st, spaFS, httpapi.Config{
 		Environment:     cfg.AppEnv,
 		Version:         cfg.Version,
@@ -164,11 +182,8 @@ func runServe(cfg config.Config) error {
 		DevCORSOrigin:   cfg.DevCORSOrigin,
 		TestdataEnabled: cfg.TestdataEnabled,
 		DevTools:        coord,
-		Auth:            &storeAuthAdapter{s: authStore},
-		Org:             &storeOrgAdapter{s: orgStore},
-		OTPMailer:       otpMailer,
-		Passkeys:        passkeySvc,
-		Clock:           time.Now,
+		SessionVerifier: authSvc,
+		Handler:         httpapi.NewHandler(authSvc, authStore, orgSvc, orgStore),
 	})
 
 	sc := echo.StartConfig{
@@ -325,490 +340,6 @@ func sanitizeSMTPHeader(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// storeAuthAdapter bridges *store.AuthStore to httpapi.AuthBackend without creating a store<->httpapi import cycle.
-type storeAuthAdapter struct {
-	s *store.AuthStore
-}
-
-var _ httpapi.AuthBackend = (*storeAuthAdapter)(nil)
-
-func (a *storeAuthAdapter) RecordAuditEvent(ctx context.Context, entry httpapi.AuditEntry) error {
-	return mapStoreErr(a.s.RecordAuditEvent(ctx, store.AuditEntry{
-		ActorID:      entry.ActorID,
-		OnBehalfOfID: entry.OnBehalfOfID,
-		DepartmentID: entry.DepartmentID,
-		RequestID:    entry.RequestID,
-		EventType:    entry.EventType,
-		EntityType:   entry.EntityType,
-		EntityID:     entry.EntityID,
-		Metadata:     entry.Metadata,
-	}))
-}
-
-func (a *storeAuthAdapter) GetAuthUserByEmail(ctx context.Context, email string) (httpapi.AuthUserRecord, error) {
-	u, err := a.s.GetAuthUserByEmail(ctx, email)
-	if err != nil {
-		return httpapi.AuthUserRecord{}, mapStoreErr(err)
-	}
-	return httpapi.AuthUserRecord{
-		ID:            u.ID,
-		Email:         u.Email,
-		PasswordHash:  u.PasswordHash,
-		DisplayNameJA: u.DisplayNameJA,
-		DisplayNameEN: u.DisplayNameEN,
-		DepartmentID:  u.DepartmentID,
-		Tier:          u.Tier,
-		Locale:        u.Locale,
-		IsActive:      u.IsActive,
-		PasskeyCount:  u.PasskeyCount,
-	}, nil
-}
-
-func (a *storeAuthAdapter) GetAuthenticatedProfile(ctx context.Context, userID string) (httpapi.AuthenticatedProfile, error) {
-	p, err := a.s.GetAuthenticatedProfile(ctx, userID)
-	if err != nil {
-		return httpapi.AuthenticatedProfile{}, mapStoreErr(err)
-	}
-	return httpapi.AuthenticatedProfile{
-		ID:                p.ID,
-		Email:             p.Email,
-		DisplayNameJA:     p.DisplayNameJA,
-		DisplayNameEN:     p.DisplayNameEN,
-		DepartmentID:      p.DepartmentID,
-		DepartmentCode:    p.DepartmentCode,
-		DepartmentNameJA:  p.DepartmentNameJA,
-		DepartmentNameEN:  p.DepartmentNameEN,
-		Tier:              p.Tier,
-		IsFinanceApprover: p.IsFinanceApprover,
-		Locale:            p.Locale,
-		IsActive:          p.IsActive,
-		Roles:             p.Roles,
-		Permissions:       p.Permissions,
-		PasskeyCount:      p.PasskeyCount,
-	}, nil
-}
-
-func (a *storeAuthAdapter) CreateEmailOTPChallenge(ctx context.Context, ch auth.Challenge) error {
-	return mapStoreErr(a.s.CreateEmailOTPChallenge(ctx, ch))
-}
-
-func (a *storeAuthAdapter) GetEmailOTPChallengeByToken(ctx context.Context, token auth.PreAuthToken) (auth.Challenge, error) {
-	ch, err := a.s.GetEmailOTPChallengeByToken(ctx, token)
-	return ch, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) RecordFailedOTPAttempt(ctx context.Context, challengeID, actorID string, meta map[string]any) (int, int, error) {
-	attempts, maxAttempts, err := a.s.RecordFailedOTPAttempt(ctx, challengeID, actorID, meta)
-	return attempts, maxAttempts, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) SaveRotatedEmailOTPChallenge(ctx context.Context, ch auth.Challenge) error {
-	return mapStoreErr(a.s.SaveRotatedEmailOTPChallenge(ctx, ch))
-}
-
-func (a *storeAuthAdapter) CreatePasskeyChallenge(ctx context.Context, ch auth.PasskeyChallenge) error {
-	return mapStoreErr(a.s.CreatePasskeyChallenge(ctx, ch))
-}
-
-func (a *storeAuthAdapter) GetPasskeyChallengeByToken(ctx context.Context, token auth.PreAuthToken, wantKind auth.ChallengeKind) (auth.PasskeyChallenge, error) {
-	ch, err := a.s.GetPasskeyChallengeByToken(ctx, token, wantKind)
-	return ch, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) GetLatestPasskeyChallengeForUser(ctx context.Context, userID string, wantKind auth.ChallengeKind) (auth.PasskeyChallenge, error) {
-	ch, err := a.s.GetLatestPasskeyChallengeForUser(ctx, userID, wantKind)
-	return ch, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) ConsumeChallengeAndCreateSession(ctx context.Context, challengeID string, sess auth.Session, departmentID string) (auth.Session, error) {
-	out, err := a.s.ConsumeChallengeAndCreateSession(ctx, challengeID, sess, departmentID)
-	return out, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) CompletePasskeyLoginAndCreateSession(ctx context.Context, challengeID string, res auth.PasskeyLoginResult, sess auth.Session, departmentID string) (auth.Session, error) {
-	out, err := a.s.CompletePasskeyLoginAndCreateSession(ctx, challengeID, res, sess, departmentID)
-	return out, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) CompletePasskeyRegistration(ctx context.Context, challengeID string, cred auth.PasskeyCredential) (auth.PasskeyCredential, error) {
-	out, err := a.s.CompletePasskeyRegistration(ctx, challengeID, cred)
-	return out, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) GetSessionByToken(ctx context.Context, rawToken string) (auth.Session, bool, error) {
-	sess, active, err := a.s.GetSessionByToken(ctx, rawToken)
-	return sess, active, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) TouchSession(ctx context.Context, sessionID string) error {
-	return mapStoreErr(a.s.TouchSession(ctx, sessionID))
-}
-
-func (a *storeAuthAdapter) RevokeSession(ctx context.Context, sessionID, actorID string) error {
-	return mapStoreErr(a.s.RevokeSession(ctx, sessionID, actorID))
-}
-
-func (a *storeAuthAdapter) ChangeUserPassword(ctx context.Context, userID, currentSessionID, newPasswordHash string) (int, error) {
-	n, err := a.s.ChangeUserPassword(ctx, userID, currentSessionID, newPasswordHash)
-	return n, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) UpdateUserPreferences(ctx context.Context, userID, locale string) (time.Time, error) {
-	t, err := a.s.UpdateUserPreferences(ctx, userID, locale)
-	return t, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) ListPasskeysByUser(ctx context.Context, userID string) ([]auth.PasskeyCredential, error) {
-	creds, err := a.s.ListPasskeysByUser(ctx, userID)
-	return creds, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) UpdatePasskeyLabelForUser(ctx context.Context, userID, passkeyID, label string) (auth.PasskeyCredential, error) {
-	cred, err := a.s.UpdatePasskeyLabelForUser(ctx, userID, passkeyID, label)
-	return cred, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) DeletePasskeyForUser(ctx context.Context, userID, passkeyID string) error {
-	return mapStoreErr(a.s.DeletePasskeyForUser(ctx, userID, passkeyID))
-}
-
-func (a *storeAuthAdapter) AdminResetUserPasskeys(ctx context.Context, targetUserID, actorID string) (int, error) {
-	n, err := a.s.AdminResetUserPasskeys(ctx, targetUserID, actorID)
-	return n, mapStoreErr(err)
-}
-
-func (a *storeAuthAdapter) AdminRevokeUserSessions(ctx context.Context, targetUserID, actorID string) (int, error) {
-	n, err := a.s.AdminRevokeUserSessions(ctx, targetUserID, actorID)
-	return n, mapStoreErr(err)
-}
-
-// storeOrgAdapter bridges *store.OrgStore to httpapi.OrgBackend.
-type storeOrgAdapter struct {
-	s *store.OrgStore
-}
-
-var _ httpapi.OrgBackend = (*storeOrgAdapter)(nil)
-
-func (a *storeOrgAdapter) ListActiveDepartments(ctx context.Context) ([]httpapi.DepartmentSummaryView, error) {
-	rows, err := a.s.ListActiveDepartments(ctx)
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.DepartmentSummaryView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, httpapi.DepartmentSummaryView{
-			ID:     r.ID,
-			Code:   r.Code,
-			NameJA: r.NameJA,
-			NameEN: r.NameEN,
-		})
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) ListAdminDepartments(ctx context.Context) ([]httpapi.AdminDepartmentView, error) {
-	rows, err := a.s.ListAdminDepartments(ctx)
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.AdminDepartmentView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, toHTTPAdminDepartment(r))
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) GetAdminDepartment(ctx context.Context, departmentID string) (httpapi.AdminDepartmentView, error) {
-	r, err := a.s.GetAdminDepartment(ctx, departmentID)
-	if err != nil {
-		return httpapi.AdminDepartmentView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminDepartment(r), nil
-}
-
-func (a *storeOrgAdapter) CreateDepartment(ctx context.Context, in httpapi.CreateDepartmentParams) (httpapi.AdminDepartmentView, error) {
-	r, err := a.s.CreateDepartment(ctx, store.CreateDepartmentInput{
-		Code:                    in.Code,
-		NameJA:                  in.NameJA,
-		NameEN:                  in.NameEN,
-		PrimarySectionChiefID:   in.PrimarySectionChiefID,
-		PrimaryDepartmentHeadID: in.PrimaryDepartmentHeadID,
-		IsActive:                in.IsActive,
-		ActorID:                 in.ActorID,
-	})
-	if err != nil {
-		return httpapi.AdminDepartmentView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminDepartment(r), nil
-}
-
-func (a *storeOrgAdapter) UpdateDepartment(ctx context.Context, in httpapi.UpdateDepartmentParams) (httpapi.AdminDepartmentView, error) {
-	r, err := a.s.UpdateDepartment(ctx, store.UpdateDepartmentInput{
-		ID:                      in.ID,
-		NameJA:                  in.NameJA,
-		NameEN:                  in.NameEN,
-		PrimarySectionChiefID:   in.PrimarySectionChiefID,
-		PrimaryDepartmentHeadID: in.PrimaryDepartmentHeadID,
-		IsActive:                in.IsActive,
-		ActorID:                 in.ActorID,
-	})
-	if err != nil {
-		return httpapi.AdminDepartmentView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminDepartment(r), nil
-}
-
-func (a *storeOrgAdapter) DeleteDepartment(ctx context.Context, departmentID, actorID string) error {
-	return mapStoreErr(a.s.DeleteDepartment(ctx, departmentID, actorID))
-}
-
-func (a *storeOrgAdapter) ListUserDirectory(ctx context.Context) ([]httpapi.UserDirectoryView, error) {
-	rows, err := a.s.ListUserDirectory(ctx)
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.UserDirectoryView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, toHTTPUserDirectory(r))
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) ListAdminUsers(ctx context.Context, filter httpapi.AdminUserFilter) ([]httpapi.AdminUserView, error) {
-	rows, err := a.s.ListAdminUsers(ctx, store.UserFilter{
-		DepartmentID: filter.DepartmentID,
-		Tier:         filter.Tier,
-		RoleCode:     filter.RoleCode,
-		IsActive:     filter.IsActive,
-	})
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.AdminUserView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, toHTTPAdminUser(r))
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) GetAdminUser(ctx context.Context, userID string) (httpapi.AdminUserView, error) {
-	r, err := a.s.GetAdminUser(ctx, userID)
-	if err != nil {
-		return httpapi.AdminUserView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminUser(r), nil
-}
-
-func (a *storeOrgAdapter) CreateUser(ctx context.Context, in httpapi.CreateUserParams) (httpapi.AdminUserView, error) {
-	r, err := a.s.CreateUser(ctx, store.CreateUserInput{
-		Email:             in.Email,
-		PasswordHash:      in.PasswordHash,
-		DisplayNameJA:     in.DisplayNameJA,
-		DisplayNameEN:     in.DisplayNameEN,
-		DepartmentID:      in.DepartmentID,
-		Tier:              in.Tier,
-		ReportsToID:       in.ReportsToID,
-		IsFinanceApprover: in.IsFinanceApprover,
-		Locale:            in.Locale,
-		IsActive:          in.IsActive,
-		RoleIDs:           in.RoleIDs,
-		ActorID:           in.ActorID,
-	})
-	if err != nil {
-		return httpapi.AdminUserView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminUser(r), nil
-}
-
-func (a *storeOrgAdapter) UpdateUser(ctx context.Context, in httpapi.UpdateUserParams) (httpapi.AdminUserView, error) {
-	r, err := a.s.UpdateUser(ctx, store.UpdateUserInput{
-		ID:                in.ID,
-		DisplayNameJA:     in.DisplayNameJA,
-		DisplayNameEN:     in.DisplayNameEN,
-		DepartmentID:      in.DepartmentID,
-		Tier:              in.Tier,
-		ReportsToID:       in.ReportsToID,
-		IsFinanceApprover: in.IsFinanceApprover,
-		IsActive:          in.IsActive,
-		ActorID:           in.ActorID,
-	})
-	if err != nil {
-		return httpapi.AdminUserView{}, mapStoreErr(err)
-	}
-	return toHTTPAdminUser(r), nil
-}
-
-func (a *storeOrgAdapter) DeactivateUser(ctx context.Context, targetUserID, actorID string) (int, error) {
-	n, err := a.s.DeactivateUser(ctx, targetUserID, actorID)
-	return n, mapStoreErr(err)
-}
-
-func (a *storeOrgAdapter) ReplaceUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) ([]string, error) {
-	codes, err := a.s.ReplaceUserRoles(ctx, targetUserID, roleIDs, actorID)
-	return codes, mapStoreErr(err)
-}
-
-func (a *storeOrgAdapter) ListPermissions(ctx context.Context) ([]httpapi.PermissionView, error) {
-	rows, err := a.s.ListPermissions(ctx)
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.PermissionView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, httpapi.PermissionView{
-			Code:          r.Code,
-			DescriptionJA: r.DescriptionJA,
-			DescriptionEN: r.DescriptionEN,
-		})
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) ListRoles(ctx context.Context) ([]httpapi.RoleView, error) {
-	rows, err := a.s.ListRoles(ctx)
-	if err != nil {
-		return nil, mapStoreErr(err)
-	}
-	out := make([]httpapi.RoleView, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, toHTTPRole(r))
-	}
-	return out, nil
-}
-
-func (a *storeOrgAdapter) GetRole(ctx context.Context, roleID string) (httpapi.RoleView, error) {
-	r, err := a.s.GetRole(ctx, roleID)
-	if err != nil {
-		return httpapi.RoleView{}, mapStoreErr(err)
-	}
-	return toHTTPRole(r), nil
-}
-
-func (a *storeOrgAdapter) CreateRole(ctx context.Context, in httpapi.CreateRoleParams) (httpapi.RoleView, error) {
-	r, err := a.s.CreateRole(ctx, store.CreateRoleInput{
-		Code:          in.Code,
-		NameJA:        in.NameJA,
-		NameEN:        in.NameEN,
-		DescriptionJA: in.DescriptionJA,
-		DescriptionEN: in.DescriptionEN,
-		Permissions:   in.Permissions,
-		ActorID:       in.ActorID,
-	})
-	if err != nil {
-		return httpapi.RoleView{}, mapStoreErr(err)
-	}
-	return toHTTPRole(r), nil
-}
-
-func (a *storeOrgAdapter) UpdateRole(ctx context.Context, in httpapi.UpdateRoleParams) (httpapi.RoleView, error) {
-	r, err := a.s.UpdateRole(ctx, store.UpdateRoleInput{
-		ID:            in.ID,
-		NameJA:        in.NameJA,
-		NameEN:        in.NameEN,
-		DescriptionJA: in.DescriptionJA,
-		DescriptionEN: in.DescriptionEN,
-		Permissions:   in.Permissions,
-		ActorID:       in.ActorID,
-	})
-	if err != nil {
-		return httpapi.RoleView{}, mapStoreErr(err)
-	}
-	return toHTTPRole(r), nil
-}
-
-func (a *storeOrgAdapter) DeleteRole(ctx context.Context, roleID, actorID string) error {
-	return mapStoreErr(a.s.DeleteRole(ctx, roleID, actorID))
-}
-
-func toHTTPUserDirectory(r store.UserDirectoryRecord) httpapi.UserDirectoryView {
-	return httpapi.UserDirectoryView{
-		ID:            r.ID,
-		DisplayNameJA: r.DisplayNameJA,
-		DisplayNameEN: r.DisplayNameEN,
-		DepartmentID:  r.DepartmentID,
-		Tier:          r.Tier,
-	}
-}
-
-func toHTTPAdminDepartment(r store.AdminDepartmentRecord) httpapi.AdminDepartmentView {
-	heads := make([]httpapi.UserDirectoryView, 0, len(r.DepartmentHeads))
-	for _, h := range r.DepartmentHeads {
-		heads = append(heads, toHTTPUserDirectory(h))
-	}
-	return httpapi.AdminDepartmentView{
-		ID:                      r.ID,
-		Code:                    r.Code,
-		NameJA:                  r.NameJA,
-		NameEN:                  r.NameEN,
-		PrimarySectionChiefID:   r.PrimarySectionChiefID,
-		PrimaryDepartmentHeadID: r.PrimaryDepartmentHeadID,
-		IsActive:                r.IsActive,
-		MemberCount:             r.MemberCount,
-		DepartmentHeads:         heads,
-		CreatedAt:               r.CreatedAt,
-		UpdatedAt:               r.UpdatedAt,
-	}
-}
-
-func toHTTPAdminUser(r store.AdminUserRecord) httpapi.AdminUserView {
-	return httpapi.AdminUserView{
-		ID:                r.ID,
-		Email:             r.Email,
-		DisplayNameJA:     r.DisplayNameJA,
-		DisplayNameEN:     r.DisplayNameEN,
-		DepartmentID:      r.DepartmentID,
-		Tier:              r.Tier,
-		ReportsToID:       r.ReportsToID,
-		IsFinanceApprover: r.IsFinanceApprover,
-		Locale:            r.Locale,
-		IsActive:          r.IsActive,
-		Roles:             r.Roles,
-		PasskeyCount:      r.PasskeyCount,
-		CreatedAt:         r.CreatedAt,
-		UpdatedAt:         r.UpdatedAt,
-	}
-}
-
-func toHTTPRole(r store.RoleRecord) httpapi.RoleView {
-	return httpapi.RoleView{
-		ID:            r.ID,
-		Code:          r.Code,
-		NameJA:        r.NameJA,
-		NameEN:        r.NameEN,
-		DescriptionJA: r.DescriptionJA,
-		DescriptionEN: r.DescriptionEN,
-		IsSystem:      r.IsSystem,
-		Permissions:   r.Permissions,
-		UserCount:     r.UserCount,
-		CreatedAt:     r.CreatedAt,
-		UpdatedAt:     r.UpdatedAt,
-	}
-}
-
-func mapStoreErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		return httpapi.ErrNotFound
-	case errors.Is(err, store.ErrDuplicateEmail):
-		return httpapi.ErrDuplicateEmail
-	case errors.Is(err, store.ErrDuplicateDepartmentCode):
-		return httpapi.ErrDuplicateDepartmentCode
-	case errors.Is(err, store.ErrDuplicateRoleCode):
-		return httpapi.ErrDuplicateRoleCode
-	case errors.Is(err, store.ErrDuplicatePasskeyCredential):
-		return httpapi.ErrDuplicatePasskeyCredential
-	case errors.Is(err, store.ErrConflict):
-		return httpapi.ErrConflict
-	case errors.Is(err, store.ErrInvalidReference), errors.Is(err, store.ErrCheckViolation):
-		return httpapi.ErrInvalidReference
-	default:
-		return err
-	}
-}
-
 func runGenerateTestDataCLI(cfg config.Config, args []string) error {
 	if !cfg.TestdataEnabled {
 		return errors.New("TESTDATA_ENABLED must be 'on' to run app:generate-test-data")
@@ -860,7 +391,7 @@ func runGenerateTestDataCLI(cfg config.Config, args []string) error {
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
 
-	out, err := coord.EnqueueGenerate(enqueueCtx, httpapi.GenerateTestdataInput{
+	out, err := coord.EnqueueGenerate(enqueueCtx, testgen.GenerateTestdataInput{
 		Pattern: pattern,
 		Count:   *countFlag,
 		Seed:    *seedFlag,

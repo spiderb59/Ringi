@@ -25,38 +25,6 @@ func dumpSortedRoutes(e *echo.Echo) []string {
 	return out
 }
 
-func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*fakeUnit2Harness, *fakeOTPMailer, *echo.Echo, *echoServerWrap) {
-	t.Helper()
-	h, mailer, _ := newFakeUnit2Harness(t)
-	clock := func() time.Time {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		return h.now
-	}
-	passkeySvc := mustNewTestPasskeyService(t, clock)
-	devSvc := &fakeDevToolsService{
-		enqueueResp: httpapi.GenerateTestdataOutput{
-			JobID:   "00000000-0000-4000-8000-000000000071",
-			BatchID: "00000000-0000-4000-8000-000000000072",
-			Status:  "queued",
-		},
-	}
-	e := httpapi.NewServer(fakeMetaStore{
-		meta: httpapi.MetaInfo{ProductName: "Ringi", Version: "0.2.0", DefaultLocale: "ja"},
-	}, testSPAFS(t), httpapi.Config{
-		Environment:     env,
-		Version:         "0.2.0",
-		TestdataEnabled: testdataEnabled,
-		DevTools:        devSvc,
-		Auth:            h,
-		Org:             h,
-		OTPMailer:       mailer,
-		Passkeys:        passkeySvc,
-		Clock:           clock,
-	})
-	return h, mailer, e, &echoServerWrap{handler: e}
-}
-
 func mustNewTestPasskeyService(t *testing.T, clock func() time.Time) *auth.PasskeyService {
 	t.Helper()
 	svc, err := auth.NewPasskeyService(auth.PasskeyConfig{

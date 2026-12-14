@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -17,21 +16,17 @@ import (
 
 	"github.com/spiderb59/ringi/api"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/testgen"
 )
 
 const maxRequestBodyBytes int64 = 1 << 20 // 1 MiB cap per go-security.
 
-var (
-	// ErrUnauthenticated indicates the request lacks a valid authenticated session.
-	ErrUnauthenticated = errors.New("unauthenticated")
-	// ErrForbidden indicates the authenticated principal lacks the required role/permission.
-	ErrForbidden = errors.New("forbidden")
-	// ErrNotFound indicates a requested resource does not exist or is hidden by IDOR/gating rules.
-	ErrNotFound = errors.New("not found")
-)
+// ErrForbidden indicates the authenticated principal lacks the required role or RBAC permission.
+var ErrForbidden = errors.New("forbidden")
 
-// ValidationError represents a 422 Unprocessable Entity input validation failure.
+// ValidationError represents a 422 Unprocessable Entity transport input validation failure.
 type ValidationError struct {
 	Field   string
 	Message string
@@ -44,63 +39,52 @@ func (e *ValidationError) Error() string {
 	return fmt.Sprintf("invalid %s: %s", e.Field, e.Message)
 }
 
-// Principal represents the authenticated caller resolved by Authenticator.
-type Principal struct {
-	UserID      string
-	SessionID   string
-	CSRFToken   string
-	AuthMethod  auth.Method
-	Roles       []string
-	Permissions []org.Permission
-}
-
-// HasRole reports whether the principal holds the named role.
-func (p Principal) HasRole(role string) bool {
-	return slices.Contains(p.Roles, role)
-}
-
-// HasPermission reports whether the principal holds perm in their effective RBAC permission set.
-func (p Principal) HasPermission(perm org.Permission) bool {
-	return slices.Contains(p.Permissions, perm)
-}
-
 // Authenticator resolves the calling Principal from an incoming HTTP request.
 type Authenticator interface {
-	Authenticate(r *http.Request) (Principal, error)
+	Authenticate(r *http.Request) (auth.Principal, error)
 }
 
-// MetaInfo is the payload returned by GET /api/v1/meta.
-type MetaInfo struct {
+// MetaStore is the narrow consumer-side interface required for readiness and system metadata endpoints.
+type MetaStore interface {
+	Ping(ctx context.Context) error
+	GetMeta(ctx context.Context) (config.MetaInfo, error)
+}
+
+// DevToolsService executes gated admin test-data generation and batch cleanup operations.
+type DevToolsService interface {
+	EnqueueGenerate(ctx context.Context, in testgen.GenerateTestdataInput) (testgen.GenerateTestdataOutput, error)
+	GetJob(ctx context.Context, jobID string) (testgen.TestdataJobView, error)
+	ListBatches(ctx context.Context) ([]testgen.TestdataBatchView, error)
+	DeleteBatch(ctx context.Context, batchID, actorID string) (int, error)
+}
+
+// Config configures HTTP middleware, narrow route handlers, and gated routes without global state.
+type Config struct {
+	Environment     string
+	Version         string
+	RequestTimeout  time.Duration
+	DevCORSOrigin   string
+	TestdataEnabled bool
+	DevTools        DevToolsService
+	Authenticator   Authenticator
+	SessionVerifier SessionVerifier
+	Handler         *Handler
+}
+
+type metaResp struct {
 	ProductName   string `json:"product_name"`
 	Version       string `json:"version"`
 	DefaultLocale string `json:"default_locale"`
 	Environment   string `json:"environment"`
 }
 
-// MetaStore is the narrow consumer-side interface required for health and metadata endpoints.
-type MetaStore interface {
-	Ping(ctx context.Context) error
-	GetMeta(ctx context.Context) (MetaInfo, error)
-}
-
-// GenerateTestdataInput is the validated input to DevToolsService.EnqueueGenerate.
-type GenerateTestdataInput struct {
-	Pattern string
-	Count   int
-	Seed    int64
-	Clean   bool
-	ActorID string
-}
-
-// GenerateTestdataOutput is returned with HTTP 202 Accepted when a generation job is enqueued.
-type GenerateTestdataOutput struct {
+type generateTestdataResp struct {
 	JobID   string `json:"job_id"`
 	BatchID string `json:"batch_id"`
 	Status  string `json:"status"`
 }
 
-// TestdataJobView represents an asynchronous generation job's status and progress.
-type TestdataJobView struct {
+type testdataJobResp struct {
 	ID          string         `json:"id"`
 	Type        string         `json:"type"`
 	Status      string         `json:"status"`
@@ -111,8 +95,7 @@ type TestdataJobView struct {
 	CompletedAt *time.Time     `json:"completed_at"`
 }
 
-// TestdataBatchView represents a single test-data generation batch.
-type TestdataBatchView struct {
+type testdataBatchResp struct {
 	ID             string         `json:"id"`
 	JobID          *string        `json:"job_id"`
 	Pattern        string         `json:"pattern"`
@@ -122,32 +105,6 @@ type TestdataBatchView struct {
 	Status         string         `json:"status"`
 	CreatedAt      time.Time      `json:"created_at"`
 	CompletedAt    *time.Time     `json:"completed_at"`
-}
-
-// DevToolsService executes gated admin test-data generation and batch cleanup operations.
-type DevToolsService interface {
-	EnqueueGenerate(ctx context.Context, in GenerateTestdataInput) (GenerateTestdataOutput, error)
-	GetJob(ctx context.Context, jobID string) (TestdataJobView, error)
-	ListBatches(ctx context.Context) ([]TestdataBatchView, error)
-	DeleteBatch(ctx context.Context, batchID, actorID string) (int, error)
-}
-
-// Config configures HTTP middleware and gated routes without global state.
-type Config struct {
-	Environment     string
-	Version         string
-	RequestTimeout  time.Duration
-	DevCORSOrigin   string
-	TestdataEnabled bool
-	DevTools        DevToolsService
-	Authenticator   Authenticator
-	Auth            AuthBackend
-	Org             OrgBackend
-	OTPMailer       auth.OTPMailer
-	Passkeys        *auth.PasskeyService
-	Clock           auth.Clock
-	OTPPolicy       auth.OTPPolicy
-	SessionTTL      time.Duration
 }
 
 type apiErrorDetail struct {
@@ -191,8 +148,8 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = 15 * time.Second
 	}
-	if cfg.Authenticator == nil && cfg.Auth != nil {
-		cfg.Authenticator = NewSessionAuthenticator(cfg.Auth, cfg.Clock)
+	if cfg.Authenticator == nil && cfg.SessionVerifier != nil {
+		cfg.Authenticator = NewSessionAuthenticator(cfg.SessionVerifier)
 	}
 
 	e := echo.New()
@@ -239,24 +196,34 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		if err != nil {
 			return err
 		}
-		if meta.Version == "" {
-			meta.Version = cfg.Version
+		ver := meta.Version
+		if ver == "" {
+			ver = cfg.Version
 		}
-		if meta.DefaultLocale == "" {
-			meta.DefaultLocale = "ja"
+		locale := meta.DefaultLocale
+		if locale == "" {
+			locale = "ja"
 		}
-		meta.Environment = cfg.Environment
-		return c.JSON(http.StatusOK, meta)
+		return c.JSON(http.StatusOK, metaResp{
+			ProductName:   meta.ProductName,
+			Version:       ver,
+			DefaultLocale: locale,
+			Environment:   cfg.Environment,
+		})
 	})
 
 	sessionGuard := requireSessionMiddleware(cfg.Authenticator)
 	csrfGuard := requireCSRFMiddleware()
 
-	if cfg.Auth != nil {
-		registerAuthRoutes(v1, newAuthHandlers(cfg), sessionGuard, csrfGuard)
-	}
-	if cfg.Org != nil {
-		registerOrgRBACRoutes(v1, &orgRBACHandlers{org: cfg.Org, auth: cfg.Auth}, sessionGuard, csrfGuard)
+	if cfg.Handler != nil {
+		h := *cfg.Handler
+		h.env = cfg.Environment
+		if h.hasAuthRoutes() {
+			registerAuthRoutes(v1, &h, sessionGuard, csrfGuard)
+		}
+		if h.hasOrgRoutes() {
+			registerOrgRBACRoutes(v1, &h, sessionGuard, csrfGuard)
+		}
 	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
@@ -271,22 +238,22 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator) {
 	devGroup := v1.Group("/admin/dev-tools/testdata")
 
-	requireAdmin := func(c *echo.Context, checkCSRF bool) (Principal, error) {
+	requireAdmin := func(c *echo.Context, checkCSRF bool) (auth.Principal, error) {
 		if authn == nil {
-			return Principal{}, ErrUnauthenticated
+			return auth.Principal{}, auth.ErrUnauthenticated
 		}
 		p, err := authn.Authenticate(c.Request())
 		if err != nil {
-			return Principal{}, ErrUnauthenticated
+			return auth.Principal{}, auth.ErrUnauthenticated
 		}
 		if !p.HasRole("admin") {
-			return Principal{}, ErrForbidden
+			return auth.Principal{}, ErrForbidden
 		}
 		if checkCSRF {
 			_, hasSessionCookie := readCookieValue(c.Request(), SessionCookieName)
 			if p.CSRFToken != "" || hasSessionCookie {
 				if !auth.VerifyCSRFToken(p.CSRFToken, c.Request().Header.Get(CSRFHeaderName)) {
-					return Principal{}, ErrInvalidCSRF
+					return auth.Principal{}, ErrInvalidCSRF
 				}
 			}
 		}
@@ -314,7 +281,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		if req.Seed != nil {
 			seed = *req.Seed
 		}
-		out, err := svc.EnqueueGenerate(ctx, GenerateTestdataInput{
+		out, err := svc.EnqueueGenerate(ctx, testgen.GenerateTestdataInput{
 			Pattern: strings.TrimSpace(req.Pattern),
 			Count:   count,
 			Seed:    seed,
@@ -324,7 +291,11 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		if err != nil {
 			return err
 		}
-		return c.JSON(http.StatusAccepted, out)
+		return c.JSON(http.StatusAccepted, generateTestdataResp{
+			JobID:   out.JobID,
+			BatchID: out.BatchID,
+			Status:  out.Status,
+		})
 	})
 
 	devGroup.GET("/jobs/:jobId", func(c *echo.Context) error {
@@ -336,7 +307,16 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		if err != nil {
 			return err
 		}
-		return c.JSON(http.StatusOK, job)
+		return c.JSON(http.StatusOK, testdataJobResp{
+			ID:          job.ID,
+			Type:        job.Type,
+			Status:      job.Status,
+			Progress:    job.Progress,
+			Error:       job.Error,
+			CreatedAt:   job.CreatedAt,
+			StartedAt:   job.StartedAt,
+			CompletedAt: job.CompletedAt,
+		})
 	})
 
 	devGroup.GET("/batches", func(c *echo.Context) error {
@@ -348,10 +328,21 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		if err != nil {
 			return err
 		}
-		if batches == nil {
-			batches = []TestdataBatchView{}
+		items := make([]testdataBatchResp, 0, len(batches))
+		for _, b := range batches {
+			items = append(items, testdataBatchResp{
+				ID:             b.ID,
+				JobID:          b.JobID,
+				Pattern:        b.Pattern,
+				Seed:           b.Seed,
+				RequestedCount: b.RequestedCount,
+				Counts:         b.Counts,
+				Status:         b.Status,
+				CreatedAt:      b.CreatedAt,
+				CompletedAt:    b.CompletedAt,
+			})
 		}
-		return c.JSON(http.StatusOK, map[string]any{"batches": batches})
+		return c.JSON(http.StatusOK, map[string]any{"batches": items})
 	})
 
 	devGroup.DELETE("/batches/:batchId", func(c *echo.Context) error {
@@ -404,6 +395,7 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 	var httpValErr *ValidationError
 	var orgValErr *org.ValidationError
 	var authValErr *auth.ValidationError
+	var testgenValErr *testgen.ValidationError
 
 	switch {
 	// --- 401 Unauthorized ---
@@ -411,7 +403,7 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusUnauthorized, "unauthenticated", "invalid email or password", nil, false
 	case errors.Is(err, auth.ErrInvalidOTP):
 		return http.StatusUnauthorized, "unauthenticated", "invalid verification code", nil, false
-	case errors.Is(err, ErrUnauthenticated),
+	case errors.Is(err, auth.ErrUnauthenticated),
 		errors.Is(err, auth.ErrInvalidChallenge),
 		errors.Is(err, auth.ErrChallengeExpired),
 		errors.Is(err, auth.ErrChallengeConsumed),
@@ -431,7 +423,7 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusForbidden, "forbidden", "insufficient permissions", nil, false
 
 	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
-	case errors.Is(err, ErrNotFound), errors.Is(err, auth.ErrPasskeyNotFound):
+	case errors.Is(err, auth.ErrNotFound), errors.Is(err, auth.ErrPasskeyNotFound):
 		return http.StatusNotFound, "not_found", "resource not found", nil, false
 
 	// --- 429 Too Many Requests (OTP lockout & resend cooldown) ---
@@ -441,13 +433,13 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusTooManyRequests, "rate_limited", "verification code resend rate limit active", nil, false
 
 	// --- 409 Conflict (uniqueness, in-use RESTRICT, system role, last active admin, zero passkeys) ---
-	case errors.Is(err, ErrDuplicateEmail):
+	case errors.Is(err, auth.ErrDuplicateEmail):
 		return http.StatusConflict, "conflict", "email already exists", nil, false
-	case errors.Is(err, ErrDuplicateDepartmentCode):
+	case errors.Is(err, org.ErrDuplicateDepartmentCode):
 		return http.StatusConflict, "conflict", "department code already exists", nil, false
-	case errors.Is(err, ErrDuplicateRoleCode):
+	case errors.Is(err, org.ErrDuplicateRoleCode):
 		return http.StatusConflict, "conflict", "role code already exists", nil, false
-	case errors.Is(err, ErrDuplicatePasskeyCredential):
+	case errors.Is(err, auth.ErrDuplicatePasskeyCredential):
 		return http.StatusConflict, "conflict", "passkey credential already registered", nil, false
 	case errors.Is(err, org.ErrDepartmentInUse):
 		return http.StatusConflict, "conflict", "department cannot be deleted while users belong to it", nil, false
@@ -459,7 +451,7 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusConflict, "conflict", "cannot remove or deactivate the last active rbac administrator", nil, false
 	case errors.Is(err, auth.ErrNoPasskeysEnrolled):
 		return http.StatusConflict, "conflict", "no passkeys enrolled for user", nil, false
-	case errors.Is(err, ErrConflict):
+	case errors.Is(err, org.ErrConflict):
 		return http.StatusConflict, "conflict", "resource conflict", nil, false
 
 	// --- 422 Unprocessable Entity (structured validation & hierarchy invariants) ---
@@ -469,6 +461,8 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusUnprocessableEntity, "validation_error", orgValErr.Error(), singleFieldDetail(orgValErr.Field, orgValErr.Message), false
 	case errors.As(err, &authValErr):
 		return http.StatusUnprocessableEntity, "validation_error", authValErr.Error(), singleFieldDetail(authValErr.Field, authValErr.Message), false
+	case errors.As(err, &testgenValErr):
+		return http.StatusUnprocessableEntity, "validation_error", testgenValErr.Error(), singleFieldDetail(testgenValErr.Field, testgenValErr.Message), false
 	case errors.Is(err, org.ErrInvalidTier):
 		return http.StatusUnprocessableEntity, "validation_error", "invalid department tier", singleFieldDetail("department_tier", "invalid department tier"), false
 	case errors.Is(err, org.ErrSelfReport):
@@ -485,10 +479,14 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusUnprocessableEntity, "validation_error", "reports_to relationship creates a cycle", singleFieldDetail("reports_to_id", "reports_to relationship creates a cycle"), false
 	case errors.Is(err, org.ErrInvalidPrimaryLeader):
 		return http.StatusUnprocessableEntity, "validation_error", "primary leader must be an active member of the department with the required tier", nil, false
-	case errors.Is(err, ErrInvalidReference):
+	case errors.Is(err, org.ErrInvalidReference):
 		return http.StatusUnprocessableEntity, "validation_error", "referenced resource does not exist", nil, false
 	case errors.Is(err, auth.ErrInvalidChallengeKind), errors.Is(err, auth.ErrInvalidAuthMethod):
 		return http.StatusUnprocessableEntity, "validation_error", "invalid authentication parameters", nil, false
+
+	// --- 503 Service Unavailable ---
+	case errors.Is(err, auth.ErrPasskeysUnavailable):
+		return http.StatusServiceUnavailable, "unready", "service unavailable", nil, false
 	}
 
 	if sc := echo.StatusCode(err); sc != 0 {
