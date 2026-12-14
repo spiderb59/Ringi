@@ -70,6 +70,37 @@ func (s *InstrumentedStore) FindByID(ctx context.Context, id string) (Order, err
 }
 ```
 
+### 6. 型アサーションは comma-ok を使い、型 switch の `default` を明示的に処理する
+常に `v, ok := x.(T)` を使用する（パニックし得る裸のアサーション `x.(T)` には不変条件を証明するコメントが必須）。ドメイン型には `any` + 型 switch ではなくメソッド付きインターフェースや明確な具象型を優先し、型 switch はデコーダや `fmt` 風フォーマットなど真に開いた集合に限定して `default` を必ず明示的に処理する。
+*理由:* 裸のアサーションは想定外の具象型でパニックを起こし、`any` + 型 switch はドメイン型に対するコンパイル時のメソッド検証を回避してしまうためである。
+
+```go
+func formatValue(v any) (string, error) {
+	switch x := v.(type) {
+	case string:
+		return x, nil
+	case fmt.Stringer:
+		return x.String(), nil
+	default:
+		return "", fmt.Errorf("unsupported value type %T", v)
+	}
+}
+```
+
+### 7. ジェネリクスは必要な場合のみ採用する — 具象型が第 1、インターフェースが第 2、型パラメータは最後
+型パラメータは、同一ロジックが真に複数型へ跨がりインターフェースでは表現できない場合（型付きスライス／マップ、結果コンテナ）にのみ使用する。制約は単純（`comparable` や小さなローカルインターフェース）に保ち、制約階層を作らず、実体化が 1 つしかなければ型パラメータを削除する。
+*理由:* 早すぎるジェネリクスは再利用性を生まず、制約のボイラープレートでシグネチャを難読化するだけであるためである。
+
+```go
+func IndexBy[T any, K comparable](items []T, key func(T) K) map[K]T {
+	out := make(map[K]T, len(items))
+	for _, it := range items {
+		out[key(it)] = it
+	}
+	return out
+}
+```
+
 ## チェックリスト
 
 - [ ] インターフェースが `1`〜`2` メソッドで、利用側パッケージに定義されている。
@@ -77,6 +108,8 @@ func (s *InstrumentedStore) FindByID(ctx context.Context, id string) (Order, err
 - [ ] `init()`、グローバルシングルトン、DI コンテナ（`wire`/`dig`/`fx`）がゼロである。
 - [ ] Functional Options パターンが 3 つ以上の任意設定がある場合にのみ使われている。
 - [ ] 公開構造体が不要なメソッドを漏洩させるヘルパー型を埋め込んでいない。
+- [ ] 型アサーションが comma-ok（`v, ok := x.(T)`）を使い、型 switch が `default` を明示的に処理している。
+- [ ] ジェネリクスは具象型とインターフェースで表現できない場合に限り、単純な制約と 2 つ以上の実体化があるときのみ使われている。
 
 ## リファレンス
 

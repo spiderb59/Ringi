@@ -70,6 +70,37 @@ func (s *InstrumentedStore) FindByID(ctx context.Context, id string) (Order, err
 }
 ```
 
+### 6. Use comma-ok type assertions and explicit `default` branches in type switches
+Always write `v, ok := x.(T)` (any bare assertion `x.(T)` that can panic needs a comment proving it cannot); prefer a typed design (interfaces with methods or distinct types) over `any` + type switch, reserving type switches for genuinely open sets (decoders, `fmt`-style formatting) and always handling `default` explicitly.
+*Why:* Bare assertions crash on unexpected concrete types, and `any` + type switch bypasses compile-time method checks for domain types.
+
+```go
+func formatValue(v any) (string, error) {
+	switch x := v.(type) {
+	case string:
+		return x, nil
+	case fmt.Stringer:
+		return x.String(), nil
+	default:
+		return "", fmt.Errorf("unsupported value type %T", v)
+	}
+}
+```
+
+### 7. Introduce generics only when earned — concrete first, interface second, type parameter last
+Use a type parameter only when identical logic genuinely spans multiple types and an interface cannot express it (typed slices/maps, result containers); keep constraints simple (`comparable` or a small local interface), never build a constraint hierarchy, and delete the type parameter if only one instantiation exists.
+*Why:* Premature generics obscure signatures with constraint boilerplate without adding reuse.
+
+```go
+func IndexBy[T any, K comparable](items []T, key func(T) K) map[K]T {
+	out := make(map[K]T, len(items))
+	for _, it := range items {
+		out[key(it)] = it
+	}
+	return out
+}
+```
+
 ## Checklist
 
 - [ ] Interfaces are `1`–`2` methods and live in the consumer package.
@@ -77,6 +108,8 @@ func (s *InstrumentedStore) FindByID(ctx context.Context, id string) (Order, err
 - [ ] Zero `init()`, global singletons, or DI containers (`wire`/`dig`/`fx`).
 - [ ] Functional options used only when 3+ optional knobs exist.
 - [ ] Exported structs do not embed helper types that leak unwanted methods.
+- [ ] Type assertions use comma-ok (`v, ok := x.(T)`) and type switches handle `default` explicitly.
+- [ ] Generics are used only when concrete types and interfaces cannot express the abstraction, with simple constraints and 2+ instantiations.
 
 ## References
 

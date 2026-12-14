@@ -78,6 +78,42 @@ func CalculateTotal(items []int64) int64 {
 }
 ```
 
+### 6. Model closed sets as typed string constants with `Valid() bool`
+Go has no `enum` keyword: model a closed set (values that change only when code ships — hierarchy tiers, permission codes, statuses) as a typed `string` with prefixed constants and a `Valid() bool` method, preferring strings over `iota` ints when stored in the DB, sent as JSON, or logged; anything an admin changes at runtime (departments, roles) is data in a table, never an enum, and DB `CHECK` constraints, Go constants, and OpenAPI `enum`s must stay in sync.
+*Why:* String constants are self-describing in logs, JSON, and SQL without fragile `iota` numbering drift.
+
+```go
+type Tier string
+
+const (
+	TierEmployee       Tier = "employee"
+	TierManager        Tier = "manager"
+	TierDepartmentHead Tier = "department_head"
+)
+
+func (t Tier) Valid() bool {
+	switch t {
+	case TierEmployee, TierManager, TierDepartmentHead:
+		return true
+	default:
+		return false
+	}
+}
+```
+
+### 7. Restrict `_` to deliberate discards, interface checks, and side-effect imports
+Use the blank identifier `_` for intentional value discards, compile-time interface assertions (`var _ Iface = (*T)(nil)`), and side-effect imports; never assign an `error` to `_` unless you add a comment explaining why ignoring it is safe.
+*Why:* Silent `_ = fn()` error discards hide failures until production incidents occur.
+
+```go
+var _ io.Reader = (*OrderReader)(nil) // Compile-time interface check.
+
+_, err := fmt.Fprintln(w, "ok")
+if err != nil {
+	return err
+}
+```
+
 ## Checklist
 
 - [ ] `gofmt -s -w .` and `goimports` produce zero diff.
@@ -85,6 +121,8 @@ func CalculateTotal(items []int64) int64 {
 - [ ] Every method on a type uses the same 1–2 letter receiver name.
 - [ ] Exported symbols do not stutter their package name.
 - [ ] Every exported symbol has a doc comment starting with its exact name.
+- [ ] Closed sets use typed `string` + `Valid() bool` (no `iota` for DB/JSON/logs; runtime-editable sets use tables) and match DB `CHECK` + OpenAPI `enum`.
+- [ ] Zero uncommented `_` error discards; interface checks use `var _ Iface = (*T)(nil)`.
 
 ## References
 
