@@ -72,6 +72,8 @@ Recover panics at the outermost layer, assign/propagate the request ID next, log
 Keep `api/openapi.yaml` in the repository and validate/generate server types or client TypeScript types (see `go-vue-spa-integration`) from it.
 *Why:* An explicit contract catches breaking payload changes in CI before frontend or mobile clients break.
 
+### 6. Handlers translate transport only (pointer: see `go-interfaces-and-design` Rule 8)
+
 ## Checklist
 
 - [ ] `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, and `IdleTimeout` are all non-zero.
@@ -79,6 +81,7 @@ Keep `api/openapi.yaml` in the repository and validate/generate server types or 
 - [ ] `/healthz` has zero external checks; `/readyz` pings critical dependencies with a short timeout.
 - [ ] Middleware order is `recover -> request-id -> logging -> timeout`.
 - [ ] `api/openapi.yaml` reflects all public endpoints.
+- [ ] Handlers only parse, call, and respond (see `go-interfaces-and-design` Rule 8).
 
 ## References
 

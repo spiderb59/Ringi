@@ -72,6 +72,8 @@ mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 リポジトリに `api/openapi.yaml` を配置し、サーバ型やフロントエンドの TypeScript 型生成（`go-vue-spa-integration` を参照）の基準とする。
 *理由:* 明示的なコントラクトにより、フロントエンドやモバイルクライアントが壊れる前に CI で破壊的変更を検出できるためである。
 
+### 6. ハンドラはトランスポート変換のみ行う（ポインタ: `go-interfaces-and-design` ルール 8 を参照）
+
 ## チェックリスト
 
 - [ ] `ReadHeaderTimeout`、`ReadTimeout`、`WriteTimeout`、`IdleTimeout` がすべて非ゼロである。
@@ -79,6 +81,7 @@ mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 - [ ] `/healthz` に外部チェックがなく、`/readyz` が短いタイムアウトで主要依存を ping している。
 - [ ] ミドルウェア順が `recover -> request-id -> logging -> timeout` である。
 - [ ] `api/openapi.yaml` がすべての公開エンドポイントを反映している。
+- [ ] ハンドラは解析・呼び出し・応答のみを行う（`go-interfaces-and-design` ルール 8 を参照）。
 
 ## リファレンス
 

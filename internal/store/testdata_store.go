@@ -14,9 +14,21 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 	"github.com/spiderb59/ringi/internal/testgen"
+)
+
+// Registered testdata ledger entity_type names and children-first cleanup orders for Unit 2 entities.
+// Lower orders (< 100) are reserved for downstream workflow/catalog rows added in U3-U6.
+const (
+	TestdataEntityUser       = "user"
+	TestdataEntityRole       = "role"
+	TestdataEntityDepartment = "department"
+
+	CleanerOrderUser       = 100
+	CleanerOrderRole       = 110
+	CleanerOrderDepartment = 120
 )
 
 // EntityCleanerFunc deletes generated domain rows matching ids inside an active cleanup transaction.
@@ -38,12 +50,30 @@ type TestdataCoordinator struct {
 	cleaners []registeredCleaner
 }
 
-// NewTestdataCoordinator constructs a TestdataCoordinator backed by Store and testgen.Engine.
+// NewTestdataCoordinator constructs a TestdataCoordinator backed by Store and testgen.Engine
+// with built-in children-first ledger cleaners for Unit 2 entities (user -> role -> department).
 func NewTestdataCoordinator(st *Store, eng *testgen.Engine) *TestdataCoordinator {
-	return &TestdataCoordinator{
+	tc := &TestdataCoordinator{
 		store:  st,
 		engine: eng,
 	}
+	tc.registerUnit2Cleaners()
+	return tc
+}
+
+func (tc *TestdataCoordinator) registerUnit2Cleaners() {
+	tc.RegisterCleaner(TestdataEntityUser, CleanerOrderUser, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteUsersByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
+	tc.RegisterCleaner(TestdataEntityRole, CleanerOrderRole, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteCustomRolesByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
+	tc.RegisterCleaner(TestdataEntityDepartment, CleanerOrderDepartment, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteDepartmentsByIDs(ctx, ids)
+		return int(n), translateUnit2Error(err, true)
+	})
 }
 
 // SetNotifier wires the background worker's wake function so HTTP enqueues wake the worker immediately.
@@ -65,6 +95,17 @@ func (tc *TestdataCoordinator) RegisterCleaner(entityType string, order int, fn 
 	})
 }
 
+// RegisteredCleanerTypes returns the registered entity types in their children-first execution order.
+func (tc *TestdataCoordinator) RegisteredCleanerTypes() []string {
+	tc.mu.RLock()
+	defer tc.mu.RUnlock()
+	out := make([]string, 0, len(tc.cleaners))
+	for _, cl := range tc.cleaners {
+		out = append(out, cl.entityType)
+	}
+	return out
+}
+
 type generateJobPayload struct {
 	BatchID string `json:"batch_id"`
 	Pattern string `json:"pattern"`
@@ -73,9 +114,9 @@ type generateJobPayload struct {
 }
 
 // EnqueueGenerate validates pattern availability, optionally cleans existing batches, and inserts a queued job + batch + audit event.
-func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in httpapi.GenerateTestdataInput) (httpapi.GenerateTestdataOutput, error) {
+func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in testgen.GenerateTestdataInput) (testgen.GenerateTestdataOutput, error) {
 	if !tc.engine.HasPattern(in.Pattern) && len(tc.engine.RegisteredCodes()) > 0 {
-		return httpapi.GenerateTestdataOutput{}, &httpapi.ValidationError{
+		return testgen.GenerateTestdataOutput{}, &testgen.ValidationError{
 			Field:   "pattern",
 			Message: fmt.Sprintf("unknown pattern %q", in.Pattern),
 		}
@@ -83,7 +124,7 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in httpapi.G
 	if in.Pattern != "all" && !tc.engine.HasPattern(in.Pattern) && len(tc.engine.RegisteredCodes()) == 0 {
 		// Before U4 registers journeys, specific pattern codes like P1 fail validation truthfully,
 		// while "all" enqueues and completes truthfully reporting 0 registered patterns.
-		return httpapi.GenerateTestdataOutput{}, &httpapi.ValidationError{
+		return testgen.GenerateTestdataOutput{}, &testgen.ValidationError{
 			Field:   "pattern",
 			Message: fmt.Sprintf("pattern %q is not registered yet (0 patterns available)", in.Pattern),
 		}
@@ -95,26 +136,26 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in httpapi.G
 	if in.Clean {
 		batches, err := tc.ListBatches(ctx)
 		if err != nil {
-			return httpapi.GenerateTestdataOutput{}, err
+			return testgen.GenerateTestdataOutput{}, err
 		}
 		for _, b := range batches {
-			if _, err := tc.DeleteBatch(ctx, b.ID, in.ActorID); err != nil && !errors.Is(err, httpapi.ErrNotFound) {
-				return httpapi.GenerateTestdataOutput{}, err
+			if _, err := tc.DeleteBatch(ctx, b.ID, in.ActorID); err != nil && !errors.Is(err, auth.ErrNotFound) {
+				return testgen.GenerateTestdataOutput{}, err
 			}
 		}
 	}
 
 	jobUUID, err := NewUUID()
 	if err != nil {
-		return httpapi.GenerateTestdataOutput{}, err
+		return testgen.GenerateTestdataOutput{}, err
 	}
 	batchUUID, err := NewUUID()
 	if err != nil {
-		return httpapi.GenerateTestdataOutput{}, err
+		return testgen.GenerateTestdataOutput{}, err
 	}
 	actorUUID, actorKind, err := parseOptionalActor(in.ActorID)
 	if err != nil {
-		return httpapi.GenerateTestdataOutput{}, err
+		return testgen.GenerateTestdataOutput{}, err
 	}
 
 	payloadBytes, err := json.Marshal(generateJobPayload{
@@ -124,7 +165,7 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in httpapi.G
 		Seed:    in.Seed,
 	})
 	if err != nil {
-		return httpapi.GenerateTestdataOutput{}, fmt.Errorf("marshal job payload: %w", err)
+		return testgen.GenerateTestdataOutput{}, fmt.Errorf("marshal job payload: %w", err)
 	}
 	initProgress := []byte(`{"phase":"queued"}`)
 	initCounts := []byte(`{}`)
@@ -159,14 +200,14 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in httpapi.G
 		})
 	})
 	if err != nil {
-		return httpapi.GenerateTestdataOutput{}, err
+		return testgen.GenerateTestdataOutput{}, err
 	}
 
 	if tc.notifyFn != nil {
 		tc.notifyFn()
 	}
 
-	return httpapi.GenerateTestdataOutput{
+	return testgen.GenerateTestdataOutput{
 		JobID:   jobUUID.String(),
 		BatchID: batchUUID.String(),
 		Status:  "queued",
@@ -273,17 +314,17 @@ func (tc *TestdataCoordinator) failJobAndBatch(ctx context.Context, job dbgen.Jo
 }
 
 // GetJob returns the current state of an asynchronous generation job.
-func (tc *TestdataCoordinator) GetJob(ctx context.Context, jobID string) (httpapi.TestdataJobView, error) {
+func (tc *TestdataCoordinator) GetJob(ctx context.Context, jobID string) (testgen.TestdataJobView, error) {
 	id, err := ParseUUID(jobID)
 	if err != nil {
-		return httpapi.TestdataJobView{}, httpapi.ErrNotFound
+		return testgen.TestdataJobView{}, auth.ErrNotFound
 	}
 	row, err := tc.store.q.GetJobByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return httpapi.TestdataJobView{}, httpapi.ErrNotFound
+		return testgen.TestdataJobView{}, auth.ErrNotFound
 	}
 	if err != nil {
-		return httpapi.TestdataJobView{}, fmt.Errorf("get job %s: %w", jobID, err)
+		return testgen.TestdataJobView{}, fmt.Errorf("get job %s: %w", jobID, err)
 	}
 	progress := map[string]any{}
 	_ = json.Unmarshal(row.Progress, &progress)
@@ -293,7 +334,7 @@ func (tc *TestdataCoordinator) GetJob(ctx context.Context, jobID string) (httpap
 		s := row.Error.String
 		errPtr = &s
 	}
-	return httpapi.TestdataJobView{
+	return testgen.TestdataJobView{
 		ID:          row.ID.String(),
 		Type:        row.Type,
 		Status:      row.Status,
@@ -306,12 +347,12 @@ func (tc *TestdataCoordinator) GetJob(ctx context.Context, jobID string) (httpap
 }
 
 // ListBatches lists all generation batches ordered newest-first.
-func (tc *TestdataCoordinator) ListBatches(ctx context.Context) ([]httpapi.TestdataBatchView, error) {
+func (tc *TestdataCoordinator) ListBatches(ctx context.Context) ([]testgen.TestdataBatchView, error) {
 	rows, err := tc.store.q.ListTestdataBatches(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list testdata batches: %w", err)
 	}
-	out := make([]httpapi.TestdataBatchView, 0, len(rows))
+	out := make([]testgen.TestdataBatchView, 0, len(rows))
 	for _, r := range rows {
 		counts := map[string]int{}
 		_ = json.Unmarshal(r.Counts, &counts)
@@ -320,7 +361,7 @@ func (tc *TestdataCoordinator) ListBatches(ctx context.Context) ([]httpapi.Testd
 			s := r.JobID.String()
 			jobIDPtr = &s
 		}
-		out = append(out, httpapi.TestdataBatchView{
+		out = append(out, testgen.TestdataBatchView{
 			ID:             r.ID.String(),
 			JobID:          jobIDPtr,
 			Pattern:        r.Pattern,
@@ -339,7 +380,7 @@ func (tc *TestdataCoordinator) ListBatches(ctx context.Context) ([]httpapi.Testd
 func (tc *TestdataCoordinator) DeleteBatch(ctx context.Context, batchID, actorID string) (int, error) {
 	id, err := ParseUUID(batchID)
 	if err != nil {
-		return 0, httpapi.ErrNotFound
+		return 0, auth.ErrNotFound
 	}
 	actorUUID, actorKind, err := parseOptionalActor(actorID)
 	if err != nil {
@@ -355,7 +396,7 @@ func (tc *TestdataCoordinator) DeleteBatch(ctx context.Context, batchID, actorID
 		q := tc.store.q.WithTx(tx)
 		if _, err := q.GetTestdataBatchByID(ctx, id); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return httpapi.ErrNotFound
+				return auth.ErrNotFound
 			}
 			return err
 		}
@@ -392,7 +433,7 @@ func (tc *TestdataCoordinator) DeleteBatch(ctx context.Context, batchID, actorID
 			return fmt.Errorf("delete batch row: %w", err)
 		}
 		if affected == 0 {
-			return httpapi.ErrNotFound
+			return auth.ErrNotFound
 		}
 
 		return insertAudit(ctx, q, actorKind, actorUUID, "testdata.batch_cleaned", "testdata_batch", id, map[string]any{
@@ -466,7 +507,7 @@ func parseOptionalActor(actorID string) (pgtype.UUID, string, error) {
 	}
 	u, err := ParseUUID(actorID)
 	if err != nil {
-		return pgtype.UUID{}, "", &httpapi.ValidationError{Field: "actor_id", Message: "invalid uuid"}
+		return pgtype.UUID{}, "", &testgen.ValidationError{Field: "actor_id", Message: "invalid uuid"}
 	}
 	return u, "user", nil
 }

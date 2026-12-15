@@ -1,0 +1,364 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/labstack/echo/v5"
+
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/org"
+)
+
+// UserProvisioner executes multi-step user creation (password hashing + persistence).
+type UserProvisioner interface {
+	ProvisionUser(ctx context.Context, in org.ProvisionUserInput) (org.AdminUser, error)
+}
+
+// UserRoleAssigner executes multi-step user role replacement and reload.
+type UserRoleAssigner interface {
+	AssignUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) (org.AdminUser, error)
+}
+
+// UserDirectoryLister lists active users for safe directory pickers.
+type UserDirectoryLister interface {
+	ListUserDirectory(ctx context.Context) ([]org.UserDirectoryItem, error)
+}
+
+// AdminUserReader loads filtered and single administrative user records.
+type AdminUserReader interface {
+	ListAdminUsers(ctx context.Context, filter org.UserFilter) ([]org.AdminUser, error)
+	GetAdminUser(ctx context.Context, userID string) (org.AdminUser, error)
+}
+
+// AdminUserWriter executes single-call atomic user updates and deactivations.
+type AdminUserWriter interface {
+	UpdateUser(ctx context.Context, in org.UpdateUserInput) (org.AdminUser, error)
+	DeactivateUser(ctx context.Context, targetUserID, actorID string) (int, error)
+}
+
+// AdminUserSecurityStore revokes all sessions or resets all passkeys for a target user.
+type AdminUserSecurityStore interface {
+	AdminRevokeUserSessions(ctx context.Context, targetUserID, actorID string) (int, error)
+	AdminResetUserPasskeys(ctx context.Context, targetUserID, actorID string) (int, error)
+}
+
+type adminUserResp struct {
+	ID                string    `json:"id"`
+	Email             string    `json:"email"`
+	DisplayNameJA     string    `json:"display_name_ja"`
+	DisplayNameEN     string    `json:"display_name_en"`
+	DepartmentID      string    `json:"department_id"`
+	Tier              org.Tier  `json:"department_tier"`
+	ReportsToID       *string   `json:"reports_to_id"`
+	IsFinanceApprover bool      `json:"is_finance_approver"`
+	Locale            string    `json:"locale"`
+	IsActive          bool      `json:"is_active"`
+	Roles             []string  `json:"roles"`
+	PasskeyCount      int       `json:"passkey_count"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+func toAdminUserResp(u org.AdminUser) adminUserResp {
+	roles := u.Roles
+	if roles == nil {
+		roles = []string{}
+	}
+	return adminUserResp{
+		ID:                u.ID,
+		Email:             u.Email,
+		DisplayNameJA:     u.DisplayNameJA,
+		DisplayNameEN:     u.DisplayNameEN,
+		DepartmentID:      u.DepartmentID,
+		Tier:              u.Tier,
+		ReportsToID:       u.ReportsToID,
+		IsFinanceApprover: u.IsFinanceApprover,
+		Locale:            u.Locale,
+		IsActive:          u.IsActive,
+		Roles:             roles,
+		PasskeyCount:      u.PasskeyCount,
+		CreatedAt:         u.CreatedAt,
+		UpdatedAt:         u.UpdatedAt,
+	}
+}
+
+func (h *Handler) listUserDirectory(c *echo.Context) error {
+	if h.UserDirectory == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user directory unavailable")
+	}
+	users, err := h.UserDirectory.ListUserDirectory(c.Request().Context())
+	if err != nil {
+		return err
+	}
+	items := make([]userDirectoryResp, 0, len(users))
+	for _, u := range users {
+		items = append(items, toUserDirectoryResp(u))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"users": items})
+}
+
+func (h *Handler) listAdminUsers(c *echo.Context) error {
+	if h.AdminUserRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	var filter org.UserFilter
+	if rawDept := strings.TrimSpace(c.QueryParam("department_id")); rawDept != "" {
+		filter.DepartmentID = &rawDept
+	}
+	if rawTier := strings.TrimSpace(c.QueryParam("department_tier")); rawTier != "" {
+		tier := org.Tier(rawTier)
+		if !tier.Valid() {
+			return &ValidationError{Field: "department_tier", Message: "invalid department_tier"}
+		}
+		filter.Tier = &tier
+	}
+	if rawRole := strings.TrimSpace(c.QueryParam("role")); rawRole != "" {
+		filter.RoleCode = &rawRole
+	}
+	if rawActive := strings.TrimSpace(c.QueryParam("is_active")); rawActive != "" {
+		b, err := strconv.ParseBool(rawActive)
+		if err != nil {
+			return &ValidationError{Field: "is_active", Message: "must be true or false"}
+		}
+		filter.IsActive = &b
+	}
+
+	users, err := h.AdminUserRead.ListAdminUsers(c.Request().Context(), filter)
+	if err != nil {
+		return err
+	}
+	items := make([]adminUserResp, 0, len(users))
+	for _, u := range users {
+		items = append(items, toAdminUserResp(u))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"users": items})
+}
+
+func (h *Handler) getAdminUser(c *echo.Context) error {
+	if h.AdminUserRead == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	user, err := h.AdminUserRead.GetAdminUser(c.Request().Context(), c.Param("userId"))
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toAdminUserResp(user))
+}
+
+type createUserReq struct {
+	Email             string   `json:"email"`
+	Password          string   `json:"password"`
+	DisplayNameJA     string   `json:"display_name_ja"`
+	DisplayNameEN     string   `json:"display_name_en"`
+	DepartmentID      string   `json:"department_id"`
+	DepartmentTier    org.Tier `json:"department_tier"`
+	ReportsToID       *string  `json:"reports_to_id"`
+	IsFinanceApprover bool     `json:"is_finance_approver"`
+	Locale            string   `json:"locale"`
+	RoleIDs           []string `json:"role_ids"`
+}
+
+func (r createUserReq) Validate() error {
+	email := strings.TrimSpace(r.Email)
+	if email == "" || !strings.Contains(email, "@") {
+		return &ValidationError{Field: "email", Message: "valid email is required"}
+	}
+	if err := auth.ValidateNewPassword(r.Password); err != nil {
+		return err
+	}
+	if strings.TrimSpace(r.DisplayNameJA) == "" {
+		return &ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+	}
+	if strings.TrimSpace(r.DisplayNameEN) == "" {
+		return &ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+	}
+	if strings.TrimSpace(r.DepartmentID) == "" {
+		return &ValidationError{Field: "department_id", Message: "department_id is required"}
+	}
+	if !r.DepartmentTier.Valid() {
+		return org.ErrInvalidTier
+	}
+	if r.Locale != "" && r.Locale != "ja" && r.Locale != "en" {
+		return &ValidationError{Field: "locale", Message: "must be ja or en"}
+	}
+	return nil
+}
+
+func (h *Handler) createAdminUser(c *echo.Context) error {
+	if h.UserProvision == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user provisioning unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	var req createUserReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	}
+	if err := req.Validate(); err != nil {
+		return err
+	}
+	created, err := h.UserProvision.ProvisionUser(c.Request().Context(), org.ProvisionUserInput{
+		Email:             req.Email,
+		Password:          req.Password,
+		DisplayNameJA:     req.DisplayNameJA,
+		DisplayNameEN:     req.DisplayNameEN,
+		DepartmentID:      req.DepartmentID,
+		Tier:              req.DepartmentTier,
+		ReportsToID:       req.ReportsToID,
+		IsFinanceApprover: req.IsFinanceApprover,
+		Locale:            req.Locale,
+		RoleIDs:           req.RoleIDs,
+		ActorID:           p.UserID,
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusCreated, toAdminUserResp(created))
+}
+
+type updateUserReq struct {
+	DisplayNameJA     string   `json:"display_name_ja"`
+	DisplayNameEN     string   `json:"display_name_en"`
+	DepartmentID      string   `json:"department_id"`
+	DepartmentTier    org.Tier `json:"department_tier"`
+	ReportsToID       *string  `json:"reports_to_id"`
+	IsFinanceApprover *bool    `json:"is_finance_approver"`
+	IsActive          *bool    `json:"is_active"`
+}
+
+func (r updateUserReq) Validate() error {
+	if strings.TrimSpace(r.DisplayNameJA) == "" {
+		return &ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+	}
+	if strings.TrimSpace(r.DisplayNameEN) == "" {
+		return &ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+	}
+	if strings.TrimSpace(r.DepartmentID) == "" {
+		return &ValidationError{Field: "department_id", Message: "department_id is required"}
+	}
+	if !r.DepartmentTier.Valid() {
+		return org.ErrInvalidTier
+	}
+	if r.IsFinanceApprover == nil {
+		return &ValidationError{Field: "is_finance_approver", Message: "is_finance_approver is required"}
+	}
+	if r.IsActive == nil {
+		return &ValidationError{Field: "is_active", Message: "is_active is required"}
+	}
+	return nil
+}
+
+func (h *Handler) updateAdminUser(c *echo.Context) error {
+	if h.AdminUserWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	var req updateUserReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	}
+	if err := req.Validate(); err != nil {
+		return err
+	}
+	updated, err := h.AdminUserWrite.UpdateUser(c.Request().Context(), org.UpdateUserInput{
+		ID:                c.Param("userId"),
+		DisplayNameJA:     strings.TrimSpace(req.DisplayNameJA),
+		DisplayNameEN:     strings.TrimSpace(req.DisplayNameEN),
+		DepartmentID:      strings.TrimSpace(req.DepartmentID),
+		Tier:              req.DepartmentTier,
+		ReportsToID:       req.ReportsToID,
+		IsFinanceApprover: *req.IsFinanceApprover,
+		IsActive:          *req.IsActive,
+		ActorID:           p.UserID,
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toAdminUserResp(updated))
+}
+
+func (h *Handler) deactivateAdminUser(c *echo.Context) error {
+	if h.AdminUserWrite == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	if _, err := h.AdminUserWrite.DeactivateUser(c.Request().Context(), c.Param("userId"), p.UserID); err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+type replaceUserRolesReq struct {
+	RoleIDs []string `json:"role_ids"`
+}
+
+func (r replaceUserRolesReq) Validate() error {
+	if r.RoleIDs == nil {
+		return &ValidationError{Field: "role_ids", Message: "role_ids array is required"}
+	}
+	return nil
+}
+
+func (h *Handler) replaceUserRoles(c *echo.Context) error {
+	if h.UserRoles == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user roles unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	var req replaceUserRolesReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	}
+	if err := req.Validate(); err != nil {
+		return err
+	}
+	updated, err := h.UserRoles.AssignUserRoles(c.Request().Context(), c.Param("userId"), req.RoleIDs, p.UserID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toAdminUserResp(updated))
+}
+
+func (h *Handler) revokeUserSessions(c *echo.Context) error {
+	if h.UserSecurity == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user security unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	revoked, err := h.UserSecurity.AdminRevokeUserSessions(c.Request().Context(), c.Param("userId"), p.UserID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, map[string]int{"revoked_count": revoked})
+}
+
+func (h *Handler) resetUserPasskeys(c *echo.Context) error {
+	if h.UserSecurity == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "user security unavailable")
+	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
+	deleted, err := h.UserSecurity.AdminResetUserPasskeys(c.Request().Context(), c.Param("userId"), p.UserID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, map[string]int{"revoked_count": deleted})
+}

@@ -1,4 +1,4 @@
-package store_test
+package endpoint_test
 
 import (
 	"context"
@@ -24,6 +24,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/spiderb59/ringi/api"
+	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
@@ -114,16 +115,16 @@ func openIsolatedTestDB(t *testing.T) *pgxpool.Pool {
 
 type testRoleAuth struct{}
 
-func (testRoleAuth) Authenticate(r *http.Request) (httpapi.Principal, error) {
+func (testRoleAuth) Authenticate(r *http.Request) (auth.Principal, error) {
 	role := r.Header.Get("X-Test-Role")
 	if role == "" {
-		return httpapi.Principal{}, httpapi.ErrUnauthenticated
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
 	actor := r.Header.Get("X-Test-User-ID")
 	if actor == "" {
 		actor = "00000000-0000-4000-8000-000000000001"
 	}
-	return httpapi.Principal{
+	return auth.Principal{
 		UserID: actor,
 		Roles:  []string{role},
 	}, nil
@@ -422,11 +423,11 @@ func TestBatchCleanupDeletesExactLedgerRowsAndPreservesAppendOnlyAudit(t *testin
 	}
 
 	adminActor := "00000000-0000-4000-8000-000000000001"
-	batchA, err := coord.EnqueueGenerate(ctx, httpapi.GenerateTestdataInput{Pattern: "P1", Count: 2, Seed: 10, ActorID: adminActor})
+	batchA, err := coord.EnqueueGenerate(ctx, testgen.GenerateTestdataInput{Pattern: "P1", Count: 2, Seed: 10, ActorID: adminActor})
 	if err != nil {
 		t.Fatalf("enqueue batch A: %v", err)
 	}
-	batchB, err := coord.EnqueueGenerate(ctx, httpapi.GenerateTestdataInput{Pattern: "P1", Count: 3, Seed: 20, ActorID: adminActor})
+	batchB, err := coord.EnqueueGenerate(ctx, testgen.GenerateTestdataInput{Pattern: "P1", Count: 3, Seed: 20, ActorID: adminActor})
 	if err != nil {
 		t.Fatalf("enqueue batch B: %v", err)
 	}

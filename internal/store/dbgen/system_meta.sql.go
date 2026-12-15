@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const deleteSystemMetaValue = `-- name: DeleteSystemMetaValue :execrows
+DELETE FROM system_meta
+WHERE key = $1
+`
+
+func (q *Queries) DeleteSystemMetaValue(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSystemMetaValue, key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSystemMetaValue = `-- name: GetSystemMetaValue :one
 SELECT value
 FROM system_meta
@@ -20,4 +33,30 @@ func (q *Queries) GetSystemMetaValue(ctx context.Context, key string) (string, e
 	var value string
 	err := row.Scan(&value)
 	return value, err
+}
+
+const upsertSystemMetaValue = `-- name: UpsertSystemMetaValue :one
+INSERT INTO system_meta (
+    key,
+    value,
+    updated_at
+) VALUES (
+    $1, $2, now()
+)
+ON CONFLICT (key) DO UPDATE
+SET value = EXCLUDED.value,
+    updated_at = now()
+RETURNING key, value, updated_at
+`
+
+type UpsertSystemMetaValueParams struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) UpsertSystemMetaValue(ctx context.Context, arg UpsertSystemMetaValueParams) (SystemMetum, error) {
+	row := q.db.QueryRow(ctx, upsertSystemMetaValue, arg.Key, arg.Value)
+	var i SystemMetum
+	err := row.Scan(&i.Key, &i.Value, &i.UpdatedAt)
+	return i, err
 }

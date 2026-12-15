@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/smtp"
 	"os"
 	"os/signal"
 	"strings"
@@ -19,8 +21,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 
+	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
 	"github.com/spiderb59/ringi/web"
@@ -95,7 +99,11 @@ func runMigrate(cfg config.Config) error {
 	}
 	defer pool.Close()
 
-	return store.MigrateUp(ctx, pool)
+	if err := store.MigrateUp(ctx, pool); err != nil {
+		return err
+	}
+	st := store.New(pool, cfg.Version)
+	return store.NewOrgStore(st).SeedRBAC(ctx)
 }
 
 func runServe(cfg config.Config) error {
@@ -112,12 +120,24 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("migrate up: %w", err)
 	}
 
+	st := store.New(pool, cfg.Version)
+	orgStore := store.NewOrgStore(st)
+	if err := orgStore.SeedRBAC(sigCtx); err != nil {
+		return fmt.Errorf("seed rbac: %w", err)
+	}
+	authStore := store.NewAuthStore(st, time.Now)
+
+	passkeySvc, err := buildPasskeyService(time.Now)
+	if err != nil {
+		return fmt.Errorf("init passkey service: %w", err)
+	}
+	otpMailer := buildSMTPMailer(cfg)
+
 	spaFS, err := fs.Sub(web.DistFS, "dist")
 	if err != nil {
 		return fmt.Errorf("sub web dist: %w", err)
 	}
 
-	st := store.New(pool, cfg.Version)
 	reg := testgen.NewRegistry()
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
@@ -138,6 +158,23 @@ func runServe(cfg config.Config) error {
 		}
 	}()
 
+	authSvc := auth.NewService(auth.ServiceConfig{
+		Audit:             authStore,
+		LoginUsers:        authStore,
+		OTPChallenges:     authStore,
+		OTPAttempts:       authStore,
+		PasskeyChallenges: authStore,
+		PasskeyReader:     authStore,
+		PasskeyCommitter:  authStore,
+		Sessions:          authStore,
+		SessionIssuer:     authStore,
+		Accounts:          authStore,
+		Mailer:            otpMailer,
+		Passkeys:          passkeySvc,
+		Clock:             time.Now,
+	})
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+
 	e := httpapi.NewServer(st, spaFS, httpapi.Config{
 		Environment:     cfg.AppEnv,
 		Version:         cfg.Version,
@@ -145,6 +182,8 @@ func runServe(cfg config.Config) error {
 		DevCORSOrigin:   cfg.DevCORSOrigin,
 		TestdataEnabled: cfg.TestdataEnabled,
 		DevTools:        coord,
+		SessionVerifier: authSvc,
+		Handler:         httpapi.NewHandler(authSvc, authStore, orgSvc, orgStore),
 	})
 
 	sc := echo.StartConfig{
@@ -171,6 +210,134 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("http server: %w", err)
 	}
 	return nil
+}
+
+func buildPasskeyService(clock auth.Clock) (*auth.PasskeyService, error) {
+	rpID := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ID"))
+	if rpID == "" {
+		rpID = "localhost"
+	}
+	rpDisplay := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_DISPLAY_NAME"))
+	if rpDisplay == "" {
+		rpDisplay = "Ringi"
+	}
+	var origins []string
+	if rawOrigins := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ORIGINS")); rawOrigins != "" {
+		for _, part := range strings.Split(rawOrigins, ",") {
+			if o := strings.TrimSpace(part); o != "" {
+				origins = append(origins, o)
+			}
+		}
+	}
+	if len(origins) == 0 {
+		origins = []string{
+			"http://localhost:8080",
+			"http://localhost:8090",
+			"http://localhost:5173",
+		}
+	}
+	return auth.NewPasskeyService(auth.PasskeyConfig{
+		RPID:          rpID,
+		RPDisplayName: rpDisplay,
+		RPOrigins:     origins,
+		ChallengeTTL:  auth.DefaultOTPPolicy().TTL,
+		Clock:         clock,
+	})
+}
+
+func buildSMTPMailer(cfg config.Config) *smtpOTPMailer {
+	addr := strings.TrimSpace(os.Getenv("SMTP_ADDR"))
+	if addr == "" {
+		if strings.Contains(string(cfg.DatabaseURL), "@postgres:") {
+			addr = "mailpit:1025"
+		} else {
+			addr = "localhost:1025"
+		}
+	}
+	from := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	if from == "" {
+		from = "noreply@ringi.local"
+	}
+	return &smtpOTPMailer{addr: addr, from: from}
+}
+
+type smtpOTPMailer struct {
+	addr string
+	from string
+}
+
+var _ auth.OTPMailer = (*smtpOTPMailer)(nil)
+
+func (m *smtpOTPMailer) SendEmailOTP(ctx context.Context, msg auth.EmailOTPMessage) error {
+	cleanTo := sanitizeSMTPHeader(msg.ToEmail)
+	if cleanTo == "" {
+		return errors.New("empty recipient email")
+	}
+
+	host, _, err := net.SplitHostPort(m.addr)
+	if err != nil {
+		host = m.addr
+	}
+
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "tcp", m.addr)
+	if err != nil {
+		return fmt.Errorf("dial smtp %s: %w", m.addr, err)
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		// Best-effort socket deadline propagation; client commands below still report I/O errors.
+		_ = conn.SetDeadline(deadline)
+	}
+
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		// Close underlying socket on handshake failure; primary handshake error is returned.
+		_ = conn.Close()
+		return fmt.Errorf("smtp handshake: %w", err)
+	}
+	defer func() {
+		// Best-effort SMTP connection close after command completion.
+		_ = client.Close()
+	}()
+
+	if err := client.Mail(m.from); err != nil {
+		return fmt.Errorf("smtp mail from: %w", err)
+	}
+	if err := client.Rcpt(cleanTo); err != nil {
+		return fmt.Errorf("smtp rcpt to: %w", err)
+	}
+	wc, err := client.Data()
+	if err != nil {
+		return fmt.Errorf("smtp data: %w", err)
+	}
+
+	subject := "Ringi 二要素認証コード / Verification Code"
+	body := fmt.Sprintf(
+		"From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+
+			"Ringi ログイン確認コード (Verification Code): %s\r\n有効期限 (Expires at): %s\r\n",
+		sanitizeSMTPHeader(m.from),
+		cleanTo,
+		subject,
+		msg.Code,
+		msg.ExpiresAt.UTC().Format(time.RFC3339),
+	)
+	if _, err := wc.Write([]byte(body)); err != nil {
+		// Best-effort writer close when payload write fails.
+		_ = wc.Close()
+		return fmt.Errorf("smtp write body: %w", err)
+	}
+	if err := wc.Close(); err != nil {
+		return fmt.Errorf("smtp finalize data: %w", err)
+	}
+	// Best-effort SMTP QUIT after DATA acceptance (250 OK already received).
+	_ = client.Quit()
+	return nil
+}
+
+func sanitizeSMTPHeader(s string) string {
+	s = strings.ReplaceAll(s, "\r", "")
+	s = strings.ReplaceAll(s, "\n", "")
+	return strings.TrimSpace(s)
 }
 
 func runGenerateTestDataCLI(cfg config.Config, args []string) error {
@@ -224,7 +391,7 @@ func runGenerateTestDataCLI(cfg config.Config, args []string) error {
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
 
-	out, err := coord.EnqueueGenerate(enqueueCtx, httpapi.GenerateTestdataInput{
+	out, err := coord.EnqueueGenerate(enqueueCtx, testgen.GenerateTestdataInput{
 		Pattern: pattern,
 		Count:   *countFlag,
 		Seed:    *seedFlag,

@@ -14,12 +14,15 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/testgen"
 )
 
 type fakeMetaStore struct {
 	pingErr error
-	meta    httpapi.MetaInfo
+	meta    config.MetaInfo
 	metaErr error
 }
 
@@ -27,37 +30,37 @@ func (f fakeMetaStore) Ping(context.Context) error {
 	return f.pingErr
 }
 
-func (f fakeMetaStore) GetMeta(context.Context) (httpapi.MetaInfo, error) {
+func (f fakeMetaStore) GetMeta(context.Context) (config.MetaInfo, error) {
 	return f.meta, f.metaErr
 }
 
 type fakeDevToolsService struct {
-	enqueuedReq httpapi.GenerateTestdataInput
-	enqueueResp httpapi.GenerateTestdataOutput
+	enqueuedReq testgen.GenerateTestdataInput
+	enqueueResp testgen.GenerateTestdataOutput
 	enqueueErr  error
-	jobResp     httpapi.TestdataJobView
+	jobResp     testgen.TestdataJobView
 	jobErr      error
-	batchesResp []httpapi.TestdataBatchView
+	batchesResp []testgen.TestdataBatchView
 	deleteCount int
 	deleteErr   error
 }
 
-func (f *fakeDevToolsService) EnqueueGenerate(_ context.Context, in httpapi.GenerateTestdataInput) (httpapi.GenerateTestdataOutput, error) {
+func (f *fakeDevToolsService) EnqueueGenerate(_ context.Context, in testgen.GenerateTestdataInput) (testgen.GenerateTestdataOutput, error) {
 	f.enqueuedReq = in
 	if f.enqueueErr != nil {
-		return httpapi.GenerateTestdataOutput{}, f.enqueueErr
+		return testgen.GenerateTestdataOutput{}, f.enqueueErr
 	}
 	return f.enqueueResp, nil
 }
 
-func (f *fakeDevToolsService) GetJob(context.Context, string) (httpapi.TestdataJobView, error) {
+func (f *fakeDevToolsService) GetJob(context.Context, string) (testgen.TestdataJobView, error) {
 	if f.jobErr != nil {
-		return httpapi.TestdataJobView{}, f.jobErr
+		return testgen.TestdataJobView{}, f.jobErr
 	}
 	return f.jobResp, nil
 }
 
-func (f *fakeDevToolsService) ListBatches(context.Context) ([]httpapi.TestdataBatchView, error) {
+func (f *fakeDevToolsService) ListBatches(context.Context) ([]testgen.TestdataBatchView, error) {
 	return f.batchesResp, nil
 }
 
@@ -70,12 +73,12 @@ func (f *fakeDevToolsService) DeleteBatch(context.Context, string, string) (int,
 
 type headerTestAuth struct{}
 
-func (headerTestAuth) Authenticate(r *http.Request) (httpapi.Principal, error) {
+func (headerTestAuth) Authenticate(r *http.Request) (auth.Principal, error) {
 	role := r.Header.Get("X-Test-Role")
 	if role == "" {
-		return httpapi.Principal{}, httpapi.ErrUnauthenticated
+		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	return httpapi.Principal{
+	return auth.Principal{
 		UserID: "00000000-0000-4000-8000-000000000001",
 		Roles:  []string{role},
 	}, nil
@@ -133,7 +136,7 @@ func TestNewServer_ProbesMetaAndOpenAPI(t *testing.T) {
 			method: http.MethodGet,
 			path:   "/api/v1/meta",
 			store: fakeMetaStore{
-				meta: httpapi.MetaInfo{ProductName: "Ringi", Version: "0.1.0", DefaultLocale: "ja"},
+				meta: config.MetaInfo{ProductName: "Ringi", Version: "0.1.0", DefaultLocale: "ja"},
 			},
 			wantStatus: http.StatusOK,
 			wantSubstr: `"environment":"qa"`,
@@ -184,25 +187,25 @@ func TestNewServer_MetaJSONShape(t *testing.T) {
 	t.Parallel()
 
 	srv := httpapi.NewServer(fakeMetaStore{
-		meta: httpapi.MetaInfo{ProductName: "Ringi", Version: "0.1.0", DefaultLocale: "ja"},
+		meta: config.MetaInfo{ProductName: "Ringi", Version: "0.1.0", DefaultLocale: "ja"},
 	}, testSPAFS(t), httpapi.Config{Environment: "qa", Version: "0.1.0"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 
-	var got httpapi.MetaInfo
+	var got map[string]string
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	want := httpapi.MetaInfo{
-		ProductName:   "Ringi",
-		Version:       "0.1.0",
-		DefaultLocale: "ja",
-		Environment:   "qa",
+	want := map[string]string{
+		"product_name":   "Ringi",
+		"version":        "0.1.0",
+		"default_locale": "ja",
+		"environment":    "qa",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
-		t.Fatalf("MetaInfo mismatch (-want +got):\n%s", diff)
+		t.Fatalf("meta JSON mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -248,7 +251,7 @@ func TestNewServer_DevToolsGatedOnEnforcesAdminAndValidation(t *testing.T) {
 	t.Parallel()
 
 	devSvc := &fakeDevToolsService{
-		enqueueResp: httpapi.GenerateTestdataOutput{
+		enqueueResp: testgen.GenerateTestdataOutput{
 			JobID:   "00000000-0000-4000-8000-000000000011",
 			BatchID: "00000000-0000-4000-8000-000000000022",
 			Status:  "queued",
