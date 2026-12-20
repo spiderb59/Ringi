@@ -2,7 +2,7 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 2 (`unit/2-auth-2fa-users-rbac`) In Progress (`U2-C1`..`U2-C7` fed; Separation-of-Concerns Refactor `R1a`–`R1b-2` done, `R1c`–`R2` before `U2-C8`)**
+- **Current Phase**: **CONSTRUCTION — Unit 2 (`unit/2-auth-2fa-users-rbac`) Ready for `U2-C8` (`U2-C1`..`U2-C7`, Separation-of-Concerns Refactor `R1a`–`R2`, and 2026-12-20 AI-DLC Rule Amendments Complete)**
 - **Active Branch**: `unit/2-auth-2fa-users-rbac`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`)
@@ -13,6 +13,13 @@
 - **Standing Design-Docs Rule**: Every unit creates/updates bilingual (`docs/en/` & `docs/jp/`) Architectural Diagrams (local + production), Database Schema (updated per migration), and User + Admin Screen Design Docs, embedded read-only into `/admin/docs`.
 - **Standing TDD & Edge-Case UT Rule**: Every unit (`U1`–`U9`) follows **TDD (`Red → Green → Refactor`)** — write failing test cases first and cover boundary/adversarial edge cases in table-driven Go unit tests (`t.Run` + `go-cmp`, `testing/synctest`, `testing.F`) and Vitest frontend unit tests.
 - **Never commit to `main`; never merge any PR** — all reviews and merges are performed by Shital.
+
+## Known Failures Register
+*Definition of Done allows ONLY failures explicitly registered here; any unregistered failure blocks the step. Listed items block unit merge until cleared by their owning chunk.*
+
+| Test | Package | Symptom / Reason | Fixed By | Blocks Merge |
+|---|---|---|---|---|
+| `TestOpenAPIEndpointChecklistAndQAWorkflow` | `internal/endpoint` | `OpenAPI operation ... in api/openapi.yaml has no endpoint test coverage` (`U2-C2` added 35 Unit 2 OpenAPI operations whose real-Postgres endpoint tests land in `U2-C8`) | `U2-C8` | Unit 2 (`unit/2-auth-2fa-users-rbac`) |
 
 ## Gate 0 Decisions Locked by Author (`inception-questions.md`)
 - **Q1 (`B`)**: Resubmitting a `returned` （差し戻し） request resumes directly at the step that returned it (unless an edited amount changed the chain structure), preserving Cycle 1 history.
@@ -27,7 +34,7 @@
 - [x] **GATE 0 (HARD STOP)** — Author review and merge of Unit 0 PR before any scaffolding or code.
 - [x] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`) — Installed 20 Go + 5 frontend skills, Go layout (`cmd/ringi`, `internal/{config,store,httpapi}`), `goose` + `pgx/v5` + `sqlc` config, `api/openapi.yaml` + `openapi-typescript`, Vue 3 + Vite + `vue-i18n` + CSS tokens, `Dockerfile`, `compose.yaml` (`app`, `postgres :5434`, `mailpit`, `swagger-ui :8081`), CI, and `docs/{en,jp}` foundation.
 - [x] **U1-QA — QA Foundation** (`unit/1-scaffold`, separate commit) — Added isolated `ringi-qa` stack (`compose.qa.yaml`, `.env.example` + `.env.qa.example`, `:8090` / PG `:5435` / Mailpit `:8026`+`:1026`), `00002_qa_foundation.sql` (`audit_events` with FK-free UUID snapshot columns + append-only trigger, `jobs`, `testdata_batches`, `testdata_records`), `internal/testgen` (`Clock`-injected journey engine + worker), `/api/openapi.yaml` + `/api/v1/meta.environment` + `/api/v1/admin/dev-tools/testdata/*`, CLI `app:generate-test-data`, backend-driven vermillion `QA ENVIRONMENT` banner + `(QA)` title suffix, `make qa-*`/`fe-*`/`test-*`, and Playwright smoke (`web/e2e/smoke.spec.ts`).
-- [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac` — `U2-C1`..`U2-C7` fed [`9f2eac9`..`b366573`]; skills `v1.1.0` [`96b6de6`] & `v1.2.1` [`5453331`] re-vendored; separation-of-concerns refactor `R1a` [`09ae115`, `f6d3db5`], `R1b` [`e69337f`], `R1b-2` [`ef5b50d`] fed; `R1c` -> `R2` -> `U2-C8`..`U2-C11` remaining)
+- [ ] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac` — `U2-C1`..`U2-C7` fed [`9f2eac9`..`b366573`]; skills `v1.1.0` [`96b6de6`] & `v1.2.1` [`5453331`] re-vendored; separation-of-concerns refactor `R1a` [`09ae115`, `f6d3db5`], `R1b` [`e69337f`], `R1b-2` [`ef5b50d`], `R1c` [`af46c77`], `R2` [`e29d837`] fed; 2026-12-20 AI-DLC rule amendments [`820d547`, `cf3f796`, `0f2f365`, `5eb7be6`] fed; `U2-C8`..`U2-C11` remaining)
 - [ ] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — chunks `U3-C1`..`U3-C7`, `not fed`)
 - [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — chunks `U4-C1`..`U4-C8`, `not fed`)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
