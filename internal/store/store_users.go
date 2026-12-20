@@ -1,0 +1,607 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/store/dbgen"
+)
+
+// UserDirectoryRecord aliases org.UserDirectoryItem so OrgStore satisfies consumer interfaces directly.
+type UserDirectoryRecord = org.UserDirectoryItem
+
+// UserFilter aliases org.UserFilter so OrgStore satisfies consumer interfaces directly.
+type UserFilter = org.UserFilter
+
+// AdminUserRecord aliases org.AdminUser so OrgStore satisfies consumer interfaces directly.
+type AdminUserRecord = org.AdminUser
+
+// CreateUserInput aliases org.CreateUserInput so OrgStore satisfies consumer interfaces directly.
+type CreateUserInput = org.CreateUserInput
+
+// UpdateUserInput aliases org.UpdateUserInput so OrgStore satisfies consumer interfaces directly.
+type UpdateUserInput = org.UpdateUserInput
+
+// ListUserDirectory returns active users for safe directory pickers.
+func (s *OrgStore) ListUserDirectory(ctx context.Context) ([]UserDirectoryRecord, error) {
+	rows, err := s.q.ListUsersDirectory(ctx)
+	if err != nil {
+		return nil, translateUnit2Error(err, false)
+	}
+	out := make([]UserDirectoryRecord, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, UserDirectoryRecord{
+			ID:            r.ID.String(),
+			DisplayNameJA: r.DisplayNameJa,
+			DisplayNameEN: r.DisplayNameEn,
+			DepartmentID:  r.DepartmentID.String(),
+			Tier:          org.Tier(r.DepartmentTier),
+		})
+	}
+	return out, nil
+}
+
+// ListAdminUsers returns filtered admin user records with role codes and passkey counts without N+1 queries.
+func (s *OrgStore) ListAdminUsers(ctx context.Context, filter UserFilter) ([]AdminUserRecord, error) {
+	var params dbgen.ListUsersFilteredParams
+	if filter.DepartmentID != nil && strings.TrimSpace(*filter.DepartmentID) != "" {
+		deptUUID, err := ParseUUID(strings.TrimSpace(*filter.DepartmentID))
+		if err != nil {
+			return nil, &org.ValidationError{Field: "department_id", Message: "invalid uuid"}
+		}
+		params.DepartmentID = deptUUID
+	}
+	if filter.Tier != nil {
+		if !filter.Tier.Valid() {
+			return nil, org.ErrInvalidTier
+		}
+		params.DepartmentTier = pgtype.Text{String: string(*filter.Tier), Valid: true}
+	}
+	if filter.IsActive != nil {
+		params.IsActive = pgtype.Bool{Bool: *filter.IsActive, Valid: true}
+	}
+	if filter.RoleCode != nil && strings.TrimSpace(*filter.RoleCode) != "" {
+		params.RoleCode = pgtype.Text{String: strings.TrimSpace(*filter.RoleCode), Valid: true}
+	}
+
+	rows, err := s.q.ListUsersFiltered(ctx, params)
+	if err != nil {
+		return nil, translateUnit2Error(err, false)
+	}
+	if len(rows) == 0 {
+		return []AdminUserRecord{}, nil
+	}
+
+	userIDs := make([]pgtype.UUID, 0, len(rows))
+	for _, r := range rows {
+		userIDs = append(userIDs, r.ID)
+	}
+	rolePairs, err := s.q.ListRoleCodesByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, translateUnit2Error(err, false)
+	}
+	passkeyRows, err := s.q.CountWebAuthnCredentialsByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, translateUnit2Error(err, false)
+	}
+
+	rolesByUser := make(map[pgtype.UUID][]string, len(rows))
+	for _, rp := range rolePairs {
+		rolesByUser[rp.UserID] = append(rolesByUser[rp.UserID], rp.Code)
+	}
+	passkeysByUser := make(map[pgtype.UUID]int, len(passkeyRows))
+	for _, pk := range passkeyRows {
+		passkeysByUser[pk.UserID] = int(pk.PasskeyCount)
+	}
+
+	out := make([]AdminUserRecord, 0, len(rows))
+	for _, r := range rows {
+		roles := rolesByUser[r.ID]
+		if roles == nil {
+			roles = []string{}
+		}
+		out = append(out, AdminUserRecord{
+			ID:                r.ID.String(),
+			Email:             r.Email,
+			DisplayNameJA:     r.DisplayNameJa,
+			DisplayNameEN:     r.DisplayNameEn,
+			DepartmentID:      r.DepartmentID.String(),
+			Tier:              org.Tier(r.DepartmentTier),
+			ReportsToID:       uuidStringPtr(r.ReportsToID),
+			IsFinanceApprover: r.IsFinanceApprover,
+			Locale:            r.Locale,
+			IsActive:          r.IsActive,
+			Roles:             roles,
+			PasskeyCount:      passkeysByUser[r.ID],
+			CreatedAt:         r.CreatedAt.Time,
+			UpdatedAt:         r.UpdatedAt.Time,
+		})
+	}
+	return out, nil
+}
+
+// GetAdminUser returns a single user's admin detail record.
+func (s *OrgStore) GetAdminUser(ctx context.Context, userID string) (AdminUserRecord, error) {
+	uid, err := ParseUUID(userID)
+	if err != nil {
+		return AdminUserRecord{}, ErrNotFound
+	}
+	return loadAdminUserTx(ctx, s.q, uid)
+}
+
+// CreateUser validates department + upward hierarchy, inserts the user, assigns initial roles, and logs admin.user_created atomically.
+func (s *OrgStore) CreateUser(ctx context.Context, in CreateUserInput) (AdminUserRecord, error) {
+	email := strings.TrimSpace(in.Email)
+	nameJA := strings.TrimSpace(in.DisplayNameJA)
+	nameEN := strings.TrimSpace(in.DisplayNameEN)
+	if email == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "email", Message: "email is required"}
+	}
+	if strings.TrimSpace(in.PasswordHash) == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "password", Message: "password hash is required"}
+	}
+	if nameJA == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+	}
+	if nameEN == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+	}
+	if !in.Tier.Valid() {
+		return AdminUserRecord{}, org.ErrInvalidTier
+	}
+	locale := in.Locale
+	if locale == "" {
+		locale = LocaleJA
+	}
+	if !isValidLocale(locale) {
+		return AdminUserRecord{}, &org.ValidationError{Field: "locale", Message: "must be ja or en"}
+	}
+
+	deptUUID, err := ParseUUID(strings.TrimSpace(in.DepartmentID))
+	if err != nil {
+		return AdminUserRecord{}, &org.ValidationError{Field: "department_id", Message: "invalid uuid"}
+	}
+	reportsToUUID, err := parseOptionalPtrUUID(in.ReportsToID, "reports_to_id")
+	if err != nil {
+		return AdminUserRecord{}, err
+	}
+	roleUUIDs, err := parseRoleIDList(in.RoleIDs)
+	if err != nil {
+		return AdminUserRecord{}, err
+	}
+	assignedByUUID, err := parseOptionalPGUUID(in.ActorID)
+	if err != nil {
+		return AdminUserRecord{}, &org.ValidationError{Field: "actor_id", Message: "invalid uuid"}
+	}
+
+	userUUID, err := NewUUID()
+	if err != nil {
+		return AdminUserRecord{}, err
+	}
+
+	var out AdminUserRecord
+	err = s.withTx(ctx, func(q unit2Queries) error {
+		if _, err := q.GetDepartmentByID(ctx, deptUUID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrInvalidReference
+			}
+			return err
+		}
+
+		lookup, err := loadHierarchyLookupTx(ctx, q, deptUUID, reportsToUUID)
+		if err != nil {
+			return err
+		}
+		var reportsToStr string
+		if reportsToUUID.Valid {
+			reportsToStr = reportsToUUID.String()
+		}
+		if err := org.ValidateReportsTo(org.UserRef{
+			ID:           userUUID.String(),
+			DepartmentID: deptUUID.String(),
+			Tier:         in.Tier,
+			IsActive:     in.IsActive,
+			ReportsToID:  reportsToStr,
+		}, lookup); err != nil {
+			return err
+		}
+
+		if _, err := q.CreateUser(ctx, dbgen.CreateUserParams{
+			ID:                userUUID,
+			Email:             email,
+			PasswordHash:      in.PasswordHash,
+			DisplayNameJa:     nameJA,
+			DisplayNameEn:     nameEN,
+			DepartmentID:      deptUUID,
+			DepartmentTier:    string(in.Tier),
+			ReportsToID:       reportsToUUID,
+			IsFinanceApprover: in.IsFinanceApprover,
+			Locale:            locale,
+			IsActive:          in.IsActive,
+		}); err != nil {
+			return err
+		}
+
+		for _, rid := range roleUUIDs {
+			if _, err := q.GetRoleByID(ctx, rid); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return ErrInvalidReference
+				}
+				return err
+			}
+			if err := q.AssignUserRole(ctx, dbgen.AssignUserRoleParams{
+				UserID:     userUUID,
+				RoleID:     rid,
+				AssignedBy: assignedByUUID,
+			}); err != nil {
+				return err
+			}
+		}
+
+		detail, err := loadAdminUserTx(ctx, q, userUUID)
+		if err != nil {
+			return err
+		}
+		out = detail
+
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:      in.ActorID,
+			DepartmentID: out.DepartmentID,
+			EventType:    "admin.user_created",
+			EntityType:   "user",
+			EntityID:     out.ID,
+			Metadata: map[string]any{
+				"department_tier":     string(out.Tier),
+				"is_finance_approver": out.IsFinanceApprover,
+				"is_active":           out.IsActive,
+				"roles":               out.Roles,
+			},
+		})
+	})
+	if err != nil {
+		return AdminUserRecord{}, translateUnit2Error(err, false)
+	}
+	return out, nil
+}
+
+// UpdateUser validates hierarchy + last-active-admin protection, updates the user, revokes sessions if deactivated, and logs admin.user_updated atomically.
+func (s *OrgStore) UpdateUser(ctx context.Context, in UpdateUserInput) (AdminUserRecord, error) {
+	userUUID, err := ParseUUID(in.ID)
+	if err != nil {
+		return AdminUserRecord{}, ErrNotFound
+	}
+	nameJA := strings.TrimSpace(in.DisplayNameJA)
+	nameEN := strings.TrimSpace(in.DisplayNameEN)
+	if nameJA == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+	}
+	if nameEN == "" {
+		return AdminUserRecord{}, &org.ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+	}
+	if !in.Tier.Valid() {
+		return AdminUserRecord{}, org.ErrInvalidTier
+	}
+	deptUUID, err := ParseUUID(strings.TrimSpace(in.DepartmentID))
+	if err != nil {
+		return AdminUserRecord{}, &org.ValidationError{Field: "department_id", Message: "invalid uuid"}
+	}
+	reportsToUUID, err := parseOptionalPtrUUID(in.ReportsToID, "reports_to_id")
+	if err != nil {
+		return AdminUserRecord{}, err
+	}
+
+	var out AdminUserRecord
+	err = s.withTx(ctx, func(q unit2Queries) error {
+		existing, err := q.GetUserByID(ctx, userUUID)
+		if err != nil {
+			return err
+		}
+		if _, err := q.GetDepartmentByID(ctx, deptUUID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrInvalidReference
+			}
+			return err
+		}
+
+		lookup, err := loadHierarchyLookupTx(ctx, q, deptUUID, reportsToUUID)
+		if err != nil {
+			return err
+		}
+		var reportsToStr string
+		if reportsToUUID.Valid {
+			reportsToStr = reportsToUUID.String()
+		}
+		if err := org.ValidateReportsTo(org.UserRef{
+			ID:           userUUID.String(),
+			DepartmentID: deptUUID.String(),
+			Tier:         in.Tier,
+			IsActive:     in.IsActive,
+			ReportsToID:  reportsToStr,
+		}, lookup); err != nil {
+			return err
+		}
+
+		var revokedSessions int64
+		if existing.IsActive && !in.IsActive {
+			if err := checkUserDeactivationAdminGuardTx(ctx, q, existing); err != nil {
+				return err
+			}
+		}
+
+		if _, err := q.UpdateUser(ctx, dbgen.UpdateUserParams{
+			ID:                userUUID,
+			DisplayNameJa:     nameJA,
+			DisplayNameEn:     nameEN,
+			DepartmentID:      deptUUID,
+			DepartmentTier:    string(in.Tier),
+			ReportsToID:       reportsToUUID,
+			IsFinanceApprover: in.IsFinanceApprover,
+			IsActive:          in.IsActive,
+		}); err != nil {
+			return err
+		}
+
+		if existing.IsActive && !in.IsActive {
+			revokedSessions, err = revokeSessionsAndChallengesTx(ctx, q, userUUID)
+			if err != nil {
+				return err
+			}
+		}
+
+		detail, err := loadAdminUserTx(ctx, q, userUUID)
+		if err != nil {
+			return err
+		}
+		out = detail
+
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:      in.ActorID,
+			DepartmentID: out.DepartmentID,
+			EventType:    "admin.user_updated",
+			EntityType:   "user",
+			EntityID:     out.ID,
+			Metadata: map[string]any{
+				"department_tier":     string(out.Tier),
+				"is_finance_approver": out.IsFinanceApprover,
+				"is_active":           out.IsActive,
+				"revoked_sessions":    revokedSessions,
+			},
+		})
+	})
+	if err != nil {
+		return AdminUserRecord{}, translateUnit2Error(err, false)
+	}
+	return out, nil
+}
+
+// DeactivateUser enforces last-active-admin protection, marks targetUserID inactive, revokes all active sessions, and logs admin.user_deactivated atomically.
+func (s *OrgStore) DeactivateUser(ctx context.Context, targetUserID, actorID string) (int, error) {
+	targetUUID, err := ParseUUID(targetUserID)
+	if err != nil {
+		return 0, ErrNotFound
+	}
+
+	var revoked int
+	err = s.withTx(ctx, func(q unit2Queries) error {
+		existing, err := q.GetUserByID(ctx, targetUUID)
+		if err != nil {
+			return err
+		}
+		if existing.IsActive {
+			if err := checkUserDeactivationAdminGuardTx(ctx, q, existing); err != nil {
+				return err
+			}
+			if _, err := q.DeactivateUser(ctx, targetUUID); err != nil {
+				return err
+			}
+		}
+
+		n, err := revokeSessionsAndChallengesTx(ctx, q, targetUUID)
+		if err != nil {
+			return err
+		}
+		revoked = int(n)
+
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:      actorID,
+			DepartmentID: existing.DepartmentID.String(),
+			EventType:    "admin.user_deactivated",
+			EntityType:   "user",
+			EntityID:     targetUserID,
+			Metadata: map[string]any{
+				"revoked_sessions": revoked,
+			},
+		})
+	})
+	if err != nil {
+		return 0, translateUnit2Error(err, false)
+	}
+	return revoked, nil
+}
+
+// ReplaceUserRoles enforces last-active-admin protection, replaces user_roles, and logs admin.user_roles_updated atomically.
+func (s *OrgStore) ReplaceUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) ([]string, error) {
+	targetUUID, err := ParseUUID(targetUserID)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	roleUUIDs, err := parseRoleIDList(roleIDs)
+	if err != nil {
+		return nil, err
+	}
+	assignedByUUID, err := parseOptionalPGUUID(actorID)
+	if err != nil {
+		return nil, &org.ValidationError{Field: "actor_id", Message: "invalid uuid"}
+	}
+
+	var assignedCodes []string
+	err = s.withTx(ctx, func(q unit2Queries) error {
+		targetUser, err := q.GetUserByID(ctx, targetUUID)
+		if err != nil {
+			return err
+		}
+
+		wasActiveAdmin, activeAdminCount, err := inspectActiveAdminStateTx(ctx, q, targetUser)
+		if err != nil {
+			return err
+		}
+
+		remainsActiveAdmin := false
+		codes := make([]string, 0, len(roleUUIDs))
+		for _, rid := range roleUUIDs {
+			r, err := q.GetRoleByID(ctx, rid)
+			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return ErrInvalidReference
+				}
+				return err
+			}
+			codes = append(codes, r.Code)
+			if targetUser.IsActive && !remainsActiveAdmin {
+				perms, err := q.ListPermissionCodesByRole(ctx, rid)
+				if err != nil {
+					return err
+				}
+				if slices.Contains(perms, string(org.PermRBACManage)) {
+					remainsActiveAdmin = true
+				}
+			}
+		}
+
+		if err := org.ValidateLastActiveAdmin(activeAdminCount, wasActiveAdmin, remainsActiveAdmin); err != nil {
+			return err
+		}
+
+		if err := q.DeleteUserRolesByUser(ctx, targetUUID); err != nil {
+			return err
+		}
+		for _, rid := range roleUUIDs {
+			if err := q.AssignUserRole(ctx, dbgen.AssignUserRoleParams{
+				UserID:     targetUUID,
+				RoleID:     rid,
+				AssignedBy: assignedByUUID,
+			}); err != nil {
+				return err
+			}
+		}
+		slices.Sort(codes)
+		assignedCodes = codes
+
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:      actorID,
+			DepartmentID: targetUser.DepartmentID.String(),
+			EventType:    "admin.user_roles_updated",
+			EntityType:   "user",
+			EntityID:     targetUserID,
+			Metadata: map[string]any{
+				"roles": assignedCodes,
+			},
+		})
+	})
+	if err != nil {
+		return nil, translateUnit2Error(err, false)
+	}
+	return assignedCodes, nil
+}
+
+func loadAdminUserTx(ctx context.Context, q unit2Queries, userUUID pgtype.UUID) (AdminUserRecord, error) {
+	u, err := q.GetUserByID(ctx, userUUID)
+	if err != nil {
+		return AdminUserRecord{}, translateUnit2Error(err, false)
+	}
+	roles, err := q.ListRolesByUser(ctx, userUUID)
+	if err != nil {
+		return AdminUserRecord{}, translateUnit2Error(err, false)
+	}
+	passkeys, err := q.CountWebAuthnCredentialsByUser(ctx, userUUID)
+	if err != nil {
+		return AdminUserRecord{}, translateUnit2Error(err, false)
+	}
+	roleCodes := make([]string, 0, len(roles))
+	for _, r := range roles {
+		roleCodes = append(roleCodes, r.Code)
+	}
+	return AdminUserRecord{
+		ID:                u.ID.String(),
+		Email:             u.Email,
+		DisplayNameJA:     u.DisplayNameJa,
+		DisplayNameEN:     u.DisplayNameEn,
+		DepartmentID:      u.DepartmentID.String(),
+		Tier:              org.Tier(u.DepartmentTier),
+		ReportsToID:       uuidStringPtr(u.ReportsToID),
+		IsFinanceApprover: u.IsFinanceApprover,
+		Locale:            u.Locale,
+		IsActive:          u.IsActive,
+		Roles:             roleCodes,
+		PasskeyCount:      int(passkeys),
+		CreatedAt:         u.CreatedAt.Time,
+		UpdatedAt:         u.UpdatedAt.Time,
+	}, nil
+}
+func inspectActiveAdminStateTx(ctx context.Context, q unit2Queries, u dbgen.User) (bool, int64, error) {
+	if !u.IsActive {
+		return false, 0, nil
+	}
+	perms, err := q.ListPermissionCodesByUser(ctx, u.ID)
+	if err != nil {
+		return false, 0, err
+	}
+	if !slices.Contains(perms, string(org.PermRBACManage)) {
+		return false, 0, nil
+	}
+	activeAdmins, err := q.CountActiveUsersWithPermission(ctx, string(org.PermRBACManage))
+	if err != nil {
+		return false, 0, err
+	}
+	return true, activeAdmins, nil
+}
+
+func checkUserDeactivationAdminGuardTx(ctx context.Context, q unit2Queries, u dbgen.User) error {
+	wasActiveAdmin, activeAdminCount, err := inspectActiveAdminStateTx(ctx, q, u)
+	if err != nil {
+		return err
+	}
+	return org.ValidateLastActiveAdmin(activeAdminCount, wasActiveAdmin, false)
+}
+
+func revokeSessionsAndChallengesTx(ctx context.Context, q unit2Queries, userUUID pgtype.UUID) (int64, error) {
+	revoked, err := q.RevokeAllUserSessions(ctx, userUUID)
+	if err != nil {
+		return 0, err
+	}
+	for _, kind := range []auth.ChallengeKind{
+		auth.ChallengeKindEmailOTP,
+		auth.ChallengeKindWebAuthnLogin,
+		auth.ChallengeKindWebAuthnRegister,
+	} {
+		if _, err := q.ConsumeActiveAuthChallengesForUser(ctx, dbgen.ConsumeActiveAuthChallengesForUserParams{
+			UserID: userUUID,
+			Kind:   string(kind),
+		}); err != nil {
+			return 0, err
+		}
+	}
+	return revoked, nil
+}
+func parseRoleIDList(raw []string) ([]pgtype.UUID, error) {
+	seen := make(map[pgtype.UUID]struct{}, len(raw))
+	out := make([]pgtype.UUID, 0, len(raw))
+	for _, idStr := range raw {
+		u, err := ParseUUID(strings.TrimSpace(idStr))
+		if err != nil {
+			return nil, &org.ValidationError{Field: "role_ids", Message: "invalid role uuid"}
+		}
+		if _, dup := seen[u]; dup {
+			continue
+		}
+		seen[u] = struct{}{}
+		out = append(out, u)
+	}
+	return out, nil
+}
