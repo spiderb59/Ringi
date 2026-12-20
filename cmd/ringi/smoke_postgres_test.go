@@ -82,7 +82,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	}
 
 	baseURL := "http://" + httpAddr
-	waitForReadyz(t, ctx, baseURL+"/readyz", &serveLogs)
+	waitForReadyz(ctx, t, baseURL+"/readyz", &serveLogs)
 
 	metaReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/meta", nil)
 	if err != nil {
@@ -147,7 +147,7 @@ func reserveLocalAddr(t *testing.T) string {
 	return addr
 }
 
-func waitForReadyz(t *testing.T, ctx context.Context, url string, logs *bytes.Buffer) {
+func waitForReadyz(ctx context.Context, t *testing.T, url string, logs *bytes.Buffer) {
 	t.Helper()
 	client := &http.Client{Timeout: 500 * time.Millisecond}
 	deadline := time.Now().Add(15 * time.Second)
