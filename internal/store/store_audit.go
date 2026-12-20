@@ -21,9 +21,9 @@ type AuditEntry = auth.AuditEntry
 
 // RecordAuditEvent appends an immutable audit_events row outside a larger domain mutation transaction.
 func (s *AuthStore) RecordAuditEvent(ctx context.Context, entry AuditEntry) error {
-	return translateUnit2Error(insertAuditEntry(ctx, s.q, entry), false)
+	return translateConstraintError(insertAuditEntry(ctx, s.q, entry), false)
 }
-func insertAuditEntry(ctx context.Context, q unit2Queries, entry AuditEntry) error {
+func insertAuditEntry(ctx context.Context, q storeQueries, entry AuditEntry) error {
 	pubID, err := NewUUID()
 	if err != nil {
 		return err

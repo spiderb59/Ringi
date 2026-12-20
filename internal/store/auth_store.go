@@ -8,8 +8,8 @@ import (
 
 // AuthStore persists 2FA challenges, WebAuthn credentials, post-2FA sessions, and auth audit events.
 type AuthStore struct {
-	q      unit2Queries
-	withTx unit2TxFunc
+	q      storeQueries
+	withTx storeTxFunc
 	clock  auth.Clock
 }
 
@@ -18,7 +18,7 @@ func NewAuthStore(st *Store, clock auth.Clock) *AuthStore {
 	if clock == nil {
 		clock = time.Now
 	}
-	var q unit2Queries
+	var q storeQueries
 	if st != nil {
 		q = st.q
 	}
@@ -29,7 +29,7 @@ func NewAuthStore(st *Store, clock auth.Clock) *AuthStore {
 	}
 }
 
-func newAuthStoreWithQueries(q unit2Queries, txFn unit2TxFunc, clock auth.Clock) *AuthStore {
+func newAuthStoreWithQueries(q storeQueries, txFn storeTxFunc, clock auth.Clock) *AuthStore {
 	if clock == nil {
 		clock = time.Now
 	}

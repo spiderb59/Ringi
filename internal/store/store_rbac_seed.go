@@ -110,7 +110,7 @@ var builtInSystemRoles = []builtInRoleSeed{
 
 // SeedRBAC idempotently seeds the 16 closed permissions and 5 built-in system roles without overwriting custom roles or admin edits.
 func (s *OrgStore) SeedRBAC(ctx context.Context) error {
-	err := s.withTx(ctx, func(q unit2Queries) error {
+	err := s.withTx(ctx, func(q storeQueries) error {
 		for _, code := range org.AllPermissions() {
 			desc, ok := permissionCatalogDescriptions[code]
 			if !ok {
@@ -162,5 +162,5 @@ func (s *OrgStore) SeedRBAC(ctx context.Context) error {
 		}
 		return nil
 	})
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }

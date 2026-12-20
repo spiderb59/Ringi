@@ -11,7 +11,7 @@ import (
 func TestTierLabelOverrides_SaveLoadAndFallback(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db, orgSt, _ := newTestUnit2Stores(t)
+	db, orgSt, _ := newTestStores(t)
 
 	// 1. Default fallback when system_meta has no org.tier_labels row.
 	initial, err := orgSt.GetResolvedTierLabels(ctx)

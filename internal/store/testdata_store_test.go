@@ -8,7 +8,7 @@ import (
 	"github.com/spiderb59/ringi/internal/testgen"
 )
 
-func TestTestdataCoordinator_RegistersUnit2CleanersChildrenFirst(t *testing.T) {
+func TestTestdataCoordinator_RegistersOrgCleanersChildrenFirst(t *testing.T) {
 	t.Parallel()
 	st := &Store{}
 	eng := testgen.NewEngine(testgen.NewRegistry(), time.Now)

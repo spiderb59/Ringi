@@ -13,7 +13,7 @@ import (
 	"github.com/spiderb59/ringi/internal/org"
 )
 
-// characterizeMemStore is an in-memory persistence store used strictly by the R1a characterization suite
+// characterizeMemStore is an in-memory persistence store used strictly by the HTTP characterization suite
 // to exercise the full integrated Handler -> auth.Service / org.Service -> Store wiring end-to-end.
 type characterizeMemStore struct {
 	mu          sync.Mutex

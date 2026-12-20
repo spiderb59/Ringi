@@ -12,7 +12,7 @@ import (
 func TestPasskeyPersistence_BackupStateCloneGuardAndIDOR(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db, orgSt, authSt := newTestUnit2Stores(t)
+	db, orgSt, authSt := newTestStores(t)
 
 	dept, _ := orgSt.CreateDepartment(ctx, CreateDepartmentInput{
 		Code: "sec", NameJA: "情報セキュリティ室", NameEN: "Security", IsActive: true,

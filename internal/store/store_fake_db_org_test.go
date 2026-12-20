@@ -12,7 +12,7 @@ import (
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
-func (db *fakeUnit2DB) CreateDepartment(_ context.Context, arg dbgen.CreateDepartmentParams) (dbgen.Department, error) {
+func (db *fakeStoreDB) CreateDepartment(_ context.Context, arg dbgen.CreateDepartmentParams) (dbgen.Department, error) {
 	for _, existing := range db.departments {
 		if existing.Code == arg.Code {
 			return dbgen.Department{}, &pgconn.PgError{Code: "23505", ConstraintName: "departments_code_key"}
@@ -33,7 +33,7 @@ func (db *fakeUnit2DB) CreateDepartment(_ context.Context, arg dbgen.CreateDepar
 	return d, nil
 }
 
-func (db *fakeUnit2DB) GetDepartmentByID(_ context.Context, id pgtype.UUID) (dbgen.Department, error) {
+func (db *fakeStoreDB) GetDepartmentByID(_ context.Context, id pgtype.UUID) (dbgen.Department, error) {
 	d, ok := db.departments[id]
 	if !ok {
 		return dbgen.Department{}, pgx.ErrNoRows
@@ -41,7 +41,7 @@ func (db *fakeUnit2DB) GetDepartmentByID(_ context.Context, id pgtype.UUID) (dbg
 	return d, nil
 }
 
-func (db *fakeUnit2DB) GetDepartmentByCode(_ context.Context, code string) (dbgen.Department, error) {
+func (db *fakeStoreDB) GetDepartmentByCode(_ context.Context, code string) (dbgen.Department, error) {
 	for _, d := range db.departments {
 		if d.Code == code {
 			return d, nil
@@ -50,7 +50,7 @@ func (db *fakeUnit2DB) GetDepartmentByCode(_ context.Context, code string) (dbge
 	return dbgen.Department{}, pgx.ErrNoRows
 }
 
-func (db *fakeUnit2DB) ListActiveDepartments(_ context.Context) ([]dbgen.Department, error) {
+func (db *fakeStoreDB) ListActiveDepartments(_ context.Context) ([]dbgen.Department, error) {
 	var out []dbgen.Department
 	for _, d := range db.departments {
 		if d.IsActive {
@@ -61,7 +61,7 @@ func (db *fakeUnit2DB) ListActiveDepartments(_ context.Context) ([]dbgen.Departm
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListAllDepartments(_ context.Context) ([]dbgen.Department, error) {
+func (db *fakeStoreDB) ListAllDepartments(_ context.Context) ([]dbgen.Department, error) {
 	out := make([]dbgen.Department, 0, len(db.departments))
 	for _, d := range db.departments {
 		out = append(out, d)
@@ -70,7 +70,7 @@ func (db *fakeUnit2DB) ListAllDepartments(_ context.Context) ([]dbgen.Department
 	return out, nil
 }
 
-func (db *fakeUnit2DB) UpdateDepartment(_ context.Context, arg dbgen.UpdateDepartmentParams) (dbgen.Department, error) {
+func (db *fakeStoreDB) UpdateDepartment(_ context.Context, arg dbgen.UpdateDepartmentParams) (dbgen.Department, error) {
 	d, ok := db.departments[arg.ID]
 	if !ok {
 		return dbgen.Department{}, pgx.ErrNoRows
@@ -85,7 +85,7 @@ func (db *fakeUnit2DB) UpdateDepartment(_ context.Context, arg dbgen.UpdateDepar
 	return d, nil
 }
 
-func (db *fakeUnit2DB) CountUsersInDepartment(_ context.Context, departmentID pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) CountUsersInDepartment(_ context.Context, departmentID pgtype.UUID) (int64, error) {
 	var n int64
 	for _, u := range db.users {
 		if u.DepartmentID == departmentID {
@@ -95,7 +95,7 @@ func (db *fakeUnit2DB) CountUsersInDepartment(_ context.Context, departmentID pg
 	return n, nil
 }
 
-func (db *fakeUnit2DB) CountUsersGroupByDepartment(_ context.Context) ([]dbgen.CountUsersGroupByDepartmentRow, error) {
+func (db *fakeStoreDB) CountUsersGroupByDepartment(_ context.Context) ([]dbgen.CountUsersGroupByDepartmentRow, error) {
 	counts := make(map[pgtype.UUID]int64)
 	for _, u := range db.users {
 		counts[u.DepartmentID]++
@@ -107,7 +107,7 @@ func (db *fakeUnit2DB) CountUsersGroupByDepartment(_ context.Context) ([]dbgen.C
 	return out, nil
 }
 
-func (db *fakeUnit2DB) DeleteDepartment(_ context.Context, id pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) DeleteDepartment(_ context.Context, id pgtype.UUID) (int64, error) {
 	for _, u := range db.users {
 		if u.DepartmentID == id {
 			return 0, &pgconn.PgError{Code: "23503", ConstraintName: "users_department_id_fkey"}
@@ -120,7 +120,7 @@ func (db *fakeUnit2DB) DeleteDepartment(_ context.Context, id pgtype.UUID) (int6
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) CreateUser(_ context.Context, arg dbgen.CreateUserParams) (dbgen.User, error) {
+func (db *fakeStoreDB) CreateUser(_ context.Context, arg dbgen.CreateUserParams) (dbgen.User, error) {
 	if _, ok := db.departments[arg.DepartmentID]; !ok {
 		return dbgen.User{}, &pgconn.PgError{Code: "23503", ConstraintName: "users_department_id_fkey"}
 	}
@@ -148,7 +148,7 @@ func (db *fakeUnit2DB) CreateUser(_ context.Context, arg dbgen.CreateUserParams)
 	return u, nil
 }
 
-func (db *fakeUnit2DB) GetUserByID(_ context.Context, id pgtype.UUID) (dbgen.User, error) {
+func (db *fakeStoreDB) GetUserByID(_ context.Context, id pgtype.UUID) (dbgen.User, error) {
 	u, ok := db.users[id]
 	if !ok {
 		return dbgen.User{}, pgx.ErrNoRows
@@ -156,7 +156,7 @@ func (db *fakeUnit2DB) GetUserByID(_ context.Context, id pgtype.UUID) (dbgen.Use
 	return u, nil
 }
 
-func (db *fakeUnit2DB) GetUserByEmail(_ context.Context, lower string) (dbgen.User, error) {
+func (db *fakeStoreDB) GetUserByEmail(_ context.Context, lower string) (dbgen.User, error) {
 	for _, u := range db.users {
 		if strings.EqualFold(u.Email, lower) {
 			return u, nil
@@ -165,7 +165,7 @@ func (db *fakeUnit2DB) GetUserByEmail(_ context.Context, lower string) (dbgen.Us
 	return dbgen.User{}, pgx.ErrNoRows
 }
 
-func (db *fakeUnit2DB) GetUserRefByID(_ context.Context, id pgtype.UUID) (dbgen.GetUserRefByIDRow, error) {
+func (db *fakeStoreDB) GetUserRefByID(_ context.Context, id pgtype.UUID) (dbgen.GetUserRefByIDRow, error) {
 	u, ok := db.users[id]
 	if !ok {
 		return dbgen.GetUserRefByIDRow{}, pgx.ErrNoRows
@@ -179,7 +179,7 @@ func (db *fakeUnit2DB) GetUserRefByID(_ context.Context, id pgtype.UUID) (dbgen.
 	}, nil
 }
 
-func (db *fakeUnit2DB) ListUserRefsByDepartment(_ context.Context, departmentID pgtype.UUID) ([]dbgen.ListUserRefsByDepartmentRow, error) {
+func (db *fakeStoreDB) ListUserRefsByDepartment(_ context.Context, departmentID pgtype.UUID) ([]dbgen.ListUserRefsByDepartmentRow, error) {
 	var out []dbgen.ListUserRefsByDepartmentRow
 	for _, u := range db.users {
 		if u.DepartmentID == departmentID {
@@ -195,7 +195,7 @@ func (db *fakeUnit2DB) ListUserRefsByDepartment(_ context.Context, departmentID 
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListActiveDepartmentHeads(_ context.Context) ([]dbgen.ListActiveDepartmentHeadsRow, error) {
+func (db *fakeStoreDB) ListActiveDepartmentHeads(_ context.Context) ([]dbgen.ListActiveDepartmentHeadsRow, error) {
 	var out []dbgen.ListActiveDepartmentHeadsRow
 	for _, u := range db.users {
 		if u.IsActive && u.DepartmentTier == string(org.TierDepartmentHead) {
@@ -211,7 +211,7 @@ func (db *fakeUnit2DB) ListActiveDepartmentHeads(_ context.Context) ([]dbgen.Lis
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListUsersDirectory(_ context.Context) ([]dbgen.ListUsersDirectoryRow, error) {
+func (db *fakeStoreDB) ListUsersDirectory(_ context.Context) ([]dbgen.ListUsersDirectoryRow, error) {
 	var out []dbgen.ListUsersDirectoryRow
 	for _, u := range db.users {
 		if u.IsActive {
@@ -227,7 +227,7 @@ func (db *fakeUnit2DB) ListUsersDirectory(_ context.Context) ([]dbgen.ListUsersD
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListUsersFiltered(_ context.Context, arg dbgen.ListUsersFilteredParams) ([]dbgen.ListUsersFilteredRow, error) {
+func (db *fakeStoreDB) ListUsersFiltered(_ context.Context, arg dbgen.ListUsersFilteredParams) ([]dbgen.ListUsersFilteredRow, error) {
 	var out []dbgen.ListUsersFilteredRow
 	for _, u := range db.users {
 		if arg.DepartmentID.Valid && u.DepartmentID != arg.DepartmentID {
@@ -270,7 +270,7 @@ func (db *fakeUnit2DB) ListUsersFiltered(_ context.Context, arg dbgen.ListUsersF
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListUsersByDepartmentAndTier(_ context.Context, arg dbgen.ListUsersByDepartmentAndTierParams) ([]dbgen.ListUsersByDepartmentAndTierRow, error) {
+func (db *fakeStoreDB) ListUsersByDepartmentAndTier(_ context.Context, arg dbgen.ListUsersByDepartmentAndTierParams) ([]dbgen.ListUsersByDepartmentAndTierRow, error) {
 	var out []dbgen.ListUsersByDepartmentAndTierRow
 	for _, u := range db.users {
 		if u.IsActive && u.DepartmentID == arg.DepartmentID && u.DepartmentTier == arg.DepartmentTier {
@@ -293,7 +293,7 @@ func (db *fakeUnit2DB) ListUsersByDepartmentAndTier(_ context.Context, arg dbgen
 	return out, nil
 }
 
-func (db *fakeUnit2DB) UpdateUser(_ context.Context, arg dbgen.UpdateUserParams) (dbgen.User, error) {
+func (db *fakeStoreDB) UpdateUser(_ context.Context, arg dbgen.UpdateUserParams) (dbgen.User, error) {
 	u, ok := db.users[arg.ID]
 	if !ok {
 		return dbgen.User{}, pgx.ErrNoRows
@@ -310,7 +310,7 @@ func (db *fakeUnit2DB) UpdateUser(_ context.Context, arg dbgen.UpdateUserParams)
 	return u, nil
 }
 
-func (db *fakeUnit2DB) UpdateUserLocale(_ context.Context, arg dbgen.UpdateUserLocaleParams) (dbgen.UpdateUserLocaleRow, error) {
+func (db *fakeStoreDB) UpdateUserLocale(_ context.Context, arg dbgen.UpdateUserLocaleParams) (dbgen.UpdateUserLocaleRow, error) {
 	u, ok := db.users[arg.ID]
 	if !ok {
 		return dbgen.UpdateUserLocaleRow{}, pgx.ErrNoRows
@@ -321,7 +321,7 @@ func (db *fakeUnit2DB) UpdateUserLocale(_ context.Context, arg dbgen.UpdateUserL
 	return dbgen.UpdateUserLocaleRow{ID: u.ID, Locale: u.Locale, UpdatedAt: u.UpdatedAt}, nil
 }
 
-func (db *fakeUnit2DB) UpdateUserPasswordHash(_ context.Context, arg dbgen.UpdateUserPasswordHashParams) (int64, error) {
+func (db *fakeStoreDB) UpdateUserPasswordHash(_ context.Context, arg dbgen.UpdateUserPasswordHashParams) (int64, error) {
 	u, ok := db.users[arg.ID]
 	if !ok {
 		return 0, nil
@@ -332,7 +332,7 @@ func (db *fakeUnit2DB) UpdateUserPasswordHash(_ context.Context, arg dbgen.Updat
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) DeactivateUser(_ context.Context, id pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) DeactivateUser(_ context.Context, id pgtype.UUID) (int64, error) {
 	if err := db.maybeFail("DeactivateUser"); err != nil {
 		return 0, err
 	}
@@ -346,7 +346,7 @@ func (db *fakeUnit2DB) DeactivateUser(_ context.Context, id pgtype.UUID) (int64,
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) UpsertPermission(_ context.Context, arg dbgen.UpsertPermissionParams) (dbgen.Permission, error) {
+func (db *fakeStoreDB) UpsertPermission(_ context.Context, arg dbgen.UpsertPermissionParams) (dbgen.Permission, error) {
 	p := dbgen.Permission{
 		Code:          arg.Code,
 		DescriptionJa: arg.DescriptionJa,
@@ -357,7 +357,7 @@ func (db *fakeUnit2DB) UpsertPermission(_ context.Context, arg dbgen.UpsertPermi
 	return p, nil
 }
 
-func (db *fakeUnit2DB) ListPermissions(_ context.Context) ([]dbgen.Permission, error) {
+func (db *fakeStoreDB) ListPermissions(_ context.Context) ([]dbgen.Permission, error) {
 	out := make([]dbgen.Permission, 0, len(db.permissions))
 	for _, p := range db.permissions {
 		out = append(out, p)
@@ -366,7 +366,7 @@ func (db *fakeUnit2DB) ListPermissions(_ context.Context) ([]dbgen.Permission, e
 	return out, nil
 }
 
-func (db *fakeUnit2DB) CreateRole(_ context.Context, arg dbgen.CreateRoleParams) (dbgen.Role, error) {
+func (db *fakeStoreDB) CreateRole(_ context.Context, arg dbgen.CreateRoleParams) (dbgen.Role, error) {
 	for _, existing := range db.roles {
 		if existing.Code == arg.Code {
 			return dbgen.Role{}, &pgconn.PgError{Code: "23505", ConstraintName: "roles_code_key"}
@@ -387,7 +387,7 @@ func (db *fakeUnit2DB) CreateRole(_ context.Context, arg dbgen.CreateRoleParams)
 	return r, nil
 }
 
-func (db *fakeUnit2DB) GetRoleByID(_ context.Context, id pgtype.UUID) (dbgen.Role, error) {
+func (db *fakeStoreDB) GetRoleByID(_ context.Context, id pgtype.UUID) (dbgen.Role, error) {
 	r, ok := db.roles[id]
 	if !ok {
 		return dbgen.Role{}, pgx.ErrNoRows
@@ -395,7 +395,7 @@ func (db *fakeUnit2DB) GetRoleByID(_ context.Context, id pgtype.UUID) (dbgen.Rol
 	return r, nil
 }
 
-func (db *fakeUnit2DB) GetRoleByCode(_ context.Context, code string) (dbgen.Role, error) {
+func (db *fakeStoreDB) GetRoleByCode(_ context.Context, code string) (dbgen.Role, error) {
 	for _, r := range db.roles {
 		if r.Code == code {
 			return r, nil
@@ -404,7 +404,7 @@ func (db *fakeUnit2DB) GetRoleByCode(_ context.Context, code string) (dbgen.Role
 	return dbgen.Role{}, pgx.ErrNoRows
 }
 
-func (db *fakeUnit2DB) ListRoles(_ context.Context) ([]dbgen.Role, error) {
+func (db *fakeStoreDB) ListRoles(_ context.Context) ([]dbgen.Role, error) {
 	out := make([]dbgen.Role, 0, len(db.roles))
 	for _, r := range db.roles {
 		out = append(out, r)
@@ -421,7 +421,7 @@ func (db *fakeUnit2DB) ListRoles(_ context.Context) ([]dbgen.Role, error) {
 	return out, nil
 }
 
-func (db *fakeUnit2DB) UpdateRole(_ context.Context, arg dbgen.UpdateRoleParams) (dbgen.Role, error) {
+func (db *fakeStoreDB) UpdateRole(_ context.Context, arg dbgen.UpdateRoleParams) (dbgen.Role, error) {
 	r, ok := db.roles[arg.ID]
 	if !ok {
 		return dbgen.Role{}, pgx.ErrNoRows
@@ -435,7 +435,7 @@ func (db *fakeUnit2DB) UpdateRole(_ context.Context, arg dbgen.UpdateRoleParams)
 	return r, nil
 }
 
-func (db *fakeUnit2DB) DeleteRoleIfCustom(_ context.Context, id pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) DeleteRoleIfCustom(_ context.Context, id pgtype.UUID) (int64, error) {
 	r, ok := db.roles[id]
 	if !ok || r.IsSystem {
 		return 0, nil
@@ -450,7 +450,7 @@ func (db *fakeUnit2DB) DeleteRoleIfCustom(_ context.Context, id pgtype.UUID) (in
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) AddRolePermission(_ context.Context, arg dbgen.AddRolePermissionParams) error {
+func (db *fakeStoreDB) AddRolePermission(_ context.Context, arg dbgen.AddRolePermissionParams) error {
 	if db.rolePerms[arg.RoleID] == nil {
 		db.rolePerms[arg.RoleID] = make(map[string]struct{})
 	}
@@ -458,12 +458,12 @@ func (db *fakeUnit2DB) AddRolePermission(_ context.Context, arg dbgen.AddRolePer
 	return nil
 }
 
-func (db *fakeUnit2DB) DeleteRolePermissionsByRole(_ context.Context, roleID pgtype.UUID) error {
+func (db *fakeStoreDB) DeleteRolePermissionsByRole(_ context.Context, roleID pgtype.UUID) error {
 	delete(db.rolePerms, roleID)
 	return nil
 }
 
-func (db *fakeUnit2DB) ListPermissionCodesByRole(_ context.Context, roleID pgtype.UUID) ([]string, error) {
+func (db *fakeStoreDB) ListPermissionCodesByRole(_ context.Context, roleID pgtype.UUID) ([]string, error) {
 	var out []string
 	for p := range db.rolePerms[roleID] {
 		out = append(out, p)
@@ -472,7 +472,7 @@ func (db *fakeUnit2DB) ListPermissionCodesByRole(_ context.Context, roleID pgtyp
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListAllRolePermissions(_ context.Context) ([]dbgen.ListAllRolePermissionsRow, error) {
+func (db *fakeStoreDB) ListAllRolePermissions(_ context.Context) ([]dbgen.ListAllRolePermissionsRow, error) {
 	var out []dbgen.ListAllRolePermissionsRow
 	for roleID, perms := range db.rolePerms {
 		for p := range perms {
@@ -488,7 +488,7 @@ func (db *fakeUnit2DB) ListAllRolePermissions(_ context.Context) ([]dbgen.ListAl
 	return out, nil
 }
 
-func (db *fakeUnit2DB) AssignUserRole(_ context.Context, arg dbgen.AssignUserRoleParams) error {
+func (db *fakeStoreDB) AssignUserRole(_ context.Context, arg dbgen.AssignUserRoleParams) error {
 	if _, ok := db.roles[arg.RoleID]; !ok {
 		return &pgconn.PgError{Code: "23503", ConstraintName: "user_roles_role_id_fkey"}
 	}
@@ -504,12 +504,12 @@ func (db *fakeUnit2DB) AssignUserRole(_ context.Context, arg dbgen.AssignUserRol
 	return nil
 }
 
-func (db *fakeUnit2DB) DeleteUserRolesByUser(_ context.Context, userID pgtype.UUID) error {
+func (db *fakeStoreDB) DeleteUserRolesByUser(_ context.Context, userID pgtype.UUID) error {
 	delete(db.userRoles, userID)
 	return nil
 }
 
-func (db *fakeUnit2DB) ListRolesByUser(_ context.Context, userID pgtype.UUID) ([]dbgen.Role, error) {
+func (db *fakeStoreDB) ListRolesByUser(_ context.Context, userID pgtype.UUID) ([]dbgen.Role, error) {
 	var out []dbgen.Role
 	for roleID := range db.userRoles[userID] {
 		if r, ok := db.roles[roleID]; ok {
@@ -520,7 +520,7 @@ func (db *fakeUnit2DB) ListRolesByUser(_ context.Context, userID pgtype.UUID) ([
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListRoleCodesByUsers(_ context.Context, userIDs []pgtype.UUID) ([]dbgen.ListRoleCodesByUsersRow, error) {
+func (db *fakeStoreDB) ListRoleCodesByUsers(_ context.Context, userIDs []pgtype.UUID) ([]dbgen.ListRoleCodesByUsersRow, error) {
 	var out []dbgen.ListRoleCodesByUsersRow
 	for _, uid := range userIDs {
 		for roleID := range db.userRoles[uid] {
@@ -538,7 +538,7 @@ func (db *fakeUnit2DB) ListRoleCodesByUsers(_ context.Context, userIDs []pgtype.
 	return out, nil
 }
 
-func (db *fakeUnit2DB) ListPermissionCodesByUser(_ context.Context, userID pgtype.UUID) ([]string, error) {
+func (db *fakeStoreDB) ListPermissionCodesByUser(_ context.Context, userID pgtype.UUID) ([]string, error) {
 	seen := make(map[string]struct{})
 	for roleID := range db.userRoles[userID] {
 		for p := range db.rolePerms[roleID] {
@@ -553,7 +553,7 @@ func (db *fakeUnit2DB) ListPermissionCodesByUser(_ context.Context, userID pgtyp
 	return out, nil
 }
 
-func (db *fakeUnit2DB) CountUsersWithRole(_ context.Context, roleID pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) CountUsersWithRole(_ context.Context, roleID pgtype.UUID) (int64, error) {
 	var n int64
 	for _, rm := range db.userRoles {
 		if _, ok := rm[roleID]; ok {
@@ -563,7 +563,7 @@ func (db *fakeUnit2DB) CountUsersWithRole(_ context.Context, roleID pgtype.UUID)
 	return n, nil
 }
 
-func (db *fakeUnit2DB) CountUsersGroupByRole(_ context.Context) ([]dbgen.CountUsersGroupByRoleRow, error) {
+func (db *fakeStoreDB) CountUsersGroupByRole(_ context.Context) ([]dbgen.CountUsersGroupByRoleRow, error) {
 	counts := make(map[pgtype.UUID]int64)
 	for _, rm := range db.userRoles {
 		for rid := range rm {
@@ -577,7 +577,7 @@ func (db *fakeUnit2DB) CountUsersGroupByRole(_ context.Context) ([]dbgen.CountUs
 	return out, nil
 }
 
-func (db *fakeUnit2DB) CountActiveUsersWithPermission(_ context.Context, permissionCode string) (int64, error) {
+func (db *fakeStoreDB) CountActiveUsersWithPermission(_ context.Context, permissionCode string) (int64, error) {
 	var n int64
 	for uid, u := range db.users {
 		if !u.IsActive {

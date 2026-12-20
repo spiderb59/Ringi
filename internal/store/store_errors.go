@@ -19,7 +19,7 @@ var (
 	ErrCheckViolation             = errors.New("database check constraint violated")
 )
 
-func translateUnit2Error(err error, deleting bool) error {
+func translateConstraintError(err error, deleting bool) error {
 	if err == nil {
 		return nil
 	}

@@ -34,7 +34,7 @@ func (s *AuthStore) ConsumeChallengeAndCreateSession(
 	}
 
 	var stored auth.Session
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.ConsumeAuthChallenge(ctx, chUUID)
 		if err != nil {
 			return err
@@ -83,7 +83,7 @@ func (s *AuthStore) ConsumeChallengeAndCreateSession(
 		})
 	})
 	if err != nil {
-		return auth.Session{}, translateUnit2Error(err, false)
+		return auth.Session{}, translateConstraintError(err, false)
 	}
 	return stored, nil
 }
@@ -99,7 +99,7 @@ func (s *AuthStore) GetSessionByToken(ctx context.Context, rawToken string) (aut
 		return auth.Session{}, false, auth.ErrInvalidSessionToken
 	}
 	if err != nil {
-		return auth.Session{}, false, translateUnit2Error(err, false)
+		return auth.Session{}, false, translateConstraintError(err, false)
 	}
 	sess := auth.Session{
 		ID:         row.ID.String(),
@@ -123,7 +123,7 @@ func (s *AuthStore) TouchSession(ctx context.Context, sessionID string) error {
 	if err != nil {
 		return auth.ErrInvalidSessionToken
 	}
-	return translateUnit2Error(s.q.TouchSession(ctx, sid), false)
+	return translateConstraintError(s.q.TouchSession(ctx, sid), false)
 }
 
 // RevokeSession marks sessionID revoked and appends auth.logout atomically.
@@ -132,7 +132,7 @@ func (s *AuthStore) RevokeSession(ctx context.Context, sessionID, actorID string
 	if err != nil {
 		return auth.ErrInvalidSessionToken
 	}
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.RevokeSession(ctx, sid)
 		if err != nil {
 			return err
@@ -147,7 +147,7 @@ func (s *AuthStore) RevokeSession(ctx context.Context, sessionID, actorID string
 			EntityID:   sessionID,
 		})
 	})
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }
 
 // AdminRevokeUserSessions revokes all active sessions for targetUserID and logs security.sessions_revoked atomically.
@@ -158,7 +158,7 @@ func (s *AuthStore) AdminRevokeUserSessions(ctx context.Context, targetUserID, a
 	}
 
 	var revoked int
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		u, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err
@@ -180,7 +180,7 @@ func (s *AuthStore) AdminRevokeUserSessions(ctx context.Context, targetUserID, a
 		})
 	})
 	if err != nil {
-		return 0, translateUnit2Error(err, false)
+		return 0, translateConstraintError(err, false)
 	}
 	return revoked, nil
 }

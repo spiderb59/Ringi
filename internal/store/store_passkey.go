@@ -25,7 +25,7 @@ func (s *AuthStore) CreatePasskeyChallenge(ctx context.Context, ch auth.PasskeyC
 		return &auth.ValidationError{Field: "user_id", Message: "invalid uuid"}
 	}
 
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if _, err := q.ConsumeActiveAuthChallengesForUser(ctx, dbgen.ConsumeActiveAuthChallengesForUserParams{
 			UserID: userID,
 			Kind:   string(ch.Kind),
@@ -43,7 +43,7 @@ func (s *AuthStore) CreatePasskeyChallenge(ctx context.Context, ch auth.PasskeyC
 		})
 		return err
 	})
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }
 
 // GetPasskeyChallengeByToken hashes token and fetches the corresponding WebAuthn ceremony challenge.
@@ -57,7 +57,7 @@ func (s *AuthStore) GetPasskeyChallengeByToken(ctx context.Context, token auth.P
 		return auth.PasskeyChallenge{}, auth.ErrInvalidChallenge
 	}
 	if err != nil {
-		return auth.PasskeyChallenge{}, translateUnit2Error(err, false)
+		return auth.PasskeyChallenge{}, translateConstraintError(err, false)
 	}
 	if auth.ChallengeKind(row.Kind) != wantKind {
 		return auth.PasskeyChallenge{}, auth.ErrInvalidChallengeKind
@@ -79,7 +79,7 @@ func (s *AuthStore) GetLatestPasskeyChallengeForUser(ctx context.Context, userID
 		return auth.PasskeyChallenge{}, auth.ErrInvalidChallenge
 	}
 	if err != nil {
-		return auth.PasskeyChallenge{}, translateUnit2Error(err, false)
+		return auth.PasskeyChallenge{}, translateConstraintError(err, false)
 	}
 	return toDomainPasskeyChallenge(row), nil
 }
@@ -118,7 +118,7 @@ func (s *AuthStore) CompletePasskeyLoginAndCreateSession(
 	}
 
 	var stored auth.Session
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.ConsumeAuthChallenge(ctx, chUUID)
 		if err != nil {
 			return err
@@ -182,7 +182,7 @@ func (s *AuthStore) CompletePasskeyLoginAndCreateSession(
 		})
 	})
 	if err != nil {
-		return auth.Session{}, translateUnit2Error(err, false)
+		return auth.Session{}, translateConstraintError(err, false)
 	}
 	return stored, nil
 }
@@ -226,7 +226,7 @@ func (s *AuthStore) CompletePasskeyRegistration(
 	}
 
 	var saved auth.PasskeyCredential
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.ConsumeAuthChallenge(ctx, chUUID)
 		if err != nil {
 			return err
@@ -266,7 +266,7 @@ func (s *AuthStore) CompletePasskeyRegistration(
 		})
 	})
 	if err != nil {
-		return auth.PasskeyCredential{}, translateUnit2Error(err, false)
+		return auth.PasskeyCredential{}, translateConstraintError(err, false)
 	}
 	return saved, nil
 }
@@ -279,7 +279,7 @@ func (s *AuthStore) ListPasskeysByUser(ctx context.Context, userID string) ([]au
 	}
 	rows, err := s.q.ListWebAuthnCredentialsByUser(ctx, uid)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	out := make([]auth.PasskeyCredential, 0, len(rows))
 	for _, r := range rows {
@@ -304,7 +304,7 @@ func (s *AuthStore) UpdatePasskeyLabelForUser(ctx context.Context, userID, passk
 	}
 
 	var out auth.PasskeyCredential
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		existing, err := q.GetWebAuthnCredentialByIDForUser(ctx, dbgen.GetWebAuthnCredentialByIDForUserParams{
 			ID:     pid,
 			UserID: uid,
@@ -346,7 +346,7 @@ func (s *AuthStore) UpdatePasskeyLabelForUser(ctx context.Context, userID, passk
 		})
 	})
 	if err != nil {
-		return auth.PasskeyCredential{}, translateUnit2Error(err, false)
+		return auth.PasskeyCredential{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -362,7 +362,7 @@ func (s *AuthStore) DeletePasskeyForUser(ctx context.Context, userID, passkeyID 
 		return auth.ErrPasskeyNotFound
 	}
 
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.DeleteWebAuthnCredentialForUser(ctx, dbgen.DeleteWebAuthnCredentialForUserParams{
 			ID:     pid,
 			UserID: uid,
@@ -380,7 +380,7 @@ func (s *AuthStore) DeletePasskeyForUser(ctx context.Context, userID, passkeyID 
 			EntityID:   passkeyID,
 		})
 	})
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }
 
 // AdminResetUserPasskeys removes all enrolled passkeys for targetUserID and logs security.passkeys_reset atomically.
@@ -391,7 +391,7 @@ func (s *AuthStore) AdminResetUserPasskeys(ctx context.Context, targetUserID, ac
 	}
 
 	var deleted int
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		u, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err
@@ -413,7 +413,7 @@ func (s *AuthStore) AdminResetUserPasskeys(ctx context.Context, targetUserID, ac
 		})
 	})
 	if err != nil {
-		return 0, translateUnit2Error(err, false)
+		return 0, translateConstraintError(err, false)
 	}
 	return deleted, nil
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
-type unit2Queries interface {
+type storeQueries interface {
 	InsertAuditEvent(ctx context.Context, arg dbgen.InsertAuditEventParams) (dbgen.AuditEvent, error)
 	GetSystemMetaValue(ctx context.Context, key string) (string, error)
 	UpsertSystemMetaValue(ctx context.Context, arg dbgen.UpsertSystemMetaValueParams) (dbgen.SystemMetum, error)
@@ -85,15 +85,15 @@ type unit2Queries interface {
 	RevokeOtherUserSessions(ctx context.Context, arg dbgen.RevokeOtherUserSessionsParams) (int64, error)
 }
 
-var _ unit2Queries = (*dbgen.Queries)(nil)
+var _ storeQueries = (*dbgen.Queries)(nil)
 
-type unit2TxFunc func(ctx context.Context, fn func(q unit2Queries) error) error
+type storeTxFunc func(ctx context.Context, fn func(q storeQueries) error) error
 
-func makePoolTxFunc(st *Store) unit2TxFunc {
+func makePoolTxFunc(st *Store) storeTxFunc {
 	if st == nil {
 		return nil
 	}
-	return func(ctx context.Context, fn func(q unit2Queries) error) error {
+	return func(ctx context.Context, fn func(q storeQueries) error) error {
 		return pgx.BeginTxFunc(ctx, st.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 			return fn(st.q.WithTx(tx))
 		})

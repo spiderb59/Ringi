@@ -13,9 +13,9 @@ import (
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
-// fakeUnit2DB is an in-memory transactional implementation of unit2Queries for fast unit tests.
+// fakeStoreDB is an in-memory transactional implementation of storeQueries for fast unit tests.
 // Every withTx call clones state and commits ONLY when fn returns nil, proving atomic rollback semantics.
-type fakeUnit2DB struct {
+type fakeStoreDB struct {
 	now         time.Time
 	meta        map[string]dbgen.SystemMetum
 	departments map[pgtype.UUID]dbgen.Department
@@ -32,8 +32,8 @@ type fakeUnit2DB struct {
 	injectedErr error
 }
 
-func newFakeUnit2DB(now time.Time) *fakeUnit2DB {
-	return &fakeUnit2DB{
+func newFakeStoreDB(now time.Time) *fakeStoreDB {
+	return &fakeStoreDB{
 		now:         now,
 		meta:        make(map[string]dbgen.SystemMetum),
 		departments: make(map[pgtype.UUID]dbgen.Department),
@@ -48,8 +48,8 @@ func newFakeUnit2DB(now time.Time) *fakeUnit2DB {
 	}
 }
 
-func (db *fakeUnit2DB) clone() *fakeUnit2DB {
-	cp := &fakeUnit2DB{
+func (db *fakeStoreDB) clone() *fakeStoreDB {
+	cp := &fakeStoreDB{
 		now:         db.now,
 		meta:        maps.Clone(db.meta),
 		departments: maps.Clone(db.departments),
@@ -90,7 +90,7 @@ func (db *fakeUnit2DB) clone() *fakeUnit2DB {
 	return cp
 }
 
-func (db *fakeUnit2DB) withTx(ctx context.Context, fn func(q unit2Queries) error) error {
+func (db *fakeStoreDB) withTx(ctx context.Context, fn func(q storeQueries) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func (db *fakeUnit2DB) withTx(ctx context.Context, fn func(q unit2Queries) error
 	return nil
 }
 
-func (db *fakeUnit2DB) maybeFail(op string) error {
+func (db *fakeStoreDB) maybeFail(op string) error {
 	if db.failNextOp == op {
 		err := db.injectedErr
 		if err == nil {
@@ -117,11 +117,11 @@ func (db *fakeUnit2DB) maybeFail(op string) error {
 	return nil
 }
 
-func (db *fakeUnit2DB) ts(t time.Time) pgtype.Timestamptz {
+func (db *fakeStoreDB) ts(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: true}
 }
 
-func (db *fakeUnit2DB) InsertAuditEvent(_ context.Context, arg dbgen.InsertAuditEventParams) (dbgen.AuditEvent, error) {
+func (db *fakeStoreDB) InsertAuditEvent(_ context.Context, arg dbgen.InsertAuditEventParams) (dbgen.AuditEvent, error) {
 	if err := db.maybeFail("InsertAuditEvent"); err != nil {
 		return dbgen.AuditEvent{}, err
 	}
@@ -143,7 +143,7 @@ func (db *fakeUnit2DB) InsertAuditEvent(_ context.Context, arg dbgen.InsertAudit
 	return ev, nil
 }
 
-func (db *fakeUnit2DB) GetSystemMetaValue(_ context.Context, key string) (string, error) {
+func (db *fakeStoreDB) GetSystemMetaValue(_ context.Context, key string) (string, error) {
 	m, ok := db.meta[key]
 	if !ok {
 		return "", pgx.ErrNoRows
@@ -151,7 +151,7 @@ func (db *fakeUnit2DB) GetSystemMetaValue(_ context.Context, key string) (string
 	return m.Value, nil
 }
 
-func (db *fakeUnit2DB) UpsertSystemMetaValue(_ context.Context, arg dbgen.UpsertSystemMetaValueParams) (dbgen.SystemMetum, error) {
+func (db *fakeStoreDB) UpsertSystemMetaValue(_ context.Context, arg dbgen.UpsertSystemMetaValueParams) (dbgen.SystemMetum, error) {
 	if err := db.maybeFail("UpsertSystemMetaValue"); err != nil {
 		return dbgen.SystemMetum{}, err
 	}
@@ -160,17 +160,17 @@ func (db *fakeUnit2DB) UpsertSystemMetaValue(_ context.Context, arg dbgen.Upsert
 	return m, nil
 }
 
-func (db *fakeUnit2DB) DeleteSystemMetaValue(_ context.Context, key string) (int64, error) {
+func (db *fakeStoreDB) DeleteSystemMetaValue(_ context.Context, key string) (int64, error) {
 	if _, ok := db.meta[key]; !ok {
 		return 0, nil
 	}
 	delete(db.meta, key)
 	return 1, nil
 }
-func newTestUnit2Stores(t *testing.T) (*fakeUnit2DB, *OrgStore, *AuthStore) {
+func newTestStores(t *testing.T) (*fakeStoreDB, *OrgStore, *AuthStore) {
 	t.Helper()
 	now := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
-	db := newFakeUnit2DB(now)
+	db := newFakeStoreDB(now)
 	clock := func() time.Time { return db.now }
 	return db, newOrgStoreWithQueries(db, db.withTx), newAuthStoreWithQueries(db, db.withTx, clock)
 }

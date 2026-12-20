@@ -57,22 +57,22 @@ func NewTestdataCoordinator(st *Store, eng *testgen.Engine) *TestdataCoordinator
 		store:  st,
 		engine: eng,
 	}
-	tc.registerUnit2Cleaners()
+	tc.registerOrgCleaners()
 	return tc
 }
 
-func (tc *TestdataCoordinator) registerUnit2Cleaners() {
+func (tc *TestdataCoordinator) registerOrgCleaners() {
 	tc.RegisterCleaner(TestdataEntityUser, CleanerOrderUser, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
 		n, err := tc.store.q.WithTx(tx).DeleteUsersByIDs(ctx, ids)
-		return int(n), translateUnit2Error(err, true)
+		return int(n), translateConstraintError(err, true)
 	})
 	tc.RegisterCleaner(TestdataEntityRole, CleanerOrderRole, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
 		n, err := tc.store.q.WithTx(tx).DeleteCustomRolesByIDs(ctx, ids)
-		return int(n), translateUnit2Error(err, true)
+		return int(n), translateConstraintError(err, true)
 	})
 	tc.RegisterCleaner(TestdataEntityDepartment, CleanerOrderDepartment, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
 		n, err := tc.store.q.WithTx(tx).DeleteDepartmentsByIDs(ctx, ids)
-		return int(n), translateUnit2Error(err, true)
+		return int(n), translateConstraintError(err, true)
 	})
 }
 

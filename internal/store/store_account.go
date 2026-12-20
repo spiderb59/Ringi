@@ -29,23 +29,23 @@ func (s *AuthStore) GetAuthenticatedProfile(ctx context.Context, userID string) 
 	}
 	u, err := s.q.GetUserByID(ctx, uid)
 	if err != nil {
-		return AuthenticatedProfile{}, translateUnit2Error(err, false)
+		return AuthenticatedProfile{}, translateConstraintError(err, false)
 	}
 	dept, err := s.q.GetDepartmentByID(ctx, u.DepartmentID)
 	if err != nil {
-		return AuthenticatedProfile{}, translateUnit2Error(err, false)
+		return AuthenticatedProfile{}, translateConstraintError(err, false)
 	}
 	roles, err := s.q.ListRolesByUser(ctx, uid)
 	if err != nil {
-		return AuthenticatedProfile{}, fmt.Errorf("list user roles: %w", translateUnit2Error(err, false))
+		return AuthenticatedProfile{}, fmt.Errorf("list user roles: %w", translateConstraintError(err, false))
 	}
 	permCodes, err := s.q.ListPermissionCodesByUser(ctx, uid)
 	if err != nil {
-		return AuthenticatedProfile{}, fmt.Errorf("list user permissions: %w", translateUnit2Error(err, false))
+		return AuthenticatedProfile{}, fmt.Errorf("list user permissions: %w", translateConstraintError(err, false))
 	}
 	passkeys, err := s.q.CountWebAuthnCredentialsByUser(ctx, uid)
 	if err != nil {
-		return AuthenticatedProfile{}, fmt.Errorf("count user passkeys: %w", translateUnit2Error(err, false))
+		return AuthenticatedProfile{}, fmt.Errorf("count user passkeys: %w", translateConstraintError(err, false))
 	}
 
 	roleCodes := make([]string, 0, len(roles))
@@ -97,7 +97,7 @@ func (s *AuthStore) ChangeUserPassword(ctx context.Context, userID, currentSessi
 	}
 
 	var revoked int
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.UpdateUserPasswordHash(ctx, dbgen.UpdateUserPasswordHashParams{
 			ID:           uid,
 			PasswordHash: newPasswordHash,
@@ -134,7 +134,7 @@ func (s *AuthStore) ChangeUserPassword(ctx context.Context, userID, currentSessi
 		})
 	})
 	if err != nil {
-		return 0, translateUnit2Error(err, false)
+		return 0, translateConstraintError(err, false)
 	}
 	return revoked, nil
 }
@@ -150,7 +150,7 @@ func (s *AuthStore) UpdateUserPreferences(ctx context.Context, userID, locale st
 	}
 
 	var updatedAt time.Time
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		row, err := q.UpdateUserLocale(ctx, dbgen.UpdateUserLocaleParams{
 			ID:     uid,
 			Locale: locale,
@@ -170,7 +170,7 @@ func (s *AuthStore) UpdateUserPreferences(ctx context.Context, userID, locale st
 		})
 	})
 	if err != nil {
-		return time.Time{}, translateUnit2Error(err, false)
+		return time.Time{}, translateConstraintError(err, false)
 	}
 	return updatedAt, nil
 }

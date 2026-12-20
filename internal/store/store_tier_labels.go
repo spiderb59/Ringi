@@ -27,7 +27,7 @@ func (s *OrgStore) GetTierLabelOverrides(ctx context.Context) (map[org.Tier]org.
 		return map[org.Tier]org.TierLabel{}, nil
 	}
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 
 	var decoded map[string]tierLabelJSON
@@ -81,7 +81,7 @@ func (s *OrgStore) SaveTierLabelOverrides(
 		return nil, fmt.Errorf("encode tier labels: %w", err)
 	}
 
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if len(payload) == 0 {
 			if _, err := q.DeleteSystemMetaValue(ctx, TierLabelsMetaKey); err != nil {
 				return err
@@ -105,7 +105,7 @@ func (s *OrgStore) SaveTierLabelOverrides(
 		})
 	})
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	return org.ResolveTierLabels(overrides), nil
 }

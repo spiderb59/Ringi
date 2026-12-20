@@ -51,12 +51,12 @@ func (s *OrgStore) LoadHierarchyLookup(ctx context.Context, departmentID, candid
 	}
 	snap, err := loadHierarchyLookupTx(ctx, s.q, deptUUID, mgrUUID)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	return snap, nil
 }
 
-func loadHierarchyLookupTx(ctx context.Context, q unit2Queries, deptUUID, candidateMgrUUID pgtype.UUID) (DepartmentHierarchySnapshot, error) {
+func loadHierarchyLookupTx(ctx context.Context, q storeQueries, deptUUID, candidateMgrUUID pgtype.UUID) (DepartmentHierarchySnapshot, error) {
 	rows, err := q.ListUserRefsByDepartment(ctx, deptUUID)
 	if err != nil {
 		return DepartmentHierarchySnapshot{}, err
@@ -105,7 +105,7 @@ func loadHierarchyLookupTx(ctx context.Context, q unit2Queries, deptUUID, candid
 func (s *OrgStore) ListActiveDepartments(ctx context.Context) ([]DepartmentSummaryRecord, error) {
 	rows, err := s.q.ListActiveDepartments(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	out := make([]DepartmentSummaryRecord, 0, len(rows))
 	for _, d := range rows {
@@ -123,15 +123,15 @@ func (s *OrgStore) ListActiveDepartments(ctx context.Context) ([]DepartmentSumma
 func (s *OrgStore) ListAdminDepartments(ctx context.Context) ([]AdminDepartmentRecord, error) {
 	depts, err := s.q.ListAllDepartments(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	countRows, err := s.q.CountUsersGroupByDepartment(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	headRows, err := s.q.ListActiveDepartmentHeads(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 
 	countsByDept := make(map[pgtype.UUID]int, len(countRows))
@@ -199,7 +199,7 @@ func (s *OrgStore) CreateDepartment(ctx context.Context, in CreateDepartmentInpu
 	}
 
 	var out AdminDepartmentRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if err := validateDepartmentLeadersTx(ctx, q, deptUUID, chiefUUID, headUUID); err != nil {
 			return err
 		}
@@ -230,7 +230,7 @@ func (s *OrgStore) CreateDepartment(ctx context.Context, in CreateDepartmentInpu
 		})
 	})
 	if err != nil {
-		return AdminDepartmentRecord{}, translateUnit2Error(err, false)
+		return AdminDepartmentRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -260,7 +260,7 @@ func (s *OrgStore) UpdateDepartment(ctx context.Context, in UpdateDepartmentInpu
 	}
 
 	var out AdminDepartmentRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if _, err := q.GetDepartmentByID(ctx, deptUUID); err != nil {
 			return err
 		}
@@ -297,7 +297,7 @@ func (s *OrgStore) UpdateDepartment(ctx context.Context, in UpdateDepartmentInpu
 		})
 	})
 	if err != nil {
-		return AdminDepartmentRecord{}, translateUnit2Error(err, false)
+		return AdminDepartmentRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -308,7 +308,7 @@ func (s *OrgStore) DeleteDepartment(ctx context.Context, departmentID, actorID s
 	if err != nil {
 		return ErrNotFound
 	}
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		dept, err := q.GetDepartmentByID(ctx, deptUUID)
 		if err != nil {
 			return err
@@ -338,10 +338,10 @@ func (s *OrgStore) DeleteDepartment(ctx context.Context, departmentID, actorID s
 			},
 		})
 	})
-	return translateUnit2Error(err, true)
+	return translateConstraintError(err, true)
 }
 
-func validateDepartmentLeadersTx(ctx context.Context, q unit2Queries, deptUUID, chiefUUID, headUUID pgtype.UUID) error {
+func validateDepartmentLeadersTx(ctx context.Context, q storeQueries, deptUUID, chiefUUID, headUUID pgtype.UUID) error {
 	deptIDStr := deptUUID.String()
 	if chiefUUID.Valid {
 		leaderRow, err := q.GetUserRefByID(ctx, chiefUUID)
@@ -380,21 +380,21 @@ func validateDepartmentLeadersTx(ctx context.Context, q unit2Queries, deptUUID, 
 	return nil
 }
 
-func loadAdminDepartmentTx(ctx context.Context, q unit2Queries, deptUUID pgtype.UUID) (AdminDepartmentRecord, error) {
+func loadAdminDepartmentTx(ctx context.Context, q storeQueries, deptUUID pgtype.UUID) (AdminDepartmentRecord, error) {
 	dept, err := q.GetDepartmentByID(ctx, deptUUID)
 	if err != nil {
-		return AdminDepartmentRecord{}, translateUnit2Error(err, false)
+		return AdminDepartmentRecord{}, translateConstraintError(err, false)
 	}
 	memberCount, err := q.CountUsersInDepartment(ctx, deptUUID)
 	if err != nil {
-		return AdminDepartmentRecord{}, translateUnit2Error(err, false)
+		return AdminDepartmentRecord{}, translateConstraintError(err, false)
 	}
 	headRows, err := q.ListUsersByDepartmentAndTier(ctx, dbgen.ListUsersByDepartmentAndTierParams{
 		DepartmentID:   deptUUID,
 		DepartmentTier: string(org.TierDepartmentHead),
 	})
 	if err != nil {
-		return AdminDepartmentRecord{}, translateUnit2Error(err, false)
+		return AdminDepartmentRecord{}, translateConstraintError(err, false)
 	}
 	heads := make([]UserDirectoryRecord, 0, len(headRows))
 	for _, h := range headRows {

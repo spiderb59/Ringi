@@ -32,7 +32,7 @@ type UpdateUserInput = org.UpdateUserInput
 func (s *OrgStore) ListUserDirectory(ctx context.Context) ([]UserDirectoryRecord, error) {
 	rows, err := s.q.ListUsersDirectory(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	out := make([]UserDirectoryRecord, 0, len(rows))
 	for _, r := range rows {
@@ -72,7 +72,7 @@ func (s *OrgStore) ListAdminUsers(ctx context.Context, filter UserFilter) ([]Adm
 
 	rows, err := s.q.ListUsersFiltered(ctx, params)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	if len(rows) == 0 {
 		return []AdminUserRecord{}, nil
@@ -84,11 +84,11 @@ func (s *OrgStore) ListAdminUsers(ctx context.Context, filter UserFilter) ([]Adm
 	}
 	rolePairs, err := s.q.ListRoleCodesByUsers(ctx, userIDs)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	passkeyRows, err := s.q.CountWebAuthnCredentialsByUsers(ctx, userIDs)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 
 	rolesByUser := make(map[pgtype.UUID][]string, len(rows))
@@ -186,7 +186,7 @@ func (s *OrgStore) CreateUser(ctx context.Context, in CreateUserInput) (AdminUse
 	}
 
 	var out AdminUserRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if _, err := q.GetDepartmentByID(ctx, deptUUID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrInvalidReference
@@ -265,7 +265,7 @@ func (s *OrgStore) CreateUser(ctx context.Context, in CreateUserInput) (AdminUse
 		})
 	})
 	if err != nil {
-		return AdminUserRecord{}, translateUnit2Error(err, false)
+		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -297,7 +297,7 @@ func (s *OrgStore) UpdateUser(ctx context.Context, in UpdateUserInput) (AdminUse
 	}
 
 	var out AdminUserRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		existing, err := q.GetUserByID(ctx, userUUID)
 		if err != nil {
 			return err
@@ -375,7 +375,7 @@ func (s *OrgStore) UpdateUser(ctx context.Context, in UpdateUserInput) (AdminUse
 		})
 	})
 	if err != nil {
-		return AdminUserRecord{}, translateUnit2Error(err, false)
+		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -388,7 +388,7 @@ func (s *OrgStore) DeactivateUser(ctx context.Context, targetUserID, actorID str
 	}
 
 	var revoked int
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		existing, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err
@@ -420,7 +420,7 @@ func (s *OrgStore) DeactivateUser(ctx context.Context, targetUserID, actorID str
 		})
 	})
 	if err != nil {
-		return 0, translateUnit2Error(err, false)
+		return 0, translateConstraintError(err, false)
 	}
 	return revoked, nil
 }
@@ -441,7 +441,7 @@ func (s *OrgStore) ReplaceUserRoles(ctx context.Context, targetUserID string, ro
 	}
 
 	var assignedCodes []string
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		targetUser, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err
@@ -505,23 +505,23 @@ func (s *OrgStore) ReplaceUserRoles(ctx context.Context, targetUserID string, ro
 		})
 	})
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	return assignedCodes, nil
 }
 
-func loadAdminUserTx(ctx context.Context, q unit2Queries, userUUID pgtype.UUID) (AdminUserRecord, error) {
+func loadAdminUserTx(ctx context.Context, q storeQueries, userUUID pgtype.UUID) (AdminUserRecord, error) {
 	u, err := q.GetUserByID(ctx, userUUID)
 	if err != nil {
-		return AdminUserRecord{}, translateUnit2Error(err, false)
+		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
 	roles, err := q.ListRolesByUser(ctx, userUUID)
 	if err != nil {
-		return AdminUserRecord{}, translateUnit2Error(err, false)
+		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
 	passkeys, err := q.CountWebAuthnCredentialsByUser(ctx, userUUID)
 	if err != nil {
-		return AdminUserRecord{}, translateUnit2Error(err, false)
+		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
 	roleCodes := make([]string, 0, len(roles))
 	for _, r := range roles {
@@ -544,7 +544,7 @@ func loadAdminUserTx(ctx context.Context, q unit2Queries, userUUID pgtype.UUID) 
 		UpdatedAt:         u.UpdatedAt.Time,
 	}, nil
 }
-func inspectActiveAdminStateTx(ctx context.Context, q unit2Queries, u dbgen.User) (bool, int64, error) {
+func inspectActiveAdminStateTx(ctx context.Context, q storeQueries, u dbgen.User) (bool, int64, error) {
 	if !u.IsActive {
 		return false, 0, nil
 	}
@@ -562,7 +562,7 @@ func inspectActiveAdminStateTx(ctx context.Context, q unit2Queries, u dbgen.User
 	return true, activeAdmins, nil
 }
 
-func checkUserDeactivationAdminGuardTx(ctx context.Context, q unit2Queries, u dbgen.User) error {
+func checkUserDeactivationAdminGuardTx(ctx context.Context, q storeQueries, u dbgen.User) error {
 	wasActiveAdmin, activeAdminCount, err := inspectActiveAdminStateTx(ctx, q, u)
 	if err != nil {
 		return err
@@ -570,7 +570,7 @@ func checkUserDeactivationAdminGuardTx(ctx context.Context, q unit2Queries, u db
 	return org.ValidateLastActiveAdmin(activeAdminCount, wasActiveAdmin, false)
 }
 
-func revokeSessionsAndChallengesTx(ctx context.Context, q unit2Queries, userUUID pgtype.UUID) (int64, error) {
+func revokeSessionsAndChallengesTx(ctx context.Context, q storeQueries, userUUID pgtype.UUID) (int64, error) {
 	revoked, err := q.RevokeAllUserSessions(ctx, userUUID)
 	if err != nil {
 		return 0, err

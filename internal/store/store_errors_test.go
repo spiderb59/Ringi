@@ -9,7 +9,7 @@ import (
 	"github.com/spiderb59/ringi/internal/org"
 )
 
-func TestTranslateUnit2Error_ConstraintMapping(t *testing.T) {
+func TestTranslateConstraintError_ConstraintMapping(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name        string
@@ -74,15 +74,15 @@ func TestTranslateUnit2Error_ConstraintMapping(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := translateUnit2Error(tc.err, tc.deleting)
+			got := translateConstraintError(tc.err, tc.deleting)
 			for _, want := range tc.wantTargets {
 				if !errors.Is(got, want) {
-					t.Fatalf("translateUnit2Error(%v, deleting=%v) = %v, want errors.Is(_, %v)", tc.err, tc.deleting, got, want)
+					t.Fatalf("translateConstraintError(%v, deleting=%v) = %v, want errors.Is(_, %v)", tc.err, tc.deleting, got, want)
 				}
 			}
 			var leaked *pgconn.PgError
 			if errors.As(got, &leaked) {
-				t.Fatalf("raw *pgconn.PgError leaked through translateUnit2Error: %v", got)
+				t.Fatalf("raw *pgconn.PgError leaked through translateConstraintError: %v", got)
 			}
 		})
 	}

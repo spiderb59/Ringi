@@ -12,7 +12,7 @@ import (
 func TestDeactivateUser_AtomicallyRevokesSessionsAndProtectsLastAdmin(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db, orgSt, authSt := newTestUnit2Stores(t)
+	db, orgSt, authSt := newTestStores(t)
 	if err := orgSt.SeedRBAC(ctx); err != nil {
 		t.Fatalf("SeedRBAC() error = %v", err)
 	}

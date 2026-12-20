@@ -12,7 +12,7 @@ import (
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
-func (db *fakeUnit2DB) CreateWebAuthnCredential(_ context.Context, arg dbgen.CreateWebAuthnCredentialParams) (dbgen.WebauthnCredential, error) {
+func (db *fakeStoreDB) CreateWebAuthnCredential(_ context.Context, arg dbgen.CreateWebAuthnCredentialParams) (dbgen.WebauthnCredential, error) {
 	for _, existing := range db.passkeys {
 		if bytes.Equal(existing.CredentialID, arg.CredentialID) {
 			return dbgen.WebauthnCredential{}, &pgconn.PgError{Code: "23505", ConstraintName: "webauthn_credentials_credential_id_key"}
@@ -37,7 +37,7 @@ func (db *fakeUnit2DB) CreateWebAuthnCredential(_ context.Context, arg dbgen.Cre
 	return c, nil
 }
 
-func (db *fakeUnit2DB) GetWebAuthnCredentialByIDForUser(_ context.Context, arg dbgen.GetWebAuthnCredentialByIDForUserParams) (dbgen.WebauthnCredential, error) {
+func (db *fakeStoreDB) GetWebAuthnCredentialByIDForUser(_ context.Context, arg dbgen.GetWebAuthnCredentialByIDForUserParams) (dbgen.WebauthnCredential, error) {
 	c, ok := db.passkeys[arg.ID]
 	if !ok || c.UserID != arg.UserID {
 		return dbgen.WebauthnCredential{}, pgx.ErrNoRows
@@ -45,7 +45,7 @@ func (db *fakeUnit2DB) GetWebAuthnCredentialByIDForUser(_ context.Context, arg d
 	return c, nil
 }
 
-func (db *fakeUnit2DB) ListWebAuthnCredentialsByUser(_ context.Context, userID pgtype.UUID) ([]dbgen.WebauthnCredential, error) {
+func (db *fakeStoreDB) ListWebAuthnCredentialsByUser(_ context.Context, userID pgtype.UUID) ([]dbgen.WebauthnCredential, error) {
 	var out []dbgen.WebauthnCredential
 	for _, c := range db.passkeys {
 		if c.UserID == userID {
@@ -55,7 +55,7 @@ func (db *fakeUnit2DB) ListWebAuthnCredentialsByUser(_ context.Context, userID p
 	return out, nil
 }
 
-func (db *fakeUnit2DB) CountWebAuthnCredentialsByUser(_ context.Context, userID pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) CountWebAuthnCredentialsByUser(_ context.Context, userID pgtype.UUID) (int64, error) {
 	var n int64
 	for _, c := range db.passkeys {
 		if c.UserID == userID {
@@ -65,7 +65,7 @@ func (db *fakeUnit2DB) CountWebAuthnCredentialsByUser(_ context.Context, userID 
 	return n, nil
 }
 
-func (db *fakeUnit2DB) CountWebAuthnCredentialsByUsers(_ context.Context, userIDs []pgtype.UUID) ([]dbgen.CountWebAuthnCredentialsByUsersRow, error) {
+func (db *fakeStoreDB) CountWebAuthnCredentialsByUsers(_ context.Context, userIDs []pgtype.UUID) ([]dbgen.CountWebAuthnCredentialsByUsersRow, error) {
 	want := make(map[pgtype.UUID]struct{}, len(userIDs))
 	for _, id := range userIDs {
 		want[id] = struct{}{}
@@ -83,7 +83,7 @@ func (db *fakeUnit2DB) CountWebAuthnCredentialsByUsers(_ context.Context, userID
 	return out, nil
 }
 
-func (db *fakeUnit2DB) UpdateWebAuthnCredentialLabelForUser(_ context.Context, arg dbgen.UpdateWebAuthnCredentialLabelForUserParams) (dbgen.UpdateWebAuthnCredentialLabelForUserRow, error) {
+func (db *fakeStoreDB) UpdateWebAuthnCredentialLabelForUser(_ context.Context, arg dbgen.UpdateWebAuthnCredentialLabelForUserParams) (dbgen.UpdateWebAuthnCredentialLabelForUserRow, error) {
 	c, ok := db.passkeys[arg.ID]
 	if !ok || c.UserID != arg.UserID {
 		return dbgen.UpdateWebAuthnCredentialLabelForUserRow{}, pgx.ErrNoRows
@@ -94,7 +94,7 @@ func (db *fakeUnit2DB) UpdateWebAuthnCredentialLabelForUser(_ context.Context, a
 	return dbgen.UpdateWebAuthnCredentialLabelForUserRow{ID: c.ID, UserID: c.UserID, Label: c.Label, UpdatedAt: c.UpdatedAt}, nil
 }
 
-func (db *fakeUnit2DB) UpdateWebAuthnCredentialOnLogin(_ context.Context, arg dbgen.UpdateWebAuthnCredentialOnLoginParams) (int64, error) {
+func (db *fakeStoreDB) UpdateWebAuthnCredentialOnLogin(_ context.Context, arg dbgen.UpdateWebAuthnCredentialOnLoginParams) (int64, error) {
 	if err := db.maybeFail("UpdateWebAuthnCredentialOnLogin"); err != nil {
 		return 0, err
 	}
@@ -115,7 +115,7 @@ func (db *fakeUnit2DB) UpdateWebAuthnCredentialOnLogin(_ context.Context, arg db
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) DeleteWebAuthnCredentialForUser(_ context.Context, arg dbgen.DeleteWebAuthnCredentialForUserParams) (int64, error) {
+func (db *fakeStoreDB) DeleteWebAuthnCredentialForUser(_ context.Context, arg dbgen.DeleteWebAuthnCredentialForUserParams) (int64, error) {
 	c, ok := db.passkeys[arg.ID]
 	if !ok || c.UserID != arg.UserID {
 		return 0, nil
@@ -124,7 +124,7 @@ func (db *fakeUnit2DB) DeleteWebAuthnCredentialForUser(_ context.Context, arg db
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) DeleteAllWebAuthnCredentialsForUser(_ context.Context, userID pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) DeleteAllWebAuthnCredentialsForUser(_ context.Context, userID pgtype.UUID) (int64, error) {
 	var n int64
 	for id, c := range db.passkeys {
 		if c.UserID == userID {
@@ -135,7 +135,7 @@ func (db *fakeUnit2DB) DeleteAllWebAuthnCredentialsForUser(_ context.Context, us
 	return n, nil
 }
 
-func (db *fakeUnit2DB) CreateAuthChallenge(_ context.Context, arg dbgen.CreateAuthChallengeParams) (dbgen.AuthChallenge, error) {
+func (db *fakeStoreDB) CreateAuthChallenge(_ context.Context, arg dbgen.CreateAuthChallengeParams) (dbgen.AuthChallenge, error) {
 	for _, existing := range db.challenges {
 		if bytes.Equal(existing.TokenHash, arg.TokenHash) {
 			return dbgen.AuthChallenge{}, &pgconn.PgError{Code: "23505", ConstraintName: "auth_challenges_token_hash_key"}
@@ -159,7 +159,7 @@ func (db *fakeUnit2DB) CreateAuthChallenge(_ context.Context, arg dbgen.CreateAu
 	return ch, nil
 }
 
-func (db *fakeUnit2DB) GetAuthChallengeByTokenHash(_ context.Context, tokenHash []byte) (dbgen.AuthChallenge, error) {
+func (db *fakeStoreDB) GetAuthChallengeByTokenHash(_ context.Context, tokenHash []byte) (dbgen.AuthChallenge, error) {
 	for _, ch := range db.challenges {
 		if bytes.Equal(ch.TokenHash, tokenHash) {
 			return ch, nil
@@ -168,7 +168,7 @@ func (db *fakeUnit2DB) GetAuthChallengeByTokenHash(_ context.Context, tokenHash 
 	return dbgen.AuthChallenge{}, pgx.ErrNoRows
 }
 
-func (db *fakeUnit2DB) GetLatestActiveAuthChallengeForUser(_ context.Context, arg dbgen.GetLatestActiveAuthChallengeForUserParams) (dbgen.AuthChallenge, error) {
+func (db *fakeStoreDB) GetLatestActiveAuthChallengeForUser(_ context.Context, arg dbgen.GetLatestActiveAuthChallengeForUserParams) (dbgen.AuthChallenge, error) {
 	var best *dbgen.AuthChallenge
 	for _, ch := range db.challenges {
 		if ch.UserID == arg.UserID && ch.Kind == arg.Kind && !ch.ConsumedAt.Valid {
@@ -184,7 +184,7 @@ func (db *fakeUnit2DB) GetLatestActiveAuthChallengeForUser(_ context.Context, ar
 	return *best, nil
 }
 
-func (db *fakeUnit2DB) IncrementAuthChallengeAttempts(_ context.Context, id pgtype.UUID) (dbgen.IncrementAuthChallengeAttemptsRow, error) {
+func (db *fakeStoreDB) IncrementAuthChallengeAttempts(_ context.Context, id pgtype.UUID) (dbgen.IncrementAuthChallengeAttemptsRow, error) {
 	ch, ok := db.challenges[id]
 	if !ok || ch.ConsumedAt.Valid {
 		return dbgen.IncrementAuthChallengeAttemptsRow{}, pgx.ErrNoRows
@@ -194,7 +194,7 @@ func (db *fakeUnit2DB) IncrementAuthChallengeAttempts(_ context.Context, id pgty
 	return dbgen.IncrementAuthChallengeAttemptsRow{Attempts: ch.Attempts, MaxAttempts: ch.MaxAttempts}, nil
 }
 
-func (db *fakeUnit2DB) RotateEmailOTPChallenge(_ context.Context, arg dbgen.RotateEmailOTPChallengeParams) (dbgen.RotateEmailOTPChallengeRow, error) {
+func (db *fakeStoreDB) RotateEmailOTPChallenge(_ context.Context, arg dbgen.RotateEmailOTPChallengeParams) (dbgen.RotateEmailOTPChallengeRow, error) {
 	ch, ok := db.challenges[arg.ID]
 	if !ok || ch.Kind != string(auth.ChallengeKindEmailOTP) || ch.ConsumedAt.Valid {
 		return dbgen.RotateEmailOTPChallengeRow{}, pgx.ErrNoRows
@@ -215,7 +215,7 @@ func (db *fakeUnit2DB) RotateEmailOTPChallenge(_ context.Context, arg dbgen.Rota
 	}, nil
 }
 
-func (db *fakeUnit2DB) ConsumeAuthChallenge(_ context.Context, id pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) ConsumeAuthChallenge(_ context.Context, id pgtype.UUID) (int64, error) {
 	if err := db.maybeFail("ConsumeAuthChallenge"); err != nil {
 		return 0, err
 	}
@@ -228,7 +228,7 @@ func (db *fakeUnit2DB) ConsumeAuthChallenge(_ context.Context, id pgtype.UUID) (
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) ConsumeActiveAuthChallengesForUser(_ context.Context, arg dbgen.ConsumeActiveAuthChallengesForUserParams) (int64, error) {
+func (db *fakeStoreDB) ConsumeActiveAuthChallengesForUser(_ context.Context, arg dbgen.ConsumeActiveAuthChallengesForUserParams) (int64, error) {
 	var n int64
 	for id, ch := range db.challenges {
 		if ch.UserID == arg.UserID && ch.Kind == arg.Kind && !ch.ConsumedAt.Valid {
@@ -240,7 +240,7 @@ func (db *fakeUnit2DB) ConsumeActiveAuthChallengesForUser(_ context.Context, arg
 	return n, nil
 }
 
-func (db *fakeUnit2DB) CreateSession(_ context.Context, arg dbgen.CreateSessionParams) (dbgen.Session, error) {
+func (db *fakeStoreDB) CreateSession(_ context.Context, arg dbgen.CreateSessionParams) (dbgen.Session, error) {
 	if err := db.maybeFail("CreateSession"); err != nil {
 		return dbgen.Session{}, err
 	}
@@ -265,7 +265,7 @@ func (db *fakeUnit2DB) CreateSession(_ context.Context, arg dbgen.CreateSessionP
 	return s, nil
 }
 
-func (db *fakeUnit2DB) GetSessionWithUserStatusByTokenHash(_ context.Context, tokenHash []byte) (dbgen.GetSessionWithUserStatusByTokenHashRow, error) {
+func (db *fakeStoreDB) GetSessionWithUserStatusByTokenHash(_ context.Context, tokenHash []byte) (dbgen.GetSessionWithUserStatusByTokenHashRow, error) {
 	for _, s := range db.sessions {
 		if bytes.Equal(s.TokenHash, tokenHash) {
 			u, ok := db.users[s.UserID]
@@ -291,7 +291,7 @@ func (db *fakeUnit2DB) GetSessionWithUserStatusByTokenHash(_ context.Context, to
 	return dbgen.GetSessionWithUserStatusByTokenHashRow{}, pgx.ErrNoRows
 }
 
-func (db *fakeUnit2DB) TouchSession(_ context.Context, id pgtype.UUID) error {
+func (db *fakeStoreDB) TouchSession(_ context.Context, id pgtype.UUID) error {
 	s, ok := db.sessions[id]
 	if ok && !s.RevokedAt.Valid {
 		s.LastSeenAt = db.ts(db.now)
@@ -300,7 +300,7 @@ func (db *fakeUnit2DB) TouchSession(_ context.Context, id pgtype.UUID) error {
 	return nil
 }
 
-func (db *fakeUnit2DB) RevokeSession(_ context.Context, id pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) RevokeSession(_ context.Context, id pgtype.UUID) (int64, error) {
 	s, ok := db.sessions[id]
 	if !ok || s.RevokedAt.Valid {
 		return 0, nil
@@ -310,7 +310,7 @@ func (db *fakeUnit2DB) RevokeSession(_ context.Context, id pgtype.UUID) (int64, 
 	return 1, nil
 }
 
-func (db *fakeUnit2DB) RevokeAllUserSessions(_ context.Context, userID pgtype.UUID) (int64, error) {
+func (db *fakeStoreDB) RevokeAllUserSessions(_ context.Context, userID pgtype.UUID) (int64, error) {
 	if err := db.maybeFail("RevokeAllUserSessions"); err != nil {
 		return 0, err
 	}
@@ -325,7 +325,7 @@ func (db *fakeUnit2DB) RevokeAllUserSessions(_ context.Context, userID pgtype.UU
 	return n, nil
 }
 
-func (db *fakeUnit2DB) RevokeOtherUserSessions(_ context.Context, arg dbgen.RevokeOtherUserSessionsParams) (int64, error) {
+func (db *fakeStoreDB) RevokeOtherUserSessions(_ context.Context, arg dbgen.RevokeOtherUserSessionsParams) (int64, error) {
 	var n int64
 	for id, s := range db.sessions {
 		if s.UserID == arg.UserID && id != arg.ID && !s.RevokedAt.Valid {

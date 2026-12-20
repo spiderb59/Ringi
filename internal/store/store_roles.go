@@ -26,7 +26,7 @@ type UpdateRoleInput = org.UpdateRoleInput
 func (s *OrgStore) ListPermissions(ctx context.Context) ([]PermissionRecord, error) {
 	rows, err := s.q.ListPermissions(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	out := make([]PermissionRecord, 0, len(rows))
 	for _, p := range rows {
@@ -43,15 +43,15 @@ func (s *OrgStore) ListPermissions(ctx context.Context) ([]PermissionRecord, err
 func (s *OrgStore) ListRoles(ctx context.Context) ([]RoleRecord, error) {
 	roles, err := s.q.ListRoles(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	permPairs, err := s.q.ListAllRolePermissions(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 	countRows, err := s.q.CountUsersGroupByRole(ctx)
 	if err != nil {
-		return nil, translateUnit2Error(err, false)
+		return nil, translateConstraintError(err, false)
 	}
 
 	permsByRole := make(map[pgtype.UUID][]org.Permission, len(roles))
@@ -108,7 +108,7 @@ func (s *OrgStore) CreateRole(ctx context.Context, in CreateRoleInput) (RoleReco
 	dedupPerms := normalizePermissions(in.Permissions)
 
 	var out RoleRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		created, err := q.CreateRole(ctx, dbgen.CreateRoleParams{
 			ID:            roleUUID,
 			Code:          code,
@@ -144,7 +144,7 @@ func (s *OrgStore) CreateRole(ctx context.Context, in CreateRoleInput) (RoleReco
 		})
 	})
 	if err != nil {
-		return RoleRecord{}, translateUnit2Error(err, false)
+		return RoleRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -169,7 +169,7 @@ func (s *OrgStore) UpdateRole(ctx context.Context, in UpdateRoleInput) (RoleReco
 	dedupPerms := normalizePermissions(in.Permissions)
 
 	var out RoleRecord
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		existing, err := q.GetRoleByID(ctx, rid)
 		if err != nil {
 			return err
@@ -243,7 +243,7 @@ func (s *OrgStore) UpdateRole(ctx context.Context, in UpdateRoleInput) (RoleReco
 		})
 	})
 	if err != nil {
-		return RoleRecord{}, translateUnit2Error(err, false)
+		return RoleRecord{}, translateConstraintError(err, false)
 	}
 	return out, nil
 }
@@ -254,7 +254,7 @@ func (s *OrgStore) DeleteRole(ctx context.Context, roleID, actorID string) error
 	if err != nil {
 		return ErrNotFound
 	}
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		existing, err := q.GetRoleByID(ctx, rid)
 		if err != nil {
 			return err
@@ -287,20 +287,20 @@ func (s *OrgStore) DeleteRole(ctx context.Context, roleID, actorID string) error
 			},
 		})
 	})
-	return translateUnit2Error(err, true)
+	return translateConstraintError(err, true)
 }
-func loadRoleTx(ctx context.Context, q unit2Queries, roleUUID pgtype.UUID) (RoleRecord, error) {
+func loadRoleTx(ctx context.Context, q storeQueries, roleUUID pgtype.UUID) (RoleRecord, error) {
 	r, err := q.GetRoleByID(ctx, roleUUID)
 	if err != nil {
-		return RoleRecord{}, translateUnit2Error(err, false)
+		return RoleRecord{}, translateConstraintError(err, false)
 	}
 	codes, err := q.ListPermissionCodesByRole(ctx, roleUUID)
 	if err != nil {
-		return RoleRecord{}, translateUnit2Error(err, false)
+		return RoleRecord{}, translateConstraintError(err, false)
 	}
 	userCount, err := q.CountUsersWithRole(ctx, roleUUID)
 	if err != nil {
-		return RoleRecord{}, translateUnit2Error(err, false)
+		return RoleRecord{}, translateConstraintError(err, false)
 	}
 	perms := make([]org.Permission, 0, len(codes))
 	for _, c := range codes {

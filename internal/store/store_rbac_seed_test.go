@@ -10,7 +10,7 @@ import (
 func TestSeedRBAC_IdempotentAndPreservesAdminEdits(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	_, orgSt, _ := newTestUnit2Stores(t)
+	_, orgSt, _ := newTestStores(t)
 
 	// Run 1: seeds all 16 closed permissions and 5 built-in system roles.
 	if err := orgSt.SeedRBAC(ctx); err != nil {

@@ -2,13 +2,13 @@ package store
 
 // OrgStore persists departments, users, tier-label overrides, and managed RBAC roles/permissions.
 type OrgStore struct {
-	q      unit2Queries
-	withTx unit2TxFunc
+	q      storeQueries
+	withTx storeTxFunc
 }
 
 // NewOrgStore constructs an OrgStore backed by Store.
 func NewOrgStore(st *Store) *OrgStore {
-	var q unit2Queries
+	var q storeQueries
 	if st != nil {
 		q = st.q
 	}
@@ -18,7 +18,7 @@ func NewOrgStore(st *Store) *OrgStore {
 	}
 }
 
-func newOrgStoreWithQueries(q unit2Queries, txFn unit2TxFunc) *OrgStore {
+func newOrgStoreWithQueries(q storeQueries, txFn storeTxFunc) *OrgStore {
 	return &OrgStore{
 		q:      q,
 		withTx: txFn,

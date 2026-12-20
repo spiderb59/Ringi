@@ -12,7 +12,7 @@ import (
 func TestConsumeChallengeAndCreateSession_AtomicityAndReplayRejection(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db, orgSt, authSt := newTestUnit2Stores(t)
+	db, orgSt, authSt := newTestStores(t)
 
 	dept, err := orgSt.CreateDepartment(ctx, CreateDepartmentInput{
 		Code: "eng", NameJA: "開発部", NameEN: "Engineering", IsActive: true,

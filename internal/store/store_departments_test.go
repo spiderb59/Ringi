@@ -10,7 +10,7 @@ import (
 func TestOrgStore_HierarchyAndLeaderValidation(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	_, orgSt, _ := newTestUnit2Stores(t)
+	_, orgSt, _ := newTestStores(t)
 	if err := orgSt.SeedRBAC(ctx); err != nil {
 		t.Fatalf("SeedRBAC() error = %v", err)
 	}

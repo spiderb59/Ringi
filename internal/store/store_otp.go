@@ -24,7 +24,7 @@ func (s *AuthStore) CreateEmailOTPChallenge(ctx context.Context, ch auth.Challen
 		return &auth.ValidationError{Field: "user_id", Message: "invalid uuid"}
 	}
 
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		if _, err := q.ConsumeActiveAuthChallengesForUser(ctx, dbgen.ConsumeActiveAuthChallengesForUserParams{
 			UserID: userID,
 			Kind:   string(auth.ChallengeKindEmailOTP),
@@ -43,7 +43,7 @@ func (s *AuthStore) CreateEmailOTPChallenge(ctx context.Context, ch auth.Challen
 		})
 		return err
 	})
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }
 
 // GetEmailOTPChallengeByToken hashes token and fetches the corresponding email_otp challenge.
@@ -57,7 +57,7 @@ func (s *AuthStore) GetEmailOTPChallengeByToken(ctx context.Context, token auth.
 		return auth.Challenge{}, auth.ErrInvalidChallenge
 	}
 	if err != nil {
-		return auth.Challenge{}, translateUnit2Error(err, false)
+		return auth.Challenge{}, translateConstraintError(err, false)
 	}
 	if auth.ChallengeKind(row.Kind) != auth.ChallengeKindEmailOTP {
 		return auth.Challenge{}, auth.ErrInvalidChallengeKind
@@ -72,7 +72,7 @@ func (s *AuthStore) RecordFailedOTPAttempt(ctx context.Context, challengeID, act
 		return 0, 0, auth.ErrInvalidChallenge
 	}
 	var attempts, maxAttempts int
-	err = s.withTx(ctx, func(q unit2Queries) error {
+	err = s.withTx(ctx, func(q storeQueries) error {
 		row, err := q.IncrementAuthChallengeAttempts(ctx, chID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.ErrChallengeConsumed
@@ -99,7 +99,7 @@ func (s *AuthStore) RecordFailedOTPAttempt(ctx context.Context, challengeID, act
 		})
 	})
 	if err != nil {
-		return 0, 0, translateUnit2Error(err, false)
+		return 0, 0, translateConstraintError(err, false)
 	}
 	return attempts, maxAttempts, nil
 }
@@ -119,7 +119,7 @@ func (s *AuthStore) SaveRotatedEmailOTPChallenge(ctx context.Context, ch auth.Ch
 	if errors.Is(err, pgx.ErrNoRows) {
 		return auth.ErrChallengeConsumed
 	}
-	return translateUnit2Error(err, false)
+	return translateConstraintError(err, false)
 }
 
 func toDomainEmailChallenge(row dbgen.AuthChallenge) auth.Challenge {
