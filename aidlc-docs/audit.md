@@ -122,3 +122,14 @@
   - `grep -rn "AuthSingleCallStore\|OrgSingleCallStore" --include="*.go" .` → `0` matches.
   - `go test -race -count=1 -v ./...` → `228` `--- PASS` lines (identical before and after; `comm -3` diff empty; only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
   - `make lint` → `0 issues.`
+
+## 2026-12-21T13:18+09:00 — Fail-Fast `httpapi.HandlerDeps.Validate()` Startup Check (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — HandlerDeps.Validate() nil-dependency check (one commit, then STOP)"* (`2026-12-21T13:18:17+09:00`).
+- **Action**:
+  - Added `func (d HandlerDeps) Validate() error` in `internal/httpapi/handler.go` collecting every nil dependency field (including typed-nil pointers wrapped in interface values) into a single descriptive error (`missing required handler dependencies: ...`), while keeping `NewHandler` permissive for partial-deps unit tests.
+  - Invoked `handlerDeps.Validate()` solely at the composition root in `runServe` (`cmd/ringi/serve.go`) so `ringi serve` fails fast before serving HTTP traffic if any handler dependency is unwired.
+  - Added table-driven TDD unit test `TestHandlerDeps_Validate` in `internal/httpapi/handler_test.go` covering fully-populated deps, each of the 21 `HandlerDeps` fields nil in turn (enforcing `len(cases) == reflect.TypeFor[httpapi.HandlerDeps]().NumField()`), typed-nil pointer rejection, and multi-field / all-field nil aggregation.
+- **Verification**:
+  - `grep` proof confirms `runServe` (`cmd/ringi/serve.go`) is the sole production caller of `HandlerDeps.Validate()`.
+  - `go test -race -count=1 -v ./...` → `254` `--- PASS` lines (`228` previous + `26` new `TestHandlerDeps_Validate` test/subtests; `0` skipped; only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
+  - `make lint` → `0 issues.`

@@ -92,6 +92,33 @@ func runServe(cfg config.Config) error {
 	})
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 
+	handlerDeps := httpapi.HandlerDeps{
+		Login:          authSvc,
+		OTP:            authSvc,
+		PasskeyLogin:   authSvc,
+		PasskeyReg:     authSvc,
+		Account:        authSvc,
+		Sessions:       authStore,
+		Preferences:    authStore,
+		PasskeyList:    authStore,
+		PasskeyManage:  authStore,
+		UserSecurity:   authStore,
+		UserProvision:  orgSvc,
+		UserRoles:      orgSvc,
+		ActiveDepts:    orgStore,
+		AdminDeptRead:  orgStore,
+		AdminDeptWrite: orgStore,
+		UserDirectory:  orgStore,
+		AdminUserRead:  orgStore,
+		AdminUserWrite: orgStore,
+		Permissions:    orgStore,
+		AdminRoleRead:  orgStore,
+		AdminRoleWrite: orgStore,
+	}
+	if err := handlerDeps.Validate(); err != nil {
+		return fmt.Errorf("validate handler deps: %w", err)
+	}
+
 	e := httpapi.NewServer(st, spaFS, httpapi.Config{
 		Environment:     cfg.AppEnv,
 		Version:         cfg.Version,
@@ -100,29 +127,7 @@ func runServe(cfg config.Config) error {
 		TestdataEnabled: cfg.TestdataEnabled,
 		DevTools:        coord,
 		SessionVerifier: authSvc,
-		Handler: httpapi.NewHandler(httpapi.HandlerDeps{
-			Login:          authSvc,
-			OTP:            authSvc,
-			PasskeyLogin:   authSvc,
-			PasskeyReg:     authSvc,
-			Account:        authSvc,
-			Sessions:       authStore,
-			Preferences:    authStore,
-			PasskeyList:    authStore,
-			PasskeyManage:  authStore,
-			UserSecurity:   authStore,
-			UserProvision:  orgSvc,
-			UserRoles:      orgSvc,
-			ActiveDepts:    orgStore,
-			AdminDeptRead:  orgStore,
-			AdminDeptWrite: orgStore,
-			UserDirectory:  orgStore,
-			AdminUserRead:  orgStore,
-			AdminUserWrite: orgStore,
-			Permissions:    orgStore,
-			AdminRoleRead:  orgStore,
-			AdminRoleWrite: orgStore,
-		}),
+		Handler:         httpapi.NewHandler(handlerDeps),
 	})
 
 	sc := echo.StartConfig{

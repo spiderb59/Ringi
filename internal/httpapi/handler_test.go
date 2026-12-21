@@ -1,0 +1,150 @@
+package httpapi_test
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/httpapi"
+)
+
+type stubPasskeyLister struct{}
+
+func (stubPasskeyLister) ListPasskeysByUser(context.Context, string) ([]auth.PasskeyCredential, error) {
+	return nil, nil
+}
+
+func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
+	t.Helper()
+	return httpapi.HandlerDeps{
+		Login:          &stubLoginFlow{},
+		OTP:            &stubOTPFlow{},
+		PasskeyLogin:   &stubPasskeyLoginFlow{},
+		PasskeyReg:     &stubPasskeyRegFlow{},
+		Account:        &stubAccountFlow{},
+		Sessions:       &stubSessionRevoker{},
+		Preferences:    &stubPreferencesUpdater{},
+		PasskeyList:    stubPasskeyLister{},
+		PasskeyManage:  &stubPasskeyMutator{},
+		UserSecurity:   &stubAdminUserSecurity{},
+		UserProvision:  &stubUserProvisioner{},
+		UserRoles:      &stubUserRoleAssigner{},
+		ActiveDepts:    &stubActiveDeptLister{},
+		AdminDeptRead:  &stubAdminDeptReader{},
+		AdminDeptWrite: &stubAdminDeptWriter{},
+		UserDirectory:  &stubUserDirectoryLister{},
+		AdminUserRead:  &stubAdminUserReader{},
+		AdminUserWrite: &stubAdminUserWriter{},
+		Permissions:    &stubPermissionLister{},
+		AdminRoleRead:  &stubAdminRoleReader{},
+		AdminRoleWrite: &stubAdminRoleWriter{},
+	}
+}
+
+func TestHandlerDeps_Validate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("fully_populated_deps_returns_nil", func(t *testing.T) {
+		t.Parallel()
+		deps := validHandlerDeps(t)
+		if err := deps.Validate(); err != nil {
+			t.Fatalf("Validate() unexpected error: %v", err)
+		}
+	})
+
+	t.Run("each_nil_field_reported", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			field string
+			clear func(*httpapi.HandlerDeps)
+		}{
+			{field: "Login", clear: func(d *httpapi.HandlerDeps) { d.Login = nil }},
+			{field: "OTP", clear: func(d *httpapi.HandlerDeps) { d.OTP = nil }},
+			{field: "PasskeyLogin", clear: func(d *httpapi.HandlerDeps) { d.PasskeyLogin = nil }},
+			{field: "PasskeyReg", clear: func(d *httpapi.HandlerDeps) { d.PasskeyReg = nil }},
+			{field: "Account", clear: func(d *httpapi.HandlerDeps) { d.Account = nil }},
+			{field: "Sessions", clear: func(d *httpapi.HandlerDeps) { d.Sessions = nil }},
+			{field: "Preferences", clear: func(d *httpapi.HandlerDeps) { d.Preferences = nil }},
+			{field: "PasskeyList", clear: func(d *httpapi.HandlerDeps) { d.PasskeyList = nil }},
+			{field: "PasskeyManage", clear: func(d *httpapi.HandlerDeps) { d.PasskeyManage = nil }},
+			{field: "UserSecurity", clear: func(d *httpapi.HandlerDeps) { d.UserSecurity = nil }},
+			{field: "UserProvision", clear: func(d *httpapi.HandlerDeps) { d.UserProvision = nil }},
+			{field: "UserRoles", clear: func(d *httpapi.HandlerDeps) { d.UserRoles = nil }},
+			{field: "ActiveDepts", clear: func(d *httpapi.HandlerDeps) { d.ActiveDepts = nil }},
+			{field: "AdminDeptRead", clear: func(d *httpapi.HandlerDeps) { d.AdminDeptRead = nil }},
+			{field: "AdminDeptWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminDeptWrite = nil }},
+			{field: "UserDirectory", clear: func(d *httpapi.HandlerDeps) { d.UserDirectory = nil }},
+			{field: "AdminUserRead", clear: func(d *httpapi.HandlerDeps) { d.AdminUserRead = nil }},
+			{field: "AdminUserWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminUserWrite = nil }},
+			{field: "Permissions", clear: func(d *httpapi.HandlerDeps) { d.Permissions = nil }},
+			{field: "AdminRoleRead", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleRead = nil }},
+			{field: "AdminRoleWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleWrite = nil }},
+		}
+
+		numFields := reflect.TypeFor[httpapi.HandlerDeps]().NumField()
+		if len(cases) != numFields {
+			t.Fatalf("test table covers %d fields, want %d fields on HandlerDeps", len(cases), numFields)
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.field, func(t *testing.T) {
+				t.Parallel()
+				deps := validHandlerDeps(t)
+				tc.clear(&deps)
+
+				err := deps.Validate()
+				if err == nil {
+					t.Fatalf("Validate() with nil %s = nil, want error naming %s", tc.field, tc.field)
+				}
+				want := "missing required handler dependencies: " + tc.field
+				if diff := cmp.Diff(want, err.Error()); diff != "" {
+					t.Fatalf("Validate() error mismatch (-want +got):\n%s", diff)
+				}
+			})
+		}
+	})
+
+	t.Run("typed_nil_pointer_rejected", func(t *testing.T) {
+		t.Parallel()
+		deps := validHandlerDeps(t)
+		var nilLogin *stubLoginFlow
+		deps.Login = nilLogin
+
+		err := deps.Validate()
+		if err == nil {
+			t.Fatal("Validate() with typed-nil Login = nil, want error naming Login")
+		}
+		want := "missing required handler dependencies: Login"
+		if diff := cmp.Diff(want, err.Error()); diff != "" {
+			t.Fatalf("Validate() typed-nil error mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("multiple_nil_fields_all_named", func(t *testing.T) {
+		t.Parallel()
+		deps := validHandlerDeps(t)
+		deps.Login = nil
+		deps.Sessions = nil
+		deps.AdminRoleWrite = nil
+
+		err := deps.Validate()
+		if err == nil {
+			t.Fatal("Validate() with multiple nil fields = nil, want error")
+		}
+		want := "missing required handler dependencies: Login, Sessions, AdminRoleWrite"
+		if diff := cmp.Diff(want, err.Error()); diff != "" {
+			t.Fatalf("Validate() multiple-nil error mismatch (-want +got):\n%s", diff)
+		}
+
+		allNilErr := (httpapi.HandlerDeps{}).Validate()
+		if allNilErr == nil {
+			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
+		}
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite"
+		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
+			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
+		}
+	})
+}
