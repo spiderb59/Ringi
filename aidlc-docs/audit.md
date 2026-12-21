@@ -133,3 +133,14 @@
   - `grep` proof confirms `runServe` (`cmd/ringi/serve.go`) is the sole production caller of `HandlerDeps.Validate()`.
   - `go test -race -count=1 -v ./...` → `254` `--- PASS` lines (`228` previous + `26` new `TestHandlerDeps_Validate` test/subtests; `0` skipped; only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
   - `make lint` → `0 issues.`
+
+## 2026-12-21T13:31+09:00 — CI Job Split & `golangci-lint` `v2.15.0` Version Pin (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — CI job split + golangci-lint version pin (one commit, then STOP)"* + follow-up specifying `lint` / `test` / `vulncheck` / `frontend` / `e2e` job split and `install-mode: goinstall` (`2026-12-21T13:29:48+09:00`, `2026-12-21T13:31:22+09:00`).
+- **Action**:
+  - Split the monolithic `verify` job in `.github/workflows/ci.yml` into 5 parallel independent jobs with zero `needs:` dependencies (`lint`, `test`, `vulncheck`, `frontend`, `e2e`), preserving triggers (`pull_request` / `push` on `main`), permissions, and every pre-existing check once.
+  - Resolved the `golangci-lint` version disagreement between `Makefile` (`v2.15.0`) and `.github/workflows/ci.yml` (`version: latest`) by pinning `golangci/golangci-lint-action@v7` to `version: v2.15.0` with `install-mode: goinstall` and adding cross-referencing sync comments in `.github/workflows/ci.yml` and `Makefile`.
+  - Left `TestOpenAPIEndpointChecklistAndQAWorkflow` unfiltered in `test` (registered Known Failure owned by `U2-C8`; `test` job is expected red until `U2-C8` lands). Note: GitHub branch-protection required checks on `main` must be updated manually from `verify` to `lint`, `test`, `vulncheck`, `frontend`, and `e2e`.
+- **Verification**:
+  - Local YAML syntax & structure validated via Ruby `Psych` (`YAML.safe_load`); `git diff` confirms `on:` block is unchanged.
+  - `grep -rn "golangci-lint.*@latest\|version: latest" .github Makefile docs README*` → `0` matches; `.github/workflows/ci.yml` and `Makefile` both specify `v2.15.0`.
+  - `make lint` → `0 issues.`

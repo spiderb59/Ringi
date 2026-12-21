@@ -95,6 +95,7 @@ check-skills:
 	cd web && npm run lint:tokens
 
 # Enforces go-quality-gates strict sequence: gofmt -> go vet -> golangci-lint -> go test -race (+ bilingual & web gates)
+# Keep golangci-lint version (v2.15.0) pinned in sync with .github/workflows/ci.yml (`lint` job).
 lint:
 	test -z "$$(gofmt -l .)"
 	python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
