@@ -61,7 +61,7 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 	}
 	mutator := &stubPasskeyMutator{ownerByPasskey: map[string]string{"pk-alice-1": "u-alice"}}
 
-	srv := newHandlerTestServer(t, verifier, &httpapi.Handler{
+	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		PasskeyReg: &stubPasskeyRegFlow{
 			beginFn: func(context.Context, string) (auth.PasskeyCeremonyBegin, error) {
 				return auth.PasskeyCeremonyBegin{
@@ -100,7 +100,7 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 				}, nil
 			},
 		},
-	})
+	}))
 
 	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"}
 	bobSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_bob"}

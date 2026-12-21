@@ -16,7 +16,7 @@ func TestPreAuthIsolation_NonEnumerationAndOTPLockout(t *testing.T) {
 
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	attempts := 0
-	srv := newHandlerTestServer(t, &stubSessionVerifier{}, &httpapi.Handler{
+	srv := newHandlerTestServer(t, &stubSessionVerifier{}, httpapi.NewHandler(httpapi.HandlerDeps{
 		Login: &stubLoginFlow{
 			fn: func(_ context.Context, email, password string) (auth.LoginResult, error) {
 				if email == "admin@ringi.local" && password == "CorrectHorseBatteryStaple!1" {
@@ -47,7 +47,7 @@ func TestPreAuthIsolation_NonEnumerationAndOTPLockout(t *testing.T) {
 		ActiveDepts:   &stubActiveDeptLister{},
 		AdminUserRead: &stubAdminUserReader{},
 		AdminRoleRead: &stubAdminRoleReader{},
-	})
+	}))
 
 	// 1. Account non-enumeration: all credential/inactive failures map ErrInvalidCredentials to identical 401 JSON body.
 	var bodies []string

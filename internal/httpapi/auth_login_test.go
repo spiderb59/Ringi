@@ -22,7 +22,7 @@ func TestAuthFlow_HappyPathLoginEmailOTPMePreferencesAndLogout(t *testing.T) {
 	verifier := &stubSessionVerifier{
 		principals: map[string]auth.Principal{},
 	}
-	srv := newHandlerTestServer(t, verifier, &httpapi.Handler{
+	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		Login: &stubLoginFlow{
 			fn: func(_ context.Context, email, _ string) (auth.LoginResult, error) {
 				if email != "alice@ringi.local" {
@@ -81,7 +81,7 @@ func TestAuthFlow_HappyPathLoginEmailOTPMePreferencesAndLogout(t *testing.T) {
 				return nil
 			},
 		},
-	})
+	}))
 
 	loginRec := srv.do(t, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"email": "alice@ringi.local", "password": "CorrectHorseBatteryStaple!1",

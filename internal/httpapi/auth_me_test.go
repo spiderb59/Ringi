@@ -22,7 +22,7 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 		},
 	}
 
-	srv := newHandlerTestServer(t, verifier, &httpapi.Handler{
+	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		Account: &stubAccountFlow{
 			profileFn: func(context.Context, string) (auth.AuthenticatedProfile, error) {
 				return auth.AuthenticatedProfile{ID: "u-alice", IsActive: true}, nil
@@ -79,7 +79,7 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 				}, nil
 			},
 		},
-	})
+	}))
 
 	sess1 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_1"}
 	sess2 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_2"}

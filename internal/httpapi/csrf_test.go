@@ -28,7 +28,7 @@ func TestCSRFMiddleware_Enforces403OnMutatingRoutesAndExemptsSafeMethods(t *test
 			},
 		},
 	}
-	srv := newHandlerTestServer(t, verifier, &httpapi.Handler{
+	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		Account: &stubAccountFlow{
 			profileFn: func(context.Context, string) (auth.AuthenticatedProfile, error) {
 				return auth.AuthenticatedProfile{ID: "u-admin", IsActive: true}, nil
@@ -43,7 +43,7 @@ func TestCSRFMiddleware_Enforces403OnMutatingRoutesAndExemptsSafeMethods(t *test
 		},
 		Preferences: &stubPreferencesUpdater{updatedAt: time.Now().UTC()},
 		Sessions:    &stubSessionRevoker{fn: func(context.Context, string, string) error { return nil }},
-	})
+	}))
 	adminSessCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_admin"}
 
 	for _, path := range []string{"/api/v1/auth/me", "/api/v1/departments", "/api/v1/admin/users"} {

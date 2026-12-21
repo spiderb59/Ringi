@@ -120,7 +120,7 @@ func TestRBACGuardsAndOrgErrorMapping(t *testing.T) {
 		},
 	}
 
-	srv := newHandlerTestServer(t, verifier, &httpapi.Handler{
+	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		ActiveDepts:    &stubActiveDeptLister{},
 		UserDirectory:  &stubUserDirectoryLister{},
 		AdminDeptRead:  &stubAdminDeptReader{},
@@ -156,7 +156,7 @@ func TestRBACGuardsAndOrgErrorMapping(t *testing.T) {
 				return org.AdminUser{ID: "u-new"}, nil
 			},
 		},
-	})
+	}))
 
 	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"}
 	opSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_op"}
