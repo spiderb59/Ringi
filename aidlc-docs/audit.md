@@ -144,3 +144,13 @@
   - Local YAML syntax & structure validated via Ruby `Psych` (`YAML.safe_load`); `git diff` confirms `on:` block is unchanged.
   - `grep -rn "golangci-lint.*@latest\|version: latest" .github Makefile docs README*` → `0` matches; `.github/workflows/ci.yml` and `Makefile` both specify `v2.15.0`.
   - `make lint` → `0 issues.`
+
+## 2026-12-21T14:55+09:00 — `U2-C8a` Endpoint Tests: Auth / Session / OTP / Passkey Operations (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Start now with TASK C8a only. Report, then wait for my \"continue\"."* (`2026-12-21T14:43:21+09:00`), then *"continue"* (`2026-12-21T14:51:29+09:00`).
+- **Action** (test-only; zero production changes):
+  - Added a shared real-Postgres full-stack harness (`internal/endpoint/harness_postgres_test.go`) wiring the real `auth.Service`, `org.Service`, `store.AuthStore`/`OrgStore`, `HandlerDeps.Validate()`, an adjustable injected clock, and a capturing OTP mailer; users and departments are seeded through the real `ProvisionUser` / `CreateDepartment` entry points.
+  - Rewired `TestOpenAPIEndpointChecklistAndQAWorkflow` to the same stack (replacing the header-based `testRoleAuth` stub with real two-stage login + Email OTP + session cookie + CSRF for the admin dev-tools calls) and kept its existing coverage mechanism (`coveredOps` map vs. every path+verb in `api/openapi.yaml`); no parallel registry.
+  - Covered 14 auth/session/OTP/passkey operations through that mechanism (`login`, `2fa/email/resend`, `2fa/email/verify`, `auth/me`, `me/preferences`, `me/passkeys` GET, `passkeys/begin`, `passkeys/finish`, `passkeys/{id}` PUT + DELETE, `2fa/passkey/begin`, `2fa/passkey/finish`, `me/password`, `auth/session` DELETE) with OpenAPI response-shape checks.
+  - Added `TestAuthAndPasskeyEndpoints_SecurityNegatives`: unauthenticated 401 on 14 routes, pre-auth cookie isolation (pre-auth token and forged session cookie rejected on protected routes), missing/invalid/other-user CSRF 403 on 7 mutations, passkey cross-user IDOR 404 (never 403), wrong/expired/replayed OTP, resend cooldown 429, expired passkey registration challenge (422 per contract), wrong-origin and expired passkey login assertions 401.
+- **Coverage**: `8/43` → `22/43` OpenAPI operations covered; checklist test now stops at an org/admin operation (C8b scope: 21 operations).
+- **Verification**: `go test -race -count=1 -v ./...` → `260` `--- PASS` (was `254`; `+6` = new security-negatives test and 5 subtests), `0` skipped; only failure is the registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`. `make lint` → `0 issues.`

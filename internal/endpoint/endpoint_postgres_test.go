@@ -24,8 +24,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/spiderb59/ringi/api"
-	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
 )
@@ -113,21 +113,12 @@ func openIsolatedTestDB(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-type testRoleAuth struct{}
-
-func (testRoleAuth) Authenticate(r *http.Request) (auth.Principal, error) {
-	role := r.Header.Get("X-Test-Role")
-	if role == "" {
-		return auth.Principal{}, auth.ErrUnauthenticated
+func countOpenAPIOperations(doc openAPIDoc) int {
+	total := 0
+	for _, verbs := range doc.Paths {
+		total += len(verbs)
 	}
-	actor := r.Header.Get("X-Test-User-ID")
-	if actor == "" {
-		actor = "00000000-0000-4000-8000-000000000001"
-	}
-	return auth.Principal{
-		UserID: actor,
-		Roles:  []string{role},
-	}, nil
+	return total
 }
 
 type openAPIDoc struct {
@@ -194,32 +185,18 @@ func assertMatchesOpenAPISchema(t *testing.T, doc openAPIDoc, schemaName string,
 
 func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	t.Parallel()
-	pool := openIsolatedTestDB(t)
+	stack := newEndpointStack(t)
 	doc := loadOpenAPIDoc(t)
-
-	st := store.New(pool, "0.1.0-qa")
-	reg := testgen.NewRegistry()
-	eng := testgen.NewEngine(reg, time.Now)
-	coord := store.NewTestdataCoordinator(st, eng)
-
-	workerCtx, cancelWorker := context.WithCancel(t.Context())
-	w := testgen.NewWorker(coord, 25*time.Millisecond)
-	coord.SetNotifier(w.Notify)
-	workerDone := w.Start(workerCtx)
-	t.Cleanup(func() {
-		cancelWorker()
-		<-workerDone
-	})
 
 	spaFS := fstest.MapFS{"index.html": {Data: []byte("<html>Ringi</html>")}}
 
 	// 1. Verify TESTDATA_ENABLED=off answers 404 on every dev-tools route against real Postgres.
-	offSrv := httpapi.NewServer(st, spaFS, httpapi.Config{
+	offSrv := httpapi.NewServer(stack.store, spaFS, httpapi.Config{
 		Environment:     "development",
-		Version:         "0.1.0-dev",
+		Version:         "0.2.0-dev",
 		TestdataEnabled: false,
-		DevTools:        coord,
-		Authenticator:   testRoleAuth{},
+		DevTools:        stack.coord,
+		SessionVerifier: stack.authSvc,
 	})
 	for _, probe := range []struct{ method, path string }{
 		{http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate"},
@@ -229,7 +206,6 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	} {
 		req := httptest.NewRequest(probe.method, probe.path, strings.NewReader(`{"pattern":"all"}`))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Test-Role", "admin")
 		rec := httptest.NewRecorder()
 		offSrv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
@@ -238,14 +214,16 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 		assertMatchesOpenAPISchema(t, doc, "ErrorResponse", rec.Body.Bytes())
 	}
 
-	// 2. Boot QA server (TESTDATA_ENABLED=on, Environment=qa) and exercise every OpenAPI operation.
-	qaSrv := httpapi.NewServer(st, spaFS, httpapi.Config{
-		Environment:     "qa",
-		Version:         "0.1.0-qa",
-		TestdataEnabled: true,
-		DevTools:        coord,
-		Authenticator:   testRoleAuth{},
-	})
+	// 2. Seed an admin account and sign in through the real two-stage 2FA HTTP flow for admin dev-tools routes.
+	adminDept := stack.seedDepartment(t, "HQ-OPS", "システム管理部", "System Operations")
+	adminUser := stack.seedUser(t, "admin.qa@example.com", "admin-qa-password-2026", "管理 太郎", "Taro Admin", adminDept.ID, org.TierDepartmentHead, "admin")
+	adminCookies := []*http.Cookie{nil}
+	var adminCSRF map[string]string
+	{
+		sessCk, csrf := stack.loginWithEmailOTP(t, doc, adminUser.Email, "admin-qa-password-2026")
+		adminCookies[0] = sessCk
+		adminCSRF = map[string]string{httpapi.CSRFHeaderName: csrf}
+	}
 
 	coveredOps := make(map[string]bool)
 	markCovered := func(method, specPath string) {
@@ -254,8 +232,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// GET /healthz
 	{
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+		rec := stack.doJSON(t, http.MethodGet, "/healthz", nil, nil, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /healthz = %d", rec.Code)
 		}
@@ -265,8 +242,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// GET /readyz
 	{
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		rec := stack.doJSON(t, http.MethodGet, "/readyz", nil, nil, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /readyz = %d, body=%s", rec.Code, rec.Body.String())
 		}
@@ -276,8 +252,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// GET /api/openapi.yaml
 	{
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/openapi.yaml", nil))
+		rec := stack.doJSON(t, http.MethodGet, "/api/openapi.yaml", nil, nil, nil)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "openapi: 3.1.0") {
 			t.Fatalf("GET /api/openapi.yaml = %d", rec.Code)
 		}
@@ -286,8 +261,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// GET /api/v1/meta (verifies PostgreSQL system_meta + environment="qa")
 	{
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil))
+		rec := stack.doJSON(t, http.MethodGet, "/api/v1/meta", nil, nil, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /api/v1/meta = %d", rec.Code)
 		}
@@ -301,11 +275,11 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	// POST /api/v1/admin/dev-tools/testdata/generate (0 registered patterns -> completes truthfully)
 	var jobID, batchID string
 	{
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", strings.NewReader(`{"pattern":"all","count":1,"seed":77}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Test-Role", "admin")
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, req)
+		rec := stack.doJSON(t, http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", map[string]any{
+			"pattern": "all",
+			"count":   1,
+			"seed":    77,
+		}, adminCookies, adminCSRF)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("POST generate = %d, body=%s", rec.Code, rec.Body.String())
 		}
@@ -319,10 +293,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	{
 		deadline := time.Now().Add(5 * time.Second)
 		for {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/dev-tools/testdata/jobs/"+jobID, nil)
-			req.Header.Set("X-Test-Role", "admin")
-			rec := httptest.NewRecorder()
-			qaSrv.ServeHTTP(rec, req)
+			rec := stack.doJSON(t, http.MethodGet, "/api/v1/admin/dev-tools/testdata/jobs/"+jobID, nil, adminCookies, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("GET job = %d, body=%s", rec.Code, rec.Body.String())
 			}
@@ -344,10 +315,7 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// GET /api/v1/admin/dev-tools/testdata/batches
 	{
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/dev-tools/testdata/batches", nil)
-		req.Header.Set("X-Test-Role", "admin")
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, req)
+		rec := stack.doJSON(t, http.MethodGet, "/api/v1/admin/dev-tools/testdata/batches", nil, adminCookies, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET batches = %d", rec.Code)
 		}
@@ -357,16 +325,19 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 
 	// DELETE /api/v1/admin/dev-tools/testdata/batches/{batchId}
 	{
-		req := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/dev-tools/testdata/batches/"+batchID, nil)
-		req.Header.Set("X-Test-Role", "admin")
-		rec := httptest.NewRecorder()
-		qaSrv.ServeHTTP(rec, req)
+		rec := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/dev-tools/testdata/batches/"+batchID, nil, adminCookies, adminCSRF)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("DELETE batch = %d, body=%s", rec.Code, rec.Body.String())
 		}
 		assertMatchesOpenAPISchema(t, doc, "DeleteTestdataBatchResponse", rec.Body.Bytes())
 		markCovered(http.MethodDelete, "/api/v1/admin/dev-tools/testdata/batches/{batchId}")
 	}
+
+	// 3. Exercise all 14 auth, session, Email OTP, and self-service Passkey operations against real Postgres.
+	exerciseAuthAndPasskeyChecklist(t, stack, doc, markCovered)
+
+	totalOps := countOpenAPIOperations(doc)
+	t.Logf("OpenAPI checklist coverage: %d/%d operations covered", len(coveredOps), totalOps)
 
 	// Assert OpenAPI spec completeness: every path + verb in api/openapi.yaml was tested.
 	for specPath, verbs := range doc.Paths {
