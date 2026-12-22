@@ -30,7 +30,7 @@ type UserDirectoryLister interface {
 
 // AdminUserReader loads filtered and single administrative user records.
 type AdminUserReader interface {
-	ListAdminUsers(ctx context.Context, filter org.UserFilter) ([]org.AdminUser, error)
+	ListAdminUsersPage(ctx context.Context, filter org.UserFilter, params org.ListParams) ([]org.AdminUser, int, error)
 	GetAdminUser(ctx context.Context, userID string) (org.AdminUser, error)
 }
 
@@ -127,7 +127,19 @@ func (h *Handler) listAdminUsers(c *echo.Context) error {
 		filter.IsActive = &b
 	}
 
-	users, err := h.AdminUserRead.ListAdminUsers(c.Request().Context(), filter)
+	params, err := org.ParseListParams(
+		c.QueryParam("limit"),
+		c.QueryParam("offset"),
+		c.QueryParam("search"),
+		c.QueryParam("sort"),
+		[]string{"email", "-email", "name", "-name"},
+		"email",
+	)
+	if err != nil {
+		return err
+	}
+
+	users, total, err := h.AdminUserRead.ListAdminUsersPage(c.Request().Context(), filter, params)
 	if err != nil {
 		return err
 	}
@@ -135,7 +147,12 @@ func (h *Handler) listAdminUsers(c *echo.Context) error {
 	for _, u := range users {
 		items = append(items, toAdminUserResp(u))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"users": items})
+	return c.JSON(http.StatusOK, map[string]any{
+		"users":  items,
+		"total":  total,
+		"limit":  params.Limit,
+		"offset": params.Offset,
+	})
 }
 
 func (h *Handler) getAdminUser(c *echo.Context) error {

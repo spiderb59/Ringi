@@ -160,6 +160,64 @@ func (s *OrgStore) ListAdminDepartments(ctx context.Context) ([]AdminDepartmentR
 	return out, nil
 }
 
+// ListAdminDepartmentsPage returns a paginated, search-filtered, deterministically sorted slice of departments and the total matching count.
+func (s *OrgStore) ListAdminDepartmentsPage(ctx context.Context, params org.ListParams) ([]AdminDepartmentRecord, int, error) {
+	var searchPat pgtype.Text
+	if pat := org.ILIKEPattern(params.Search); pat != nil {
+		searchPat = pgtype.Text{String: *pat, Valid: true}
+	}
+	total, err := s.q.CountAdminDepartments(ctx, searchPat)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if total == 0 {
+		return []AdminDepartmentRecord{}, 0, nil
+	}
+	depts, err := s.q.ListAdminDepartmentsPage(ctx, dbgen.ListAdminDepartmentsPageParams{
+		SearchPattern: searchPat,
+		SortBy:        params.Sort,
+		PageLimit:     int32(params.Limit),
+		PageOffset:    int32(params.Offset),
+	})
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if len(depts) == 0 {
+		return []AdminDepartmentRecord{}, int(total), nil
+	}
+	countRows, err := s.q.CountUsersGroupByDepartment(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	headRows, err := s.q.ListActiveDepartmentHeads(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	countsByDept := make(map[pgtype.UUID]int, len(countRows))
+	for _, r := range countRows {
+		countsByDept[r.DepartmentID] = int(r.MemberCount)
+	}
+	headsByDept := make(map[pgtype.UUID][]UserDirectoryRecord)
+	for _, h := range headRows {
+		headsByDept[h.DepartmentID] = append(headsByDept[h.DepartmentID], UserDirectoryRecord{
+			ID:            h.ID.String(),
+			DisplayNameJA: h.DisplayNameJa,
+			DisplayNameEN: h.DisplayNameEn,
+			DepartmentID:  h.DepartmentID.String(),
+			Tier:          org.Tier(h.DepartmentTier),
+		})
+	}
+	out := make([]AdminDepartmentRecord, 0, len(depts))
+	for _, d := range depts {
+		heads := headsByDept[d.ID]
+		if heads == nil {
+			heads = []UserDirectoryRecord{}
+		}
+		out = append(out, toAdminDepartmentRecord(d, countsByDept[d.ID], heads))
+	}
+	return out, int(total), nil
+}
+
 // GetAdminDepartment returns a single department's admin detail view.
 func (s *OrgStore) GetAdminDepartment(ctx context.Context, departmentID string) (AdminDepartmentRecord, error) {
 	deptUUID, err := ParseUUID(departmentID)

@@ -74,6 +74,60 @@ func (s *OrgStore) ListRoles(ctx context.Context) ([]RoleRecord, error) {
 	return out, nil
 }
 
+// ListAdminRolesPage returns a paginated, search-filtered, deterministically sorted slice of roles and the total matching count.
+func (s *OrgStore) ListAdminRolesPage(ctx context.Context, params org.ListParams) ([]RoleRecord, int, error) {
+	var searchPat pgtype.Text
+	if pat := org.ILIKEPattern(params.Search); pat != nil {
+		searchPat = pgtype.Text{String: *pat, Valid: true}
+	}
+	total, err := s.q.CountAdminRoles(ctx, searchPat)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if total == 0 {
+		return []RoleRecord{}, 0, nil
+	}
+	roles, err := s.q.ListAdminRolesPage(ctx, dbgen.ListAdminRolesPageParams{
+		SearchPattern: searchPat,
+		SortBy:        params.Sort,
+		PageLimit:     int32(params.Limit),
+		PageOffset:    int32(params.Offset),
+	})
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if len(roles) == 0 {
+		return []RoleRecord{}, int(total), nil
+	}
+	permPairs, err := s.q.ListAllRolePermissions(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	countRows, err := s.q.CountUsersGroupByRole(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+
+	permsByRole := make(map[pgtype.UUID][]org.Permission, len(roles))
+	for _, pp := range permPairs {
+		permsByRole[pp.RoleID] = append(permsByRole[pp.RoleID], org.Permission(pp.PermissionCode))
+	}
+	countsByRole := make(map[pgtype.UUID]int, len(countRows))
+	for _, cr := range countRows {
+		countsByRole[cr.RoleID] = int(cr.UserCount)
+	}
+
+	out := make([]RoleRecord, 0, len(roles))
+	for _, r := range roles {
+		perms := permsByRole[r.ID]
+		if perms == nil {
+			perms = []org.Permission{}
+		}
+		out = append(out, toRoleRecord(r, perms, countsByRole[r.ID]))
+	}
+	return out, int(total), nil
+}
+
 // GetRole returns a single RBAC role detail by ID.
 func (s *OrgStore) GetRole(ctx context.Context, roleID string) (RoleRecord, error) {
 	rid, err := ParseUUID(roleID)

@@ -71,11 +71,16 @@ export function useAdminUsers() {
       const client = getActiveApiClient()
       const [deptRes, roleRes] = await Promise.all([
         canManageUsers.value
-          ? client.listAdminDepartments()
-          : Promise.resolve({ departments: [] as AdminDepartmentDetail[] }),
+          ? client.listAdminDepartments({ limit: 100 })
+          : Promise.resolve({
+              departments: [] as AdminDepartmentDetail[],
+              total: 0,
+              limit: 100,
+              offset: 0,
+            }),
         canManageRBAC.value
-          ? client.listRoles()
-          : Promise.resolve({ roles: [] as RoleDetail[] }),
+          ? client.listRoles({ limit: 100 })
+          : Promise.resolve({ roles: [] as RoleDetail[], total: 0, limit: 100, offset: 0 }),
       ])
       departments.value = deptRes.departments
       roles.value = roleRes.roles

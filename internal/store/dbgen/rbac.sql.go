@@ -69,6 +69,24 @@ func (q *Queries) CountActiveUsersWithPermission(ctx context.Context, permission
 	return count, err
 }
 
+const countAdminRoles = `-- name: CountAdminRoles :one
+SELECT count(*)
+FROM roles
+WHERE (
+    $1::text IS NULL
+    OR code ILIKE $1::text ESCAPE '\'
+    OR name_ja ILIKE $1::text ESCAPE '\'
+    OR name_en ILIKE $1::text ESCAPE '\'
+)
+`
+
+func (q *Queries) CountAdminRoles(ctx context.Context, searchPattern pgtype.Text) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdminRoles, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsersGroupByRole = `-- name: CountUsersGroupByRole :many
 SELECT role_id, count(*) AS user_count
 FROM user_roles
@@ -241,6 +259,68 @@ func (q *Queries) GetRoleByID(ctx context.Context, id pgtype.UUID) (Role, error)
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAdminRolesPage = `-- name: ListAdminRolesPage :many
+SELECT id, code, name_ja, name_en, description_ja, description_en, is_system, created_at, updated_at
+FROM roles
+WHERE (
+    $1::text IS NULL
+    OR code ILIKE $1::text ESCAPE '\'
+    OR name_ja ILIKE $1::text ESCAPE '\'
+    OR name_en ILIKE $1::text ESCAPE '\'
+)
+ORDER BY
+    CASE WHEN $2::text = 'code' THEN code END ASC,
+    CASE WHEN $2::text = '-code' THEN code END DESC,
+    CASE WHEN $2::text = 'name' THEN name_en END ASC,
+    CASE WHEN $2::text = '-name' THEN name_en END DESC,
+    is_system DESC,
+    code ASC,
+    id ASC
+LIMIT $4 OFFSET $3
+`
+
+type ListAdminRolesPageParams struct {
+	SearchPattern pgtype.Text
+	SortBy        string
+	PageOffset    int32
+	PageLimit     int32
+}
+
+func (q *Queries) ListAdminRolesPage(ctx context.Context, arg ListAdminRolesPageParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listAdminRolesPage,
+		arg.SearchPattern,
+		arg.SortBy,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.NameJa,
+			&i.NameEn,
+			&i.DescriptionJa,
+			&i.DescriptionEn,
+			&i.IsSystem,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAllRolePermissions = `-- name: ListAllRolePermissions :many

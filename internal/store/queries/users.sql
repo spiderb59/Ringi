@@ -50,6 +50,60 @@ WHERE (sqlc.narg(department_id)::uuid IS NULL OR department_id = sqlc.narg(depar
   )
 ORDER BY department_id ASC, department_tier DESC, email ASC;
 
+-- name: CountAdminUsers :one
+SELECT count(*)
+FROM users
+WHERE (sqlc.narg(department_id)::uuid IS NULL OR department_id = sqlc.narg(department_id)::uuid)
+  AND (sqlc.narg(department_tier)::text IS NULL OR department_tier = sqlc.narg(department_tier)::text)
+  AND (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)::boolean)
+  AND (
+    sqlc.narg(role_code)::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = sqlc.narg(role_code)::text
+    )
+  )
+  AND (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR email ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+  );
+
+-- name: ListAdminUsersPage :many
+SELECT id, email, display_name_ja, display_name_en, department_id, department_tier, reports_to_id, is_finance_approver, locale, is_active, created_at, updated_at
+FROM users
+WHERE (sqlc.narg(department_id)::uuid IS NULL OR department_id = sqlc.narg(department_id)::uuid)
+  AND (sqlc.narg(department_tier)::text IS NULL OR department_tier = sqlc.narg(department_tier)::text)
+  AND (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)::boolean)
+  AND (
+    sqlc.narg(role_code)::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = sqlc.narg(role_code)::text
+    )
+  )
+  AND (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR email ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+  )
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'email' THEN email END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = '-email' THEN email END DESC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'name' THEN display_name_en END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = '-name' THEN display_name_en END DESC,
+    email ASC,
+    id ASC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
 -- name: ListUsersByDepartmentAndTier :many
 SELECT id, email, display_name_ja, display_name_en, department_id, department_tier, reports_to_id, is_finance_approver, locale, is_active, created_at, updated_at
 FROM users

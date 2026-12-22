@@ -45,6 +45,35 @@ SELECT id, code, name_ja, name_en, description_ja, description_en, is_system, cr
 FROM roles
 ORDER BY is_system DESC, code ASC;
 
+-- name: CountAdminRoles :one
+SELECT count(*)
+FROM roles
+WHERE (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR code ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+);
+
+-- name: ListAdminRolesPage :many
+SELECT id, code, name_ja, name_en, description_ja, description_en, is_system, created_at, updated_at
+FROM roles
+WHERE (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR code ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+)
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'code' THEN code END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = '-code' THEN code END DESC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'name' THEN name_en END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = '-name' THEN name_en END DESC,
+    is_system DESC,
+    code ASC,
+    id ASC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
 -- name: UpdateRole :one
 UPDATE roles
 SET name_ja = $2,

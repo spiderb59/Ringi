@@ -195,8 +195,8 @@ type stubAdminUserReader struct {
 	users []org.AdminUser
 }
 
-func (s *stubAdminUserReader) ListAdminUsers(context.Context, org.UserFilter) ([]org.AdminUser, error) {
-	return s.users, nil
+func (s *stubAdminUserReader) ListAdminUsersPage(context.Context, org.UserFilter, org.ListParams) ([]org.AdminUser, int, error) {
+	return s.users, len(s.users), nil
 }
 
 func (s *stubAdminUserReader) GetAdminUser(_ context.Context, id string) (org.AdminUser, error) {
@@ -212,8 +212,8 @@ type stubAdminRoleReader struct {
 	roles []org.RoleDetail
 }
 
-func (s *stubAdminRoleReader) ListRoles(context.Context) ([]org.RoleDetail, error) {
-	return s.roles, nil
+func (s *stubAdminRoleReader) ListAdminRolesPage(context.Context, org.ListParams) ([]org.RoleDetail, int, error) {
+	return s.roles, len(s.roles), nil
 }
 
 func (s *stubAdminRoleReader) GetRole(_ context.Context, id string) (org.RoleDetail, error) {

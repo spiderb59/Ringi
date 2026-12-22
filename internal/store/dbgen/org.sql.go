@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAdminDepartments = `-- name: CountAdminDepartments :one
+SELECT count(*)
+FROM departments
+WHERE (
+    $1::text IS NULL
+    OR code ILIKE $1::text ESCAPE '\'
+    OR name_ja ILIKE $1::text ESCAPE '\'
+    OR name_en ILIKE $1::text ESCAPE '\'
+)
+`
+
+func (q *Queries) CountAdminDepartments(ctx context.Context, searchPattern pgtype.Text) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdminDepartments, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsersGroupByDepartment = `-- name: CountUsersGroupByDepartment :many
 SELECT department_id, count(*) AS member_count
 FROM users
@@ -173,6 +191,67 @@ ORDER BY code ASC
 
 func (q *Queries) ListActiveDepartments(ctx context.Context) ([]Department, error) {
 	rows, err := q.db.Query(ctx, listActiveDepartments)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Department
+	for rows.Next() {
+		var i Department
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.NameJa,
+			&i.NameEn,
+			&i.PrimarySectionChiefID,
+			&i.PrimaryDepartmentHeadID,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminDepartmentsPage = `-- name: ListAdminDepartmentsPage :many
+SELECT id, code, name_ja, name_en, primary_section_chief_id, primary_department_head_id, is_active, created_at, updated_at
+FROM departments
+WHERE (
+    $1::text IS NULL
+    OR code ILIKE $1::text ESCAPE '\'
+    OR name_ja ILIKE $1::text ESCAPE '\'
+    OR name_en ILIKE $1::text ESCAPE '\'
+)
+ORDER BY
+    CASE WHEN $2::text = 'code' THEN code END ASC,
+    CASE WHEN $2::text = '-code' THEN code END DESC,
+    CASE WHEN $2::text = 'name' THEN name_en END ASC,
+    CASE WHEN $2::text = '-name' THEN name_en END DESC,
+    code ASC,
+    id ASC
+LIMIT $4 OFFSET $3
+`
+
+type ListAdminDepartmentsPageParams struct {
+	SearchPattern pgtype.Text
+	SortBy        string
+	PageOffset    int32
+	PageLimit     int32
+}
+
+func (q *Queries) ListAdminDepartmentsPage(ctx context.Context, arg ListAdminDepartmentsPageParams) ([]Department, error) {
+	rows, err := q.db.Query(ctx, listAdminDepartmentsPage,
+		arg.SearchPattern,
+		arg.SortBy,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

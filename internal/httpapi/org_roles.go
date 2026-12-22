@@ -19,7 +19,7 @@ type PermissionLister interface {
 
 // AdminRoleReader loads managed RBAC role lists and details.
 type AdminRoleReader interface {
-	ListRoles(ctx context.Context) ([]org.RoleDetail, error)
+	ListAdminRolesPage(ctx context.Context, params org.ListParams) ([]org.RoleDetail, int, error)
 	GetRole(ctx context.Context, roleID string) (org.RoleDetail, error)
 }
 
@@ -93,11 +93,24 @@ func (h *Handler) listPermissions(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"permissions": items})
 }
 
+var allowedRoleSorts = []string{"code", "-code", "name", "-name"}
+
 func (h *Handler) listRoles(c *echo.Context) error {
 	if h.AdminRoleRead == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "roles unavailable")
 	}
-	roles, err := h.AdminRoleRead.ListRoles(c.Request().Context())
+	params, err := org.ParseListParams(
+		c.QueryParam("limit"),
+		c.QueryParam("offset"),
+		c.QueryParam("search"),
+		c.QueryParam("sort"),
+		allowedRoleSorts,
+		"",
+	)
+	if err != nil {
+		return err
+	}
+	roles, total, err := h.AdminRoleRead.ListAdminRolesPage(c.Request().Context(), params)
 	if err != nil {
 		return err
 	}
@@ -105,7 +118,12 @@ func (h *Handler) listRoles(c *echo.Context) error {
 	for _, r := range roles {
 		items = append(items, toRoleResp(r))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"roles": items})
+	return c.JSON(http.StatusOK, map[string]any{
+		"roles":  items,
+		"total":  total,
+		"limit":  params.Limit,
+		"offset": params.Offset,
+	})
 }
 
 func (h *Handler) getRole(c *echo.Context) error {

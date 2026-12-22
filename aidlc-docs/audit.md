@@ -291,3 +291,21 @@
   - Added `U2.1` checklist entry to `aidlc-docs/aidlc-state.md` blocking `U2` merge until `U2.1` completes.
   - Added Rule #9 ("Admin page pattern") to `.agents/skills/vue-components/SKILL.md` and `SKILL.ja.md`.
 - **Verification**: `make lint` → `0 issues.` (gate run on push).
+
+## 2026-12-22T22:23+09:00 — `U2.1-C1`: Paginate All Admin Lists (Users, Departments, Roles) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:18:36+09:00`).
+- **Action** (backend pagination, `search`, whitelisted `sort`, OpenAPI 3.1 + TS schema sync, client helper & mock updates):
+  - Added pure domain helper `internal/org/list_query.go` (`DefaultListLimit = 20`, `MaxListLimit = 100`, `MaxSearchRunes = 100`, `ListParams`, `ParseListParams`, `EscapeILIKE`, `ILIKEPattern`) + unit tests in `internal/org/list_query_test.go`.
+  - Added `CountAdmin{Departments,Users,Roles}` and `ListAdmin{Departments,Users,Roles}Page` in `internal/store/queries/{org,users,rbac}.sql` with `ILIKE ... ESCAPE '\'`, whitelisted `CASE` `ORDER BY` + `id ASC` tiebreaker, and `LIMIT`/`OFFSET`; regenerated `internal/store/dbgen/*` via `make sqlc`.
+  - Added `ListAdmin{Departments,Users,Roles}Page` returning `(items, total, error)` in `internal/store/store_{departments,users,roles}.go` and wired into `internal/store/store_queries.go`.
+  - Updated `internal/httpapi/org_{departments,users,roles}.go` handlers to parse `limit`/`offset`/`search`/`sort` via `org.ParseListParams` and return `{ departments|users|roles, total, limit, offset }`.
+  - Updated `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts` with `search`, `sort`, `limit`, `offset`, `422`, and required `total`/`limit`/`offset` (noting fixed-catalog exemption for `getTierLabels` and `listPermissions`).
+  - Updated `web/src/api/client.ts` (`ListPageFilter`, `ListAdminUsersFilter`), `web/src/composables/useAdminUsers.ts` (`limit: 100` for option lookups), and Vitest mocks (`auth-flow.spec.ts`, `admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/admin_lists_postgres_test.go` (25 users across 2 disjoint pages, offset beyond end, `en`/`ja`/case-insensitive/literal `%`/`_` search, composed filter+pagination, `422` negatives).
+- **Verification**:
+  - `make lint` → `0 issues.` (`gofmt`, `check_go_version.py`, `check_ctx.py`, `go vet`, `golangci-lint@v2.15.0`, `go test -short -race ./...`, `docs` parity, `lint:tokens`, `vue-tsc`, Vitest `4` files / `25` tests).
+  - Full Go race suite: `go test -race -count=1 -v ./...` → `355` `--- PASS` (`338` + `17`), `0` fail, `0` skip.
+- **Retried Commands**:
+  - `make sqlc` (sandboxed): failed (`403 Forbidden` fetching from `proxy.golang.org`); retried outside sandbox and passed.
+  - `go test -race` / `make lint`: first run failed on `db.depts undefined` typo in `internal/store/store_fake_db_org_test.go:601`; fixed to `db.departments` and re-ran cleanly.
+  - `make lint`: next run failed on 4 Vitest assertions (`admin-rbac.spec.ts` ×1, `tier-labels-and-confirms.spec.ts` ×3) because exact URL checks missed `?limit=100`; updated mock URL matchers to `startsWith(...)` with `total`/`limit`/`offset` and re-ran cleanly.

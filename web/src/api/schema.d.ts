@@ -386,7 +386,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user) */
+        /** Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user; fixed catalog, unpaginated) */
         get: operations["getTierLabels"];
         put?: never;
         post?: never;
@@ -423,7 +423,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all departments (active and inactive) with leadership assignments (departments:manage) */
+        /** List departments (active and inactive) with pagination, search, and deterministic sorting (departments:manage) */
         get: operations["listAdminDepartments"];
         put?: never;
         /** Create a new department (departments:manage) */
@@ -565,7 +565,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all granular permission codes and descriptions (rbac:manage) */
+        /** List all granular permission codes and descriptions (rbac:manage; fixed catalog, unpaginated) */
         get: operations["listPermissions"];
         put?: never;
         post?: never;
@@ -582,7 +582,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all system and custom RBAC roles with permission sets (rbac:manage) */
+        /** List system and custom RBAC roles with pagination, search, and deterministic sorting (rbac:manage) */
         get: operations["listRoles"];
         put?: never;
         /** Create a custom RBAC role with selected permissions (rbac:manage) */
@@ -866,6 +866,9 @@ export interface components {
         };
         AdminDepartmentListResponse: {
             departments: components["schemas"]["AdminDepartmentDetail"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         CreateDepartmentRequest: {
             code: string;
@@ -923,6 +926,9 @@ export interface components {
         };
         AdminUserListResponse: {
             users: components["schemas"]["AdminUserDetail"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         CreateUserRequest: {
             /** Format: email */
@@ -985,6 +991,9 @@ export interface components {
         };
         RoleListResponse: {
             roles: components["schemas"]["RoleDetail"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         CreateRoleRequest: {
             code: string;
@@ -1705,14 +1714,21 @@ export interface operations {
     };
     listAdminDepartments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive substring match against code, name_ja, or name_en (max 100 chars; % and _ matched literally) */
+                search?: string;
+                /** @description Whitelisted sort column (prefix with '-' for descending) */
+                sort?: "code" | "-code" | "name" | "-name";
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description All departments */
+            /** @description Paginated departments */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1723,6 +1739,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     createDepartment: {
@@ -1860,6 +1877,12 @@ export interface operations {
                 department_tier?: components["schemas"]["DepartmentTier"];
                 role?: string;
                 is_active?: boolean;
+                /** @description Case-insensitive substring match against email, display_name_ja, or display_name_en (max 100 chars; % and _ matched literally) */
+                search?: string;
+                /** @description Whitelisted sort column (prefix with '-' for descending) */
+                sort?: "email" | "-email" | "name" | "-name";
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -1867,7 +1890,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Filtered users */
+            /** @description Paginated filtered users */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1878,6 +1901,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     createAdminUser: {
@@ -2093,14 +2117,21 @@ export interface operations {
     };
     listRoles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive substring match against code, name_ja, or name_en (max 100 chars; % and _ matched literally) */
+                search?: string;
+                /** @description Whitelisted sort column (prefix with '-' for descending) */
+                sort?: "code" | "-code" | "name" | "-name";
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description RBAC roles */
+            /** @description Paginated RBAC roles */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2111,6 +2142,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     createRole: {

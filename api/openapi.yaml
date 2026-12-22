@@ -525,7 +525,7 @@ paths:
   /api/v1/tier-labels:
     get:
       tags: [Departments]
-      summary: Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user)
+      summary: Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user; fixed catalog, unpaginated)
       operationId: getTierLabels
       security:
         - sessionCookie: []
@@ -569,13 +569,39 @@ paths:
   /api/v1/admin/departments:
     get:
       tags: [Departments]
-      summary: List all departments (active and inactive) with leadership assignments (departments:manage)
+      summary: List departments (active and inactive) with pagination, search, and deterministic sorting (departments:manage)
       operationId: listAdminDepartments
       security:
         - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring match against code, name_ja, or name_en (max 100 chars; % and _ matched literally)
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          description: Whitelisted sort column (prefix with '-' for descending)
+          schema:
+            type: string
+            enum: [code, -code, name, -name]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
       responses:
         "200":
-          description: All departments
+          description: Paginated departments
           content:
             application/json:
               schema:
@@ -584,6 +610,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
     post:
       tags: [Departments]
       summary: Create a new department (departments:manage)
@@ -727,9 +755,34 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: search
+          in: query
+          description: Case-insensitive substring match against email, display_name_ja, or display_name_en (max 100 chars; % and _ matched literally)
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          description: Whitelisted sort column (prefix with '-' for descending)
+          schema:
+            type: string
+            enum: [email, -email, name, -name]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
       responses:
         "200":
-          description: Filtered users
+          description: Paginated filtered users
           content:
             application/json:
               schema:
@@ -738,6 +791,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
     post:
       tags: [Users]
       summary: Create a user with department classification, initial password, and RBAC roles (users:manage)
@@ -924,7 +979,7 @@ paths:
   /api/v1/admin/rbac/permissions:
     get:
       tags: [RBAC]
-      summary: List all granular permission codes and descriptions (rbac:manage)
+      summary: List all granular permission codes and descriptions (rbac:manage; fixed catalog, unpaginated)
       operationId: listPermissions
       security:
         - sessionCookie: []
@@ -942,13 +997,39 @@ paths:
   /api/v1/admin/rbac/roles:
     get:
       tags: [RBAC]
-      summary: List all system and custom RBAC roles with permission sets (rbac:manage)
+      summary: List system and custom RBAC roles with pagination, search, and deterministic sorting (rbac:manage)
       operationId: listRoles
       security:
         - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring match against code, name_ja, or name_en (max 100 chars; % and _ matched literally)
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          description: Whitelisted sort column (prefix with '-' for descending)
+          schema:
+            type: string
+            enum: [code, -code, name, -name]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
       responses:
         "200":
-          description: RBAC roles
+          description: Paginated RBAC roles
           content:
             application/json:
               schema:
@@ -957,6 +1038,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
     post:
       tags: [RBAC]
       summary: Create a custom RBAC role with selected permissions (rbac:manage)
@@ -1634,12 +1717,22 @@ components:
           format: date-time
     AdminDepartmentListResponse:
       type: object
-      required: [departments]
+      required: [departments, total, limit, offset]
       properties:
         departments:
           type: array
           items:
             $ref: "#/components/schemas/AdminDepartmentDetail"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
     CreateDepartmentRequest:
       type: object
       required: [code, name_ja, name_en]
@@ -1763,12 +1856,22 @@ components:
           format: date-time
     AdminUserListResponse:
       type: object
-      required: [users]
+      required: [users, total, limit, offset]
       properties:
         users:
           type: array
           items:
             $ref: "#/components/schemas/AdminUserDetail"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
     CreateUserRequest:
       type: object
       required:
@@ -1920,12 +2023,22 @@ components:
           format: date-time
     RoleListResponse:
       type: object
-      required: [roles]
+      required: [roles, total, limit, offset]
       properties:
         roles:
           type: array
           items:
             $ref: "#/components/schemas/RoleDetail"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
     CreateRoleRequest:
       type: object
       required: [code, name_ja, name_en, permissions]

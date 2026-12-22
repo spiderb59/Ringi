@@ -130,7 +130,7 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     finishPasskeyRegistration: vi.fn(async ({ label }) => samplePasskey({ label })),
     updateMyPasskeyLabel: vi.fn(async (id, { label }) => samplePasskey({ id, label })),
     deleteMyPasskey: vi.fn(async () => undefined),
-    listAdminDepartments: vi.fn(async () => ({ departments: [] })),
+    listAdminDepartments: vi.fn(async () => ({ departments: [], total: 0, limit: 20, offset: 0 })),
     createDepartment: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')
     }),
@@ -159,7 +159,7 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
       throw new Error('unimplemented in auth-flow stub')
     }),
     listUserDirectory: vi.fn(async () => ({ users: [] })),
-    listAdminUsers: vi.fn(async () => ({ users: [] })),
+    listAdminUsers: vi.fn(async () => ({ users: [], total: 0, limit: 20, offset: 0 })),
     createAdminUser: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')
     }),
@@ -173,7 +173,7 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     revokeUserSessions: vi.fn(async () => ({ revoked_count: 0 })),
     resetUserPasskeys: vi.fn(async () => ({ revoked_count: 0 })),
     listPermissions: vi.fn(async () => ({ permissions: [] })),
-    listRoles: vi.fn(async () => ({ roles: [] })),
+    listRoles: vi.fn(async () => ({ roles: [], total: 0, limit: 20, offset: 0 })),
     createRole: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')
     }),

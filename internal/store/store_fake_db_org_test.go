@@ -596,3 +596,27 @@ func (db *fakeStoreDB) CountActiveUsersWithPermission(_ context.Context, permiss
 	}
 	return n, nil
 }
+
+func (db *fakeStoreDB) CountAdminDepartments(_ context.Context, _ pgtype.Text) (int64, error) {
+	return int64(len(db.departments)), nil
+}
+
+func (db *fakeStoreDB) ListAdminDepartmentsPage(ctx context.Context, _ dbgen.ListAdminDepartmentsPageParams) ([]dbgen.Department, error) {
+	return db.ListAllDepartments(ctx)
+}
+
+func (db *fakeStoreDB) CountAdminUsers(_ context.Context, _ dbgen.CountAdminUsersParams) (int64, error) {
+	return int64(len(db.users)), nil
+}
+
+func (db *fakeStoreDB) ListAdminUsersPage(_ context.Context, _ dbgen.ListAdminUsersPageParams) ([]dbgen.ListAdminUsersPageRow, error) {
+	return []dbgen.ListAdminUsersPageRow{}, nil
+}
+
+func (db *fakeStoreDB) CountAdminRoles(_ context.Context, _ pgtype.Text) (int64, error) {
+	return int64(len(db.roles)), nil
+}
+
+func (db *fakeStoreDB) ListAdminRolesPage(ctx context.Context, _ dbgen.ListAdminRolesPageParams) ([]dbgen.Role, error) {
+	return db.ListRoles(ctx)
+}

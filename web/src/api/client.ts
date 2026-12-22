@@ -55,6 +55,16 @@ export interface ListAdminUsersFilter {
   role?: string
   is_active?: boolean
   search?: string
+  sort?: 'email' | '-email' | 'name' | '-name'
+  limit?: number
+  offset?: number
+}
+
+export interface ListPageFilter {
+  search?: string
+  sort?: 'code' | '-code' | 'name' | '-name'
+  limit?: number
+  offset?: number
 }
 
 export const BASE_DOCUMENT_TITLE = 'Ringi — 稟議システム'
@@ -233,8 +243,17 @@ export function createApiClient(options: ApiClientOptions = {}) {
         `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
       )
     },
-    listAdminDepartments(): Promise<AdminDepartmentListResponse> {
-      return requestJson<AdminDepartmentListResponse>('GET', '/api/v1/admin/departments')
+    listAdminDepartments(filter: ListPageFilter = {}): Promise<AdminDepartmentListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<AdminDepartmentListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/departments?${qs}` : '/api/v1/admin/departments',
+      )
     },
     createDepartment(payload: CreateDepartmentRequest): Promise<AdminDepartmentDetail> {
       return requestJson<AdminDepartmentDetail>('POST', '/api/v1/admin/departments', payload)
@@ -271,8 +290,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
       if (filter.role) params.set('role', filter.role)
       if (filter.is_active !== undefined) params.set('is_active', String(filter.is_active))
       if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
       const qs = params.toString()
-      return requestJson<AdminUserListResponse>('GET', qs ? `/api/v1/admin/users?${qs}` : '/api/v1/admin/users')
+      return requestJson<AdminUserListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/users?${qs}` : '/api/v1/admin/users',
+      )
     },
     createAdminUser(payload: CreateUserRequest): Promise<AdminUserDetail> {
       return requestJson<AdminUserDetail>('POST', '/api/v1/admin/users', payload)
@@ -309,8 +334,17 @@ export function createApiClient(options: ApiClientOptions = {}) {
     listPermissions(): Promise<PermissionListResponse> {
       return requestJson<PermissionListResponse>('GET', '/api/v1/admin/rbac/permissions')
     },
-    listRoles(): Promise<RoleListResponse> {
-      return requestJson<RoleListResponse>('GET', '/api/v1/admin/rbac/roles')
+    listRoles(filter: ListPageFilter = {}): Promise<RoleListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<RoleListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/rbac/roles?${qs}` : '/api/v1/admin/rbac/roles',
+      )
     },
     createRole(payload: CreateRoleRequest): Promise<RoleDetail> {
       return requestJson<RoleDetail>('POST', '/api/v1/admin/rbac/roles', payload)

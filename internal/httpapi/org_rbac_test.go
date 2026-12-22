@@ -30,8 +30,8 @@ type stubAdminDeptReader struct {
 	items []org.AdminDepartment
 }
 
-func (s *stubAdminDeptReader) ListAdminDepartments(context.Context) ([]org.AdminDepartment, error) {
-	return s.items, nil
+func (s *stubAdminDeptReader) ListAdminDepartmentsPage(context.Context, org.ListParams) ([]org.AdminDepartment, int, error) {
+	return s.items, len(s.items), nil
 }
 
 func (s *stubAdminDeptReader) GetAdminDepartment(_ context.Context, id string) (org.AdminDepartment, error) {

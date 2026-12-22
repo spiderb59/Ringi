@@ -19,7 +19,7 @@ type ActiveDepartmentLister interface {
 
 // AdminDepartmentReader loads administrative department summaries and details.
 type AdminDepartmentReader interface {
-	ListAdminDepartments(ctx context.Context) ([]org.AdminDepartment, error)
+	ListAdminDepartmentsPage(ctx context.Context, params org.ListParams) ([]org.AdminDepartment, int, error)
 	GetAdminDepartment(ctx context.Context, departmentID string) (org.AdminDepartment, error)
 }
 
@@ -95,11 +95,24 @@ func (h *Handler) listActiveDepartments(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"departments": items})
 }
 
+var allowedDepartmentSorts = []string{"code", "-code", "name", "-name"}
+
 func (h *Handler) listAdminDepartments(c *echo.Context) error {
 	if h.AdminDeptRead == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "departments unavailable")
 	}
-	depts, err := h.AdminDeptRead.ListAdminDepartments(c.Request().Context())
+	params, err := org.ParseListParams(
+		c.QueryParam("limit"),
+		c.QueryParam("offset"),
+		c.QueryParam("search"),
+		c.QueryParam("sort"),
+		allowedDepartmentSorts,
+		"code",
+	)
+	if err != nil {
+		return err
+	}
+	depts, total, err := h.AdminDeptRead.ListAdminDepartmentsPage(c.Request().Context(), params)
 	if err != nil {
 		return err
 	}
@@ -107,7 +120,12 @@ func (h *Handler) listAdminDepartments(c *echo.Context) error {
 	for _, d := range depts {
 		items = append(items, toAdminDepartmentResp(d))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"departments": items})
+	return c.JSON(http.StatusOK, map[string]any{
+		"departments": items,
+		"total":       total,
+		"limit":       params.Limit,
+		"offset":      params.Offset,
+	})
 }
 
 func (h *Handler) getAdminDepartment(c *echo.Context) error {

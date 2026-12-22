@@ -464,14 +464,14 @@ func (h *characterizeMemStore) ListActiveDepartments(_ context.Context) ([]org.D
 	return out, nil
 }
 
-func (h *characterizeMemStore) ListAdminDepartments(_ context.Context) ([]org.AdminDepartment, error) {
+func (h *characterizeMemStore) ListAdminDepartmentsPage(_ context.Context, _ org.ListParams) ([]org.AdminDepartment, int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []org.AdminDepartment
 	for _, d := range h.departments {
 		out = append(out, d)
 	}
-	return out, nil
+	return out, len(out), nil
 }
 
 func (h *characterizeMemStore) GetAdminDepartment(_ context.Context, id string) (org.AdminDepartment, error) {
@@ -545,14 +545,14 @@ func (h *characterizeMemStore) toAdminUser(u *memUserState) org.AdminUser {
 	}
 }
 
-func (h *characterizeMemStore) ListAdminUsers(_ context.Context, _ org.UserFilter) ([]org.AdminUser, error) {
+func (h *characterizeMemStore) ListAdminUsersPage(_ context.Context, _ org.UserFilter, _ org.ListParams) ([]org.AdminUser, int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []org.AdminUser
 	for _, u := range h.users {
 		out = append(out, h.toAdminUser(u))
 	}
-	return out, nil
+	return out, len(out), nil
 }
 
 func (h *characterizeMemStore) GetAdminUser(_ context.Context, id string) (org.AdminUser, error) {
@@ -609,14 +609,14 @@ func (h *characterizeMemStore) ListPermissions(_ context.Context) ([]org.Permiss
 	return slices.Clone(h.permissions), nil
 }
 
-func (h *characterizeMemStore) ListRoles(_ context.Context) ([]org.RoleDetail, error) {
+func (h *characterizeMemStore) ListAdminRolesPage(_ context.Context, _ org.ListParams) ([]org.RoleDetail, int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []org.RoleDetail
 	for _, r := range h.roles {
 		out = append(out, r)
 	}
-	return out, nil
+	return out, len(out), nil
 }
 
 func (h *characterizeMemStore) GetRole(_ context.Context, id string) (org.RoleDetail, error) {

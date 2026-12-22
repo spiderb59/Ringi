@@ -186,10 +186,14 @@ describe('UsersView confirmations and autocomplete', () => {
       const method = (init?.method ?? 'GET').toUpperCase()
       if (method !== 'GET') mutatingCalls.push(`${method} ${url}`)
 
-      if (url === '/api/v1/admin/departments') return jsonResponse({ departments: [sampleDept] })
-      if (url === '/api/v1/admin/rbac/roles') return jsonResponse({ roles: [] })
+      if (url.startsWith('/api/v1/admin/departments') && method === 'GET') {
+        return jsonResponse({ departments: [sampleDept], total: 1, limit: 100, offset: 0 })
+      }
+      if (url.startsWith('/api/v1/admin/rbac/roles') && method === 'GET') {
+        return jsonResponse({ roles: [], total: 0, limit: 100, offset: 0 })
+      }
       if (url.startsWith('/api/v1/admin/users') && method === 'GET') {
-        return jsonResponse({ users: [sampleUser] })
+        return jsonResponse({ users: [sampleUser], total: 1, limit: 20, offset: 0 })
       }
       if (url.endsWith('/sessions') || url.endsWith('/passkeys')) {
         return jsonResponse({ revoked_count: 1 })

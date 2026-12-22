@@ -263,10 +263,14 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       const method = (init?.method ?? 'GET').toUpperCase()
       calls.push(`${method} ${url}`)
 
-      if (url === '/api/v1/admin/departments') return jsonResponse({ departments: [sampleDept] })
-      if (url === '/api/v1/admin/rbac/roles') return jsonResponse({ roles: sampleRoles })
+      if (url.startsWith('/api/v1/admin/departments') && method === 'GET') {
+        return jsonResponse({ departments: [sampleDept], total: 1, limit: 100, offset: 0 })
+      }
+      if (url.startsWith('/api/v1/admin/rbac/roles') && method === 'GET') {
+        return jsonResponse({ roles: sampleRoles, total: sampleRoles.length, limit: 100, offset: 0 })
+      }
       if (url.startsWith('/api/v1/admin/users') && method === 'GET') {
-        return jsonResponse({ users: [sampleUser] })
+        return jsonResponse({ users: [sampleUser], total: 1, limit: 20, offset: 0 })
       }
       if (url.endsWith('/sessions') && method === 'DELETE') {
         return jsonResponse({ revoked_count: 2 })

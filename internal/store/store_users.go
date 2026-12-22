@@ -126,6 +126,115 @@ func (s *OrgStore) ListAdminUsers(ctx context.Context, filter UserFilter) ([]Adm
 	return out, nil
 }
 
+// ListAdminUsersPage returns a paginated, filtered, search-matched, deterministically sorted slice of users and the total matching count.
+func (s *OrgStore) ListAdminUsersPage(ctx context.Context, filter UserFilter, params org.ListParams) ([]AdminUserRecord, int, error) {
+	var deptID pgtype.UUID
+	if filter.DepartmentID != nil && strings.TrimSpace(*filter.DepartmentID) != "" {
+		parsed, err := ParseUUID(strings.TrimSpace(*filter.DepartmentID))
+		if err != nil {
+			return nil, 0, &org.ValidationError{Field: "department_id", Message: "invalid uuid"}
+		}
+		deptID = parsed
+	}
+	var tierText pgtype.Text
+	if filter.Tier != nil {
+		if !filter.Tier.Valid() {
+			return nil, 0, org.ErrInvalidTier
+		}
+		tierText = pgtype.Text{String: string(*filter.Tier), Valid: true}
+	}
+	var activeBool pgtype.Bool
+	if filter.IsActive != nil {
+		activeBool = pgtype.Bool{Bool: *filter.IsActive, Valid: true}
+	}
+	var roleText pgtype.Text
+	if filter.RoleCode != nil && strings.TrimSpace(*filter.RoleCode) != "" {
+		roleText = pgtype.Text{String: strings.TrimSpace(*filter.RoleCode), Valid: true}
+	}
+	var searchPat pgtype.Text
+	if pat := org.ILIKEPattern(params.Search); pat != nil {
+		searchPat = pgtype.Text{String: *pat, Valid: true}
+	}
+
+	total, err := s.q.CountAdminUsers(ctx, dbgen.CountAdminUsersParams{
+		DepartmentID:   deptID,
+		DepartmentTier: tierText,
+		IsActive:       activeBool,
+		RoleCode:       roleText,
+		SearchPattern:  searchPat,
+	})
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if total == 0 {
+		return []AdminUserRecord{}, 0, nil
+	}
+
+	rows, err := s.q.ListAdminUsersPage(ctx, dbgen.ListAdminUsersPageParams{
+		DepartmentID:   deptID,
+		DepartmentTier: tierText,
+		IsActive:       activeBool,
+		RoleCode:       roleText,
+		SearchPattern:  searchPat,
+		SortBy:         params.Sort,
+		PageLimit:      int32(params.Limit),
+		PageOffset:     int32(params.Offset),
+	})
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	if len(rows) == 0 {
+		return []AdminUserRecord{}, int(total), nil
+	}
+
+	userIDs := make([]pgtype.UUID, 0, len(rows))
+	for _, r := range rows {
+		userIDs = append(userIDs, r.ID)
+	}
+	rolePairs, err := s.q.ListRoleCodesByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	passkeyRows, err := s.q.CountWebAuthnCredentialsByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+
+	rolesByUser := make(map[pgtype.UUID][]string, len(rows))
+	for _, rp := range rolePairs {
+		rolesByUser[rp.UserID] = append(rolesByUser[rp.UserID], rp.Code)
+	}
+	passkeysByUser := make(map[pgtype.UUID]int, len(passkeyRows))
+	for _, pk := range passkeyRows {
+		passkeysByUser[pk.UserID] = int(pk.PasskeyCount)
+	}
+
+	out := make([]AdminUserRecord, 0, len(rows))
+	for _, r := range rows {
+		roles := rolesByUser[r.ID]
+		if roles == nil {
+			roles = []string{}
+		}
+		out = append(out, AdminUserRecord{
+			ID:                r.ID.String(),
+			Email:             r.Email,
+			DisplayNameJA:     r.DisplayNameJa,
+			DisplayNameEN:     r.DisplayNameEn,
+			DepartmentID:      r.DepartmentID.String(),
+			Tier:              org.Tier(r.DepartmentTier),
+			ReportsToID:       uuidStringPtr(r.ReportsToID),
+			IsFinanceApprover: r.IsFinanceApprover,
+			Locale:            r.Locale,
+			IsActive:          r.IsActive,
+			Roles:             roles,
+			PasskeyCount:      passkeysByUser[r.ID],
+			CreatedAt:         r.CreatedAt.Time,
+			UpdatedAt:         r.UpdatedAt.Time,
+		})
+	}
+	return out, int(total), nil
+}
+
 // GetAdminUser returns a single user's admin detail record.
 func (s *OrgStore) GetAdminUser(ctx context.Context, userID string) (AdminUserRecord, error) {
 	uid, err := ParseUUID(userID)

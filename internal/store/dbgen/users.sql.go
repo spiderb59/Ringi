@@ -11,6 +11,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAdminUsers = `-- name: CountAdminUsers :one
+SELECT count(*)
+FROM users
+WHERE ($1::uuid IS NULL OR department_id = $1::uuid)
+  AND ($2::text IS NULL OR department_tier = $2::text)
+  AND ($3::boolean IS NULL OR is_active = $3::boolean)
+  AND (
+    $4::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = $4::text
+    )
+  )
+  AND (
+    $5::text IS NULL
+    OR email ILIKE $5::text ESCAPE '\'
+    OR display_name_ja ILIKE $5::text ESCAPE '\'
+    OR display_name_en ILIKE $5::text ESCAPE '\'
+  )
+`
+
+type CountAdminUsersParams struct {
+	DepartmentID   pgtype.UUID
+	DepartmentTier pgtype.Text
+	IsActive       pgtype.Bool
+	RoleCode       pgtype.Text
+	SearchPattern  pgtype.Text
+}
+
+func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdminUsers,
+		arg.DepartmentID,
+		arg.DepartmentTier,
+		arg.IsActive,
+		arg.RoleCode,
+		arg.SearchPattern,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countDirectReports = `-- name: CountDirectReports :one
 SELECT count(*)
 FROM users
@@ -263,6 +308,106 @@ func (q *Queries) ListActiveFinanceApprovers(ctx context.Context) ([]ListActiveF
 			&i.DisplayNameEn,
 			&i.DepartmentID,
 			&i.DepartmentTier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminUsersPage = `-- name: ListAdminUsersPage :many
+SELECT id, email, display_name_ja, display_name_en, department_id, department_tier, reports_to_id, is_finance_approver, locale, is_active, created_at, updated_at
+FROM users
+WHERE ($1::uuid IS NULL OR department_id = $1::uuid)
+  AND ($2::text IS NULL OR department_tier = $2::text)
+  AND ($3::boolean IS NULL OR is_active = $3::boolean)
+  AND (
+    $4::text IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles AS ur
+      JOIN roles AS r ON r.id = ur.role_id
+      WHERE ur.user_id = users.id
+        AND r.code = $4::text
+    )
+  )
+  AND (
+    $5::text IS NULL
+    OR email ILIKE $5::text ESCAPE '\'
+    OR display_name_ja ILIKE $5::text ESCAPE '\'
+    OR display_name_en ILIKE $5::text ESCAPE '\'
+  )
+ORDER BY
+    CASE WHEN $6::text = 'email' THEN email END ASC,
+    CASE WHEN $6::text = '-email' THEN email END DESC,
+    CASE WHEN $6::text = 'name' THEN display_name_en END ASC,
+    CASE WHEN $6::text = '-name' THEN display_name_en END DESC,
+    email ASC,
+    id ASC
+LIMIT $8 OFFSET $7
+`
+
+type ListAdminUsersPageParams struct {
+	DepartmentID   pgtype.UUID
+	DepartmentTier pgtype.Text
+	IsActive       pgtype.Bool
+	RoleCode       pgtype.Text
+	SearchPattern  pgtype.Text
+	SortBy         string
+	PageOffset     int32
+	PageLimit      int32
+}
+
+type ListAdminUsersPageRow struct {
+	ID                pgtype.UUID
+	Email             string
+	DisplayNameJa     string
+	DisplayNameEn     string
+	DepartmentID      pgtype.UUID
+	DepartmentTier    string
+	ReportsToID       pgtype.UUID
+	IsFinanceApprover bool
+	Locale            string
+	IsActive          bool
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
+func (q *Queries) ListAdminUsersPage(ctx context.Context, arg ListAdminUsersPageParams) ([]ListAdminUsersPageRow, error) {
+	rows, err := q.db.Query(ctx, listAdminUsersPage,
+		arg.DepartmentID,
+		arg.DepartmentTier,
+		arg.IsActive,
+		arg.RoleCode,
+		arg.SearchPattern,
+		arg.SortBy,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminUsersPageRow
+	for rows.Next() {
+		var i ListAdminUsersPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.DisplayNameJa,
+			&i.DisplayNameEn,
+			&i.DepartmentID,
+			&i.DepartmentTier,
+			&i.ReportsToID,
+			&i.IsFinanceApprover,
+			&i.Locale,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
