@@ -12,7 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
 )
@@ -64,7 +66,9 @@ func runGenerateTestDataCLI(cfg config.Config, args []string) error {
 	defer pool.Close()
 
 	st := store.New(pool, cfg.Version)
-	reg := testgen.NewRegistry()
+	orgStore := store.NewOrgStore(st)
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
 

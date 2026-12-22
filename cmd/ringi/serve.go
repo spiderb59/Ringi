@@ -55,7 +55,24 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("sub web dist: %w", err)
 	}
 
-	reg := testgen.NewRegistry()
+	authSvc := auth.NewService(auth.ServiceConfig{
+		Audit:             authStore,
+		LoginUsers:        authStore,
+		OTPChallenges:     authStore,
+		OTPAttempts:       authStore,
+		PasskeyChallenges: authStore,
+		PasskeyReader:     authStore,
+		PasskeyCommitter:  authStore,
+		Sessions:          authStore,
+		SessionIssuer:     authStore,
+		Accounts:          authStore,
+		Mailer:            otpMailer,
+		Passkeys:          passkeySvc,
+		Clock:             time.Now,
+	})
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+
+	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
 
@@ -74,23 +91,6 @@ func runServe(cfg config.Config) error {
 			<-workerDone
 		}
 	}()
-
-	authSvc := auth.NewService(auth.ServiceConfig{
-		Audit:             authStore,
-		LoginUsers:        authStore,
-		OTPChallenges:     authStore,
-		OTPAttempts:       authStore,
-		PasskeyChallenges: authStore,
-		PasskeyReader:     authStore,
-		PasskeyCommitter:  authStore,
-		Sessions:          authStore,
-		SessionIssuer:     authStore,
-		Accounts:          authStore,
-		Mailer:            otpMailer,
-		Passkeys:          passkeySvc,
-		Clock:             time.Now,
-	})
-	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 
 	handlerDeps := httpapi.HandlerDeps{
 		Login:          authSvc,
