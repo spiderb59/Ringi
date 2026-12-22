@@ -37,11 +37,11 @@ func (s *Service) AuthenticateSession(ctx context.Context, rawToken string) (Pri
 	_ = s.sessions.TouchSession(ctx, sess.ID)
 
 	return Principal{
-		UserID:      profile.ID,
-		SessionID:   sess.ID,
-		CSRFToken:   sess.CSRFToken,
-		AuthMethod:  sess.AuthMethod,
-		Roles:       profile.Roles,
-		Permissions: profile.Permissions,
+		UserID:        profile.ID,
+		SessionID:     sess.ID,
+		CSRFTokenHash: sess.CSRFTokenHash,
+		AuthMethod:    sess.AuthMethod,
+		Roles:         profile.Roles,
+		Permissions:   profile.Permissions,
 	}, nil
 }

@@ -240,29 +240,41 @@ func (db *fakeStoreDB) ConsumeActiveAuthChallengesForUser(_ context.Context, arg
 	return n, nil
 }
 
-func (db *fakeStoreDB) CreateSession(_ context.Context, arg dbgen.CreateSessionParams) (dbgen.Session, error) {
+func (db *fakeStoreDB) CreateSession(_ context.Context, arg dbgen.CreateSessionParams) (dbgen.CreateSessionRow, error) {
 	if err := db.maybeFail("CreateSession"); err != nil {
-		return dbgen.Session{}, err
+		return dbgen.CreateSessionRow{}, err
 	}
 	for _, existing := range db.sessions {
 		if bytes.Equal(existing.TokenHash, arg.TokenHash) {
-			return dbgen.Session{}, &pgconn.PgError{Code: "23505", ConstraintName: "sessions_token_hash_key"}
+			return dbgen.CreateSessionRow{}, &pgconn.PgError{Code: "23505", ConstraintName: "sessions_token_hash_key"}
 		}
 	}
 	s := dbgen.Session{
-		ID:         arg.ID,
-		UserID:     arg.UserID,
-		TokenHash:  slices.Clone(arg.TokenHash),
-		CsrfToken:  arg.CsrfToken,
-		AuthMethod: arg.AuthMethod,
-		UserAgent:  arg.UserAgent,
-		IpAddress:  arg.IpAddress,
-		LastSeenAt: db.ts(db.now),
-		ExpiresAt:  arg.ExpiresAt,
-		CreatedAt:  db.ts(db.now),
+		ID:            arg.ID,
+		UserID:        arg.UserID,
+		TokenHash:     slices.Clone(arg.TokenHash),
+		CsrfTokenHash: slices.Clone(arg.CsrfTokenHash),
+		AuthMethod:    arg.AuthMethod,
+		UserAgent:     arg.UserAgent,
+		IpAddress:     arg.IpAddress,
+		LastSeenAt:    db.ts(db.now),
+		ExpiresAt:     arg.ExpiresAt,
+		CreatedAt:     db.ts(db.now),
 	}
 	db.sessions[arg.ID] = s
-	return s, nil
+	return dbgen.CreateSessionRow{
+		ID:            s.ID,
+		UserID:        s.UserID,
+		TokenHash:     slices.Clone(s.TokenHash),
+		CsrfTokenHash: slices.Clone(s.CsrfTokenHash),
+		AuthMethod:    s.AuthMethod,
+		UserAgent:     s.UserAgent,
+		IpAddress:     s.IpAddress,
+		LastSeenAt:    s.LastSeenAt,
+		ExpiresAt:     s.ExpiresAt,
+		RevokedAt:     s.RevokedAt,
+		CreatedAt:     s.CreatedAt,
+	}, nil
 }
 
 func (db *fakeStoreDB) GetSessionWithUserStatusByTokenHash(_ context.Context, tokenHash []byte) (dbgen.GetSessionWithUserStatusByTokenHashRow, error) {
@@ -273,18 +285,18 @@ func (db *fakeStoreDB) GetSessionWithUserStatusByTokenHash(_ context.Context, to
 				return dbgen.GetSessionWithUserStatusByTokenHashRow{}, pgx.ErrNoRows
 			}
 			return dbgen.GetSessionWithUserStatusByTokenHashRow{
-				ID:           s.ID,
-				UserID:       s.UserID,
-				TokenHash:    slices.Clone(s.TokenHash),
-				CsrfToken:    s.CsrfToken,
-				AuthMethod:   s.AuthMethod,
-				UserAgent:    s.UserAgent,
-				IpAddress:    s.IpAddress,
-				LastSeenAt:   s.LastSeenAt,
-				ExpiresAt:    s.ExpiresAt,
-				RevokedAt:    s.RevokedAt,
-				CreatedAt:    s.CreatedAt,
-				UserIsActive: u.IsActive,
+				ID:            s.ID,
+				UserID:        s.UserID,
+				TokenHash:     slices.Clone(s.TokenHash),
+				CsrfTokenHash: slices.Clone(s.CsrfTokenHash),
+				AuthMethod:    s.AuthMethod,
+				UserAgent:     s.UserAgent,
+				IpAddress:     s.IpAddress,
+				LastSeenAt:    s.LastSeenAt,
+				ExpiresAt:     s.ExpiresAt,
+				RevokedAt:     s.RevokedAt,
+				CreatedAt:     s.CreatedAt,
+				UserIsActive:  u.IsActive,
 			}, nil
 		}
 	}

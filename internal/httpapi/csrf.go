@@ -109,7 +109,7 @@ func requireCSRFMiddleware() echo.MiddlewareFunc {
 				return err
 			}
 			provided := c.Request().Header.Get(CSRFHeaderName)
-			if !auth.VerifyCSRFToken(p.CSRFToken, provided) {
+			if !auth.VerifyCSRFTokenHash(p.CSRFTokenHash, provided) {
 				return ErrInvalidCSRF
 			}
 			return next(c)

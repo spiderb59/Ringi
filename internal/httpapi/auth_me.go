@@ -61,6 +61,10 @@ func (h *Handler) getMe(c *echo.Context) error {
 	if perms == nil {
 		perms = []org.Permission{}
 	}
+	csrfToken := ""
+	if tp, ok := h.Account.(interface{ CSRFTokenForSession(string) string }); ok {
+		csrfToken = tp.CSRFTokenForSession(p.SessionID)
+	}
 	return c.JSON(http.StatusOK, authMeResp{
 		ID:                profile.ID,
 		Email:             profile.Email,
@@ -77,7 +81,7 @@ func (h *Handler) getMe(c *echo.Context) error {
 		Permissions:       perms,
 		AuthMethod:        p.AuthMethod,
 		PasskeyCount:      profile.PasskeyCount,
-		CSRFToken:         p.CSRFToken,
+		CSRFToken:         csrfToken,
 	})
 }
 

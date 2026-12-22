@@ -157,7 +157,7 @@ INSERT INTO sessions (
     id,
     user_id,
     token_hash,
-    csrf_token,
+    csrf_token_hash,
     auth_method,
     user_agent,
     ip_address,
@@ -165,37 +165,51 @@ INSERT INTO sessions (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, token_hash, csrf_token, auth_method, user_agent, ip_address, last_seen_at, expires_at, revoked_at, created_at
+RETURNING id, user_id, token_hash, csrf_token_hash, auth_method, user_agent, ip_address, last_seen_at, expires_at, revoked_at, created_at
 `
 
 type CreateSessionParams struct {
-	ID         pgtype.UUID
-	UserID     pgtype.UUID
-	TokenHash  []byte
-	CsrfToken  string
-	AuthMethod string
-	UserAgent  string
-	IpAddress  string
-	ExpiresAt  pgtype.Timestamptz
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	CsrfTokenHash []byte
+	AuthMethod    string
+	UserAgent     string
+	IpAddress     string
+	ExpiresAt     pgtype.Timestamptz
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
+type CreateSessionRow struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	CsrfTokenHash []byte
+	AuthMethod    string
+	UserAgent     string
+	IpAddress     string
+	LastSeenAt    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (CreateSessionRow, error) {
 	row := q.db.QueryRow(ctx, createSession,
 		arg.ID,
 		arg.UserID,
 		arg.TokenHash,
-		arg.CsrfToken,
+		arg.CsrfTokenHash,
 		arg.AuthMethod,
 		arg.UserAgent,
 		arg.IpAddress,
 		arg.ExpiresAt,
 	)
-	var i Session
+	var i CreateSessionRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
 		&i.TokenHash,
-		&i.CsrfToken,
+		&i.CsrfTokenHash,
 		&i.AuthMethod,
 		&i.UserAgent,
 		&i.IpAddress,
@@ -307,7 +321,7 @@ func (q *Queries) DeleteWebAuthnCredentialForUser(ctx context.Context, arg Delet
 }
 
 const getActiveSessionByTokenHash = `-- name: GetActiveSessionByTokenHash :one
-SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token_hash, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at
 FROM sessions AS s
 JOIN users AS u ON u.id = s.user_id
 WHERE s.token_hash = $1
@@ -316,14 +330,28 @@ WHERE s.token_hash = $1
   AND u.is_active = true
 `
 
-func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error) {
+type GetActiveSessionByTokenHashRow struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	CsrfTokenHash []byte
+	AuthMethod    string
+	UserAgent     string
+	IpAddress     string
+	LastSeenAt    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+}
+
+func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, tokenHash []byte) (GetActiveSessionByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getActiveSessionByTokenHash, tokenHash)
-	var i Session
+	var i GetActiveSessionByTokenHashRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
 		&i.TokenHash,
-		&i.CsrfToken,
+		&i.CsrfTokenHash,
 		&i.AuthMethod,
 		&i.UserAgent,
 		&i.IpAddress,
@@ -399,25 +427,25 @@ func (q *Queries) GetLatestActiveAuthChallengeForUser(ctx context.Context, arg G
 }
 
 const getSessionWithUserStatusByTokenHash = `-- name: GetSessionWithUserStatusByTokenHash :one
-SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token_hash, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
 FROM sessions AS s
 JOIN users AS u ON u.id = s.user_id
 WHERE s.token_hash = $1
 `
 
 type GetSessionWithUserStatusByTokenHashRow struct {
-	ID           pgtype.UUID
-	UserID       pgtype.UUID
-	TokenHash    []byte
-	CsrfToken    string
-	AuthMethod   string
-	UserAgent    string
-	IpAddress    string
-	LastSeenAt   pgtype.Timestamptz
-	ExpiresAt    pgtype.Timestamptz
-	RevokedAt    pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	UserIsActive bool
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	CsrfTokenHash []byte
+	AuthMethod    string
+	UserAgent     string
+	IpAddress     string
+	LastSeenAt    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	UserIsActive  bool
 }
 
 func (q *Queries) GetSessionWithUserStatusByTokenHash(ctx context.Context, tokenHash []byte) (GetSessionWithUserStatusByTokenHashRow, error) {
@@ -427,7 +455,7 @@ func (q *Queries) GetSessionWithUserStatusByTokenHash(ctx context.Context, token
 		&i.ID,
 		&i.UserID,
 		&i.TokenHash,
-		&i.CsrfToken,
+		&i.CsrfTokenHash,
 		&i.AuthMethod,
 		&i.UserAgent,
 		&i.IpAddress,

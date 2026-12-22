@@ -137,7 +137,7 @@ INSERT INTO sessions (
     id,
     user_id,
     token_hash,
-    csrf_token,
+    csrf_token_hash,
     auth_method,
     user_agent,
     ip_address,
@@ -145,10 +145,10 @@ INSERT INTO sessions (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, token_hash, csrf_token, auth_method, user_agent, ip_address, last_seen_at, expires_at, revoked_at, created_at;
+RETURNING id, user_id, token_hash, csrf_token_hash, auth_method, user_agent, ip_address, last_seen_at, expires_at, revoked_at, created_at;
 
 -- name: GetActiveSessionByTokenHash :one
-SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token_hash, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at
 FROM sessions AS s
 JOIN users AS u ON u.id = s.user_id
 WHERE s.token_hash = $1
@@ -157,7 +157,7 @@ WHERE s.token_hash = $1
   AND u.is_active = true;
 
 -- name: GetSessionWithUserStatusByTokenHash :one
-SELECT s.id, s.user_id, s.token_hash, s.csrf_token, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
+SELECT s.id, s.user_id, s.token_hash, s.csrf_token_hash, s.auth_method, s.user_agent, s.ip_address, s.last_seen_at, s.expires_at, s.revoked_at, s.created_at, u.is_active AS user_is_active
 FROM sessions AS s
 JOIN users AS u ON u.id = s.user_id
 WHERE s.token_hash = $1;

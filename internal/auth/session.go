@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -34,6 +35,7 @@ func (m Method) Valid() bool {
 const (
 	sessionTokenPrefix = "rses_"
 	sessionHashDomain  = "ringi:session:"
+	csrfHashDomain     = "ringi:csrf:v1:"
 	csrfEntropyBytes   = 32
 )
 
@@ -49,19 +51,19 @@ func (SessionToken) String() string { return "[REDACTED]" }
 // LogValue redacts the token value in structured slog output.
 func (SessionToken) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
 
-// Session mirrors a sessions row with hashed cookie token and bound CSRF synchronizer token.
+// Session mirrors a sessions row with hashed cookie token and hashed CSRF synchronizer token.
 type Session struct {
-	ID         string
-	UserID     string
-	TokenHash  []byte
-	CSRFToken  string
-	AuthMethod Method
-	UserAgent  string
-	IPAddress  string
-	LastSeenAt time.Time
-	ExpiresAt  time.Time
-	RevokedAt  *time.Time
-	CreatedAt  time.Time
+	ID            string
+	UserID        string
+	TokenHash     []byte
+	CSRFTokenHash []byte
+	AuthMethod    Method
+	UserAgent     string
+	IPAddress     string
+	LastSeenAt    time.Time
+	ExpiresAt     time.Time
+	RevokedAt     *time.Time
+	CreatedAt     time.Time
 }
 
 // Domain sentinel errors for authentication, 2FA challenges, and sessions (mapped by U2-C7 handlers).
@@ -116,6 +118,36 @@ func GenerateCSRFToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
+// HashCSRFToken returns the domain-separated SHA-256 digest of a CSRF token for storage and verification.
+func HashCSRFToken(raw string) []byte {
+	if raw == "" {
+		return nil
+	}
+	sum := sha256.Sum256([]byte(csrfHashDomain + raw))
+	return sum[:]
+}
+
+// DeriveCSRFToken deterministically derives a 256-bit CSRF token for sessionID from secret via HMAC-SHA256.
+// Storing only HashCSRFToken(derived) in PostgreSQL protects tokens at rest while allowing GET /auth/me to
+// re-deliver the exact token across browser reloads without plaintext DB storage.
+func DeriveCSRFToken(secret []byte, sessionID string) string {
+	if len(secret) == 0 || sessionID == "" {
+		return ""
+	}
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write([]byte(csrfHashDomain + sessionID))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// VerifyCSRFTokenHash hashes provided and compares it with expectedHash in constant time.
+func VerifyCSRFTokenHash(expectedHash []byte, provided string) bool {
+	if len(expectedHash) != sha256.Size || provided == "" {
+		return false
+	}
+	providedHash := HashCSRFToken(provided)
+	return subtle.ConstantTimeCompare(expectedHash, providedHash) == 1
+}
+
 // VerifyCSRFToken compares expected and provided CSRF tokens in constant time.
 func VerifyCSRFToken(expected, provided string) bool {
 	if expected == "" || provided == "" {
@@ -155,16 +187,16 @@ func NewSession(
 	}
 
 	sess := Session{
-		ID:         id,
-		UserID:     userID,
-		TokenHash:  tokHash,
-		CSRFToken:  csrf,
-		AuthMethod: method,
-		UserAgent:  userAgent,
-		IPAddress:  ipAddress,
-		LastSeenAt: now,
-		ExpiresAt:  now.Add(ttl),
-		CreatedAt:  now,
+		ID:            id,
+		UserID:        userID,
+		TokenHash:     tokHash,
+		CSRFTokenHash: HashCSRFToken(csrf),
+		AuthMethod:    method,
+		UserAgent:     userAgent,
+		IPAddress:     ipAddress,
+		LastSeenAt:    now,
+		ExpiresAt:     now.Add(ttl),
+		CreatedAt:     now,
 	}
 	return sess, SessionToken(raw), nil
 }

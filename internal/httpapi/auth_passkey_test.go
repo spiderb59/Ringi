@@ -55,8 +55,8 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 	bobCSRF := "csrf-bob"
 	verifier := &stubSessionVerifier{
 		principals: map[string]auth.Principal{
-			"rses_alice": {UserID: "u-alice", SessionID: "s-alice", CSRFToken: aliceCSRF, AuthMethod: auth.MethodEmailOTP},
-			"rses_bob":   {UserID: "u-bob", SessionID: "s-bob", CSRFToken: bobCSRF, AuthMethod: auth.MethodEmailOTP},
+			"rses_alice": {UserID: "u-alice", SessionID: "s-alice", CSRFTokenHash: auth.HashCSRFToken(aliceCSRF), AuthMethod: auth.MethodEmailOTP},
+			"rses_bob":   {UserID: "u-bob", SessionID: "s-bob", CSRFTokenHash: auth.HashCSRFToken(bobCSRF), AuthMethod: auth.MethodEmailOTP},
 		},
 	}
 	mutator := &stubPasskeyMutator{ownerByPasskey: map[string]string{"pk-alice-1": "u-alice"}}

@@ -43,11 +43,11 @@ func TestAuthFlow_HappyPathLoginEmailOTPMePreferencesAndLogout(t *testing.T) {
 					return auth.SessionIssued{}, auth.ErrInvalidOTP
 				}
 				verifier.principals[sessTok] = auth.Principal{
-					UserID:     "u-alice",
-					SessionID:  "s-alice",
-					CSRFToken:  csrfTok,
-					AuthMethod: auth.MethodEmailOTP,
-					Roles:      []string{"applicant"},
+					UserID:        "u-alice",
+					SessionID:     "s-alice",
+					CSRFTokenHash: auth.HashCSRFToken(csrfTok),
+					AuthMethod:    auth.MethodEmailOTP,
+					Roles:         []string{"applicant"},
 				}
 				return auth.SessionIssued{
 					Token:      auth.SessionToken(sessTok),

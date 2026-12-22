@@ -25,6 +25,7 @@ type ServiceConfig struct {
 	Argon2DummyParams *Argon2Params
 	OTPPolicy         OTPPolicy
 	SessionTTL        time.Duration
+	CSRFSecret        []byte
 }
 
 // Service orchestrates multi-step login, Email OTP 2FA, WebAuthn Passkey ceremonies, session verification, and password changes.
@@ -47,6 +48,7 @@ type Service struct {
 	dummyParams       Argon2Params
 	otpPolicy         OTPPolicy
 	sessionTTL        time.Duration
+	csrfSecret        []byte
 
 	dummyOnce sync.Once
 	dummyPHC  string
@@ -94,5 +96,14 @@ func NewService(cfg ServiceConfig) *Service {
 		dummyParams:       dummyParams,
 		otpPolicy:         otpPol,
 		sessionTTL:        sessTTL,
+		csrfSecret:        append([]byte(nil), cfg.CSRFSecret...),
 	}
+}
+
+// CSRFTokenForSession returns the deterministic CSRF token bound to sessionID using the configured HMAC secret.
+func (s *Service) CSRFTokenForSession(sessionID string) string {
+	if s == nil {
+		return ""
+	}
+	return DeriveCSRFToken(s.csrfSecret, sessionID)
 }

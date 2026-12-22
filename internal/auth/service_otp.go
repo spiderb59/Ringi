@@ -70,6 +70,9 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, in VerifyEmailOTPInput) (S
 	if err != nil {
 		return SessionIssued{}, err
 	}
+	if len(s.csrfSecret) > 0 {
+		sess.CSRFTokenHash = HashCSRFToken(s.CSRFTokenForSession(sess.ID))
+	}
 	if _, err := s.sessionIssuer.ConsumeChallengeAndCreateSession(ctx, verifiedCh.ID, sess, ""); err != nil {
 		return SessionIssued{}, err
 	}

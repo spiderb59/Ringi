@@ -252,8 +252,8 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		}
 		if checkCSRF {
 			_, hasSessionCookie := readCookieValue(c.Request(), SessionCookieName)
-			if p.CSRFToken != "" || hasSessionCookie {
-				if !auth.VerifyCSRFToken(p.CSRFToken, c.Request().Header.Get(CSRFHeaderName)) {
+			if len(p.CSRFTokenHash) > 0 || hasSessionCookie {
+				if !auth.VerifyCSRFTokenHash(p.CSRFTokenHash, c.Request().Header.Get(CSRFHeaderName)) {
 					return auth.Principal{}, ErrInvalidCSRF
 				}
 			}

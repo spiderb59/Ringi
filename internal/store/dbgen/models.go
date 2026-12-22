@@ -91,17 +91,17 @@ type RolePermission struct {
 }
 
 type Session struct {
-	ID         pgtype.UUID
-	UserID     pgtype.UUID
-	TokenHash  []byte
-	CsrfToken  string
-	AuthMethod string
-	UserAgent  string
-	IpAddress  string
-	LastSeenAt pgtype.Timestamptz
-	ExpiresAt  pgtype.Timestamptz
-	RevokedAt  pgtype.Timestamptz
-	CreatedAt  pgtype.Timestamptz
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	AuthMethod    string
+	UserAgent     string
+	IpAddress     string
+	LastSeenAt    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+	CsrfTokenHash []byte
 }
 
 type SystemMetum struct {

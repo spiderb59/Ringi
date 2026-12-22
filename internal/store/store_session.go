@@ -57,14 +57,14 @@ func (s *AuthStore) ConsumeChallengeAndCreateSession(
 		}
 
 		row, err := q.CreateSession(ctx, dbgen.CreateSessionParams{
-			ID:         sessUUID,
-			UserID:     userUUID,
-			TokenHash:  slices.Clone(sess.TokenHash),
-			CsrfToken:  sess.CSRFToken,
-			AuthMethod: string(sess.AuthMethod),
-			UserAgent:  sess.UserAgent,
-			IpAddress:  sess.IPAddress,
-			ExpiresAt:  toTimestamptz(sess.ExpiresAt),
+			ID:            sessUUID,
+			UserID:        userUUID,
+			TokenHash:     slices.Clone(sess.TokenHash),
+			CsrfTokenHash: slices.Clone(sess.CSRFTokenHash),
+			AuthMethod:    string(sess.AuthMethod),
+			UserAgent:     sess.UserAgent,
+			IpAddress:     sess.IPAddress,
+			ExpiresAt:     toTimestamptz(sess.ExpiresAt),
 		})
 		if err != nil {
 			return err
@@ -102,17 +102,17 @@ func (s *AuthStore) GetSessionByToken(ctx context.Context, rawToken string) (aut
 		return auth.Session{}, false, translateConstraintError(err, false)
 	}
 	sess := auth.Session{
-		ID:         row.ID.String(),
-		UserID:     row.UserID.String(),
-		TokenHash:  slices.Clone(row.TokenHash),
-		CSRFToken:  row.CsrfToken,
-		AuthMethod: auth.Method(row.AuthMethod),
-		UserAgent:  row.UserAgent,
-		IPAddress:  row.IpAddress,
-		LastSeenAt: row.LastSeenAt.Time,
-		ExpiresAt:  row.ExpiresAt.Time,
-		RevokedAt:  timestamptzPtr(row.RevokedAt),
-		CreatedAt:  row.CreatedAt.Time,
+		ID:            row.ID.String(),
+		UserID:        row.UserID.String(),
+		TokenHash:     slices.Clone(row.TokenHash),
+		CSRFTokenHash: slices.Clone(row.CsrfTokenHash),
+		AuthMethod:    auth.Method(row.AuthMethod),
+		UserAgent:     row.UserAgent,
+		IPAddress:     row.IpAddress,
+		LastSeenAt:    row.LastSeenAt.Time,
+		ExpiresAt:     row.ExpiresAt.Time,
+		RevokedAt:     timestamptzPtr(row.RevokedAt),
+		CreatedAt:     row.CreatedAt.Time,
 	}
 	return sess, row.UserIsActive, nil
 }
@@ -184,18 +184,18 @@ func (s *AuthStore) AdminRevokeUserSessions(ctx context.Context, targetUserID, a
 	}
 	return revoked, nil
 }
-func toDomainSession(row dbgen.Session) auth.Session {
+func toDomainSession(row dbgen.CreateSessionRow) auth.Session {
 	return auth.Session{
-		ID:         row.ID.String(),
-		UserID:     row.UserID.String(),
-		TokenHash:  slices.Clone(row.TokenHash),
-		CSRFToken:  row.CsrfToken,
-		AuthMethod: auth.Method(row.AuthMethod),
-		UserAgent:  row.UserAgent,
-		IPAddress:  row.IpAddress,
-		LastSeenAt: row.LastSeenAt.Time,
-		ExpiresAt:  row.ExpiresAt.Time,
-		RevokedAt:  timestamptzPtr(row.RevokedAt),
-		CreatedAt:  row.CreatedAt.Time,
+		ID:            row.ID.String(),
+		UserID:        row.UserID.String(),
+		TokenHash:     slices.Clone(row.TokenHash),
+		CSRFTokenHash: slices.Clone(row.CsrfTokenHash),
+		AuthMethod:    auth.Method(row.AuthMethod),
+		UserAgent:     row.UserAgent,
+		IPAddress:     row.IpAddress,
+		LastSeenAt:    row.LastSeenAt.Time,
+		ExpiresAt:     row.ExpiresAt.Time,
+		RevokedAt:     timestamptzPtr(row.RevokedAt),
+		CreatedAt:     row.CreatedAt.Time,
 	}
 }

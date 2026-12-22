@@ -391,3 +391,18 @@
   - `make lint`: first run flagged `min-width: 11rem` in `UserTable.vue` via `validate-tokens.cjs`; moved to `--size-menu-min` token.
   - `make lint`: second run threw `menuPanelRef.value.querySelectorAll is not a function` because `ref="menuPanelRef"` inside `v-for` binds an array in Vue 3; switched to function ref `:ref="setMenuPanelRef"`.
   - `make test-e2e`: first run timed out in `admin-users.spec.ts` (`element was detached from the DOM`) because `window.addEventListener('scroll', onWindowChange, true)` fired during Playwright auto-scroll, and EN still had `63px` overflow; removed the capture `scroll` listener and tightened cell padding to `var(--space-2)` → EN & JP `0px` overflow and `10 passed (7.4s)`.
+
+## 2026-12-22T23:05+09:00 — `H1`: Hash CSRF Token at Rest (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`).
+- **Action** (security hardening; zero OpenAPI/frontend changes; pre-existing sessions retain matching SHA-256 hash):
+  - Added `migrations/00004_hash_csrf_token.sql` (`csrf_token_hash BYTEA NOT NULL CHECK (octet_length(csrf_token_hash) = 32)`, backfilling `sha256(convert_to('ringi:csrf:v1:' || csrf_token, 'UTF8'))` and dropping plaintext `csrf_token`; reversible `-- +goose Down`).
+  - Updated `internal/store/queries/auth.sql` and regenerated `internal/store/dbgen/auth.sql.go` via `make sqlc`; updated `store_queries.go`, `store_session.go`, `store_passkey.go`, and `store_fake_db_auth_test.go`.
+  - Updated `internal/auth/` (`session.go`, `principal.go`, `service.go`, `service_session.go`, `service_otp.go`, `service_passkey.go`): replaced plaintext `CSRFToken` on `Session` and `Principal` with `CSRFTokenHash []byte`; added domain-separated `HashCSRFToken`, constant-time `VerifyCSRFTokenHash`, and HMAC-SHA256 `DeriveCSRFToken(secret, sessionID)` keyed by `cfg.SessionSecret` so `GET /api/v1/auth/me` re-delivers the exact token across browser reloads without plaintext DB storage.
+  - Updated `internal/httpapi/` (`csrf.go`, `server.go`, `auth_me.go` + test stubs) and wired `CSRFSecret` in `cmd/ringi/serve.go` and test harnesses.
+  - Added `internal/endpoint/csrf_hash_postgres_test.go` (valid CSRF `200`, wrong CSRF `403`, DB stores only 32-byte digest matching `auth.HashCSRFToken`).
+- **Verification**:
+  - `grep -rn "csrf_token\b\|CSRFToken\b" internal/store internal/auth migrations/00004*`: zero plaintext `csrf_token` column references in `store` or `auth`.
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`356` PASS** (`355` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: fixed `gofmt` in 2 test files, matched `dbgen.CreateSessionRow` in `store_queries.go` / `store_session.go` / `store_fake_db_auth_test.go`, and updated `csrf_hash_postgres_test.go` to use `newEndpointStack` / `loginWithEmailOTP`.

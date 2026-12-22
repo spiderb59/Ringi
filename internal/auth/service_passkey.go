@@ -131,6 +131,9 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, in FinishPasskeyLoginI
 	if err != nil {
 		return SessionIssued{}, err
 	}
+	if len(s.csrfSecret) > 0 {
+		sess.CSRFTokenHash = HashCSRFToken(s.CSRFTokenForSession(sess.ID))
+	}
 	if _, err := s.passkeyCommitter.CompletePasskeyLoginAndCreateSession(ctx, consumedCh.ID, loginRes, sess, profile.DepartmentID); err != nil {
 		return SessionIssued{}, err
 	}

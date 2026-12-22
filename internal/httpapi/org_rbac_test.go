@@ -111,10 +111,10 @@ func TestRBACGuardsAndOrgErrorMapping(t *testing.T) {
 	adminCSRF := "csrf-admin"
 	verifier := &stubSessionVerifier{
 		principals: map[string]auth.Principal{
-			"rses_alice": {UserID: "u-alice", CSRFToken: aliceCSRF, Permissions: []org.Permission{org.PermRequestsCreate}},
-			"rses_op":    {UserID: "u-op", CSRFToken: opCSRF, Permissions: []org.Permission{org.PermUsersManage}},
+			"rses_alice": {UserID: "u-alice", CSRFTokenHash: auth.HashCSRFToken(aliceCSRF), Permissions: []org.Permission{org.PermRequestsCreate}},
+			"rses_op":    {UserID: "u-op", CSRFTokenHash: auth.HashCSRFToken(opCSRF), Permissions: []org.Permission{org.PermUsersManage}},
 			"rses_admin": {
-				UserID: "u-admin", CSRFToken: adminCSRF,
+				UserID: "u-admin", CSRFTokenHash: auth.HashCSRFToken(adminCSRF),
 				Permissions: []org.Permission{org.PermDepartmentsManage, org.PermUsersManage, org.PermUsersManage2FA, org.PermRBACManage},
 			},
 		},

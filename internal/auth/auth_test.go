@@ -285,11 +285,22 @@ func TestSession_LifecycleValidationAndCSRF(t *testing.T) {
 	if tok.String() != "[REDACTED]" || tok.LogValue().Kind() != slog.KindString || tok.LogValue().String() != "[REDACTED]" {
 		t.Fatal("SessionToken did not redact properly")
 	}
-	if sess.CSRFToken == "" || !auth.VerifyCSRFToken(sess.CSRFToken, sess.CSRFToken) {
-		t.Fatal("CSRF token verification failed for valid token")
+	if len(sess.CSRFTokenHash) != 32 {
+		t.Fatalf("CSRFTokenHash len = %d, want 32", len(sess.CSRFTokenHash))
 	}
-	if auth.VerifyCSRFToken(sess.CSRFToken, "wrong-csrf") {
-		t.Fatal("CSRF token verification succeeded for wrong token")
+	derived := auth.DeriveCSRFToken([]byte("test-secret-key"), "s-1")
+	derivedHash := auth.HashCSRFToken(derived)
+	if !auth.VerifyCSRFTokenHash(derivedHash, derived) {
+		t.Fatal("VerifyCSRFTokenHash rejected valid derived token")
+	}
+	if auth.VerifyCSRFTokenHash(derivedHash, "wrong-csrf") {
+		t.Fatal("VerifyCSRFTokenHash accepted wrong token")
+	}
+	if auth.VerifyCSRFTokenHash(nil, derived) {
+		t.Fatal("VerifyCSRFTokenHash accepted nil hash")
+	}
+	if !auth.VerifyCSRFToken("tok", "tok") || auth.VerifyCSRFToken("tok", "wrong") {
+		t.Fatal("VerifyCSRFToken mismatch")
 	}
 
 	// Valid 1s before expiry.

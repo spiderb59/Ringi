@@ -83,7 +83,7 @@ type storeQueries interface {
 	ConsumeAuthChallenge(ctx context.Context, id pgtype.UUID) (int64, error)
 	ConsumeActiveAuthChallengesForUser(ctx context.Context, arg dbgen.ConsumeActiveAuthChallengesForUserParams) (int64, error)
 
-	CreateSession(ctx context.Context, arg dbgen.CreateSessionParams) (dbgen.Session, error)
+	CreateSession(ctx context.Context, arg dbgen.CreateSessionParams) (dbgen.CreateSessionRow, error)
 	GetSessionWithUserStatusByTokenHash(ctx context.Context, tokenHash []byte) (dbgen.GetSessionWithUserStatusByTokenHashRow, error)
 	TouchSession(ctx context.Context, id pgtype.UUID) error
 	RevokeSession(ctx context.Context, id pgtype.UUID) (int64, error)

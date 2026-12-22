@@ -154,14 +154,14 @@ func (s *AuthStore) CompletePasskeyLoginAndCreateSession(
 		}
 
 		row, err := q.CreateSession(ctx, dbgen.CreateSessionParams{
-			ID:         sessUUID,
-			UserID:     userUUID,
-			TokenHash:  slices.Clone(sess.TokenHash),
-			CsrfToken:  sess.CSRFToken,
-			AuthMethod: string(sess.AuthMethod),
-			UserAgent:  sess.UserAgent,
-			IpAddress:  sess.IPAddress,
-			ExpiresAt:  toTimestamptz(sess.ExpiresAt),
+			ID:            sessUUID,
+			UserID:        userUUID,
+			TokenHash:     slices.Clone(sess.TokenHash),
+			CsrfTokenHash: slices.Clone(sess.CSRFTokenHash),
+			AuthMethod:    string(sess.AuthMethod),
+			UserAgent:     sess.UserAgent,
+			IpAddress:     sess.IPAddress,
+			ExpiresAt:     toTimestamptz(sess.ExpiresAt),
 		})
 		if err != nil {
 			return err

@@ -69,6 +69,7 @@ func runServe(cfg config.Config) error {
 		Mailer:            otpMailer,
 		Passkeys:          passkeySvc,
 		Clock:             time.Now,
+		CSRFSecret:        []byte(cfg.SessionSecret),
 	})
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 

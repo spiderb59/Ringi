@@ -131,6 +131,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		Mailer:            mailer,
 		Passkeys:          passkeySvc,
 		Clock:             clock.Now,
+		CSRFSecret:        []byte("endpoint-test-csrf-hmac-secret-32b"),
 	})
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 

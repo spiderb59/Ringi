@@ -21,12 +21,12 @@ var (
 
 // Principal represents the authenticated caller resolved from a post-2FA session.
 type Principal struct {
-	UserID      string
-	SessionID   string
-	CSRFToken   string
-	AuthMethod  Method
-	Roles       []string
-	Permissions []org.Permission
+	UserID        string
+	SessionID     string
+	CSRFTokenHash []byte
+	AuthMethod    Method
+	Roles         []string
+	Permissions   []org.Permission
 }
 
 // HasRole reports whether the principal holds the named role code.

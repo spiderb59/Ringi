@@ -19,12 +19,12 @@ func TestCSRFMiddleware_Enforces403OnMutatingRoutesAndExemptsSafeMethods(t *test
 	verifier := &stubSessionVerifier{
 		principals: map[string]auth.Principal{
 			"rses_admin": {
-				UserID:      "u-admin",
-				SessionID:   "s-admin",
-				CSRFToken:   adminCSRF,
-				AuthMethod:  auth.MethodEmailOTP,
-				Roles:       []string{"admin"},
-				Permissions: []org.Permission{org.PermDepartmentsManage, org.PermUsersManage},
+				UserID:        "u-admin",
+				SessionID:     "s-admin",
+				CSRFTokenHash: auth.HashCSRFToken(adminCSRF),
+				AuthMethod:    auth.MethodEmailOTP,
+				Roles:         []string{"admin"},
+				Permissions:   []org.Permission{org.PermDepartmentsManage, org.PermUsersManage},
 			},
 		},
 	}

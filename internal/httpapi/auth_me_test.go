@@ -17,8 +17,8 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 	csrf1 := "csrf-sess-1"
 	verifier := &stubSessionVerifier{
 		principals: map[string]auth.Principal{
-			"rses_1": {UserID: "u-alice", SessionID: "s-1", CSRFToken: csrf1, AuthMethod: auth.MethodEmailOTP},
-			"rses_2": {UserID: "u-alice", SessionID: "s-2", CSRFToken: "csrf-2", AuthMethod: auth.MethodEmailOTP},
+			"rses_1": {UserID: "u-alice", SessionID: "s-1", CSRFTokenHash: auth.HashCSRFToken(csrf1), AuthMethod: auth.MethodEmailOTP},
+			"rses_2": {UserID: "u-alice", SessionID: "s-2", CSRFTokenHash: auth.HashCSRFToken("csrf-2"), AuthMethod: auth.MethodEmailOTP},
 		},
 	}
 

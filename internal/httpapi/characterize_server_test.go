@@ -194,6 +194,7 @@ func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*cha
 		Clock:             clock,
 		HashPassword:      fastHash,
 		Argon2DummyParams: &testArgonParams,
+		CSRFSecret:        []byte("characterize-test-csrf-hmac-secret"),
 	})
 	orgSvc := org.NewService(org.PasswordHasherFunc(fastHash), h, h)
 
