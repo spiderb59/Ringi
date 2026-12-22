@@ -21,6 +21,10 @@
 8. **Strict Test-Driven Development (TDD: `Red → Green → Refactor`) & Edge-Case Unit Tests (`go-testing`)**:
    - Write failing test cases first (`Red`), pass with minimal production logic (`Green`), and clean up (`Refactor`).
    - Every domain package and frontend logic module includes table-driven subtests (`t.Run` + `google/go-cmp`, `testing/synctest`, `testing.F`, Vitest) covering currency boundaries, negative authorisation/IDOR probes, invalid state transitions, concurrency races, and malformed inputs.
+9. **Mandatory Server-Side Pagination, Search & Whitelisted Sorting (All Growing List Endpoints & Pages)**:
+   - Every list endpoint whose rows can grow (users, departments, roles, and every future list — requests, audit, delegations, jobs, etc.) MUST paginate server-side from day one: `limit` / `offset` query params (default `limit` `20`, max `100`, default `offset` `0`), response carries required `total`, `limit`, `offset`, deterministic ordering with tiebreaker, and SQL `LIMIT`/`OFFSET` + `COUNT(*)` (never fetch-all-then-slice, never client-side pagination of an unbounded response).
+   - Search (`search`, trimmed, max `100` chars, case-insensitive substring `ILIKE`, `%`/`_` escaped as literals) and filters compose with pagination and reset to page 1; sort columns are whitelisted server-side (invalid value → `422` with field name).
+   - Only fixed-size catalogs are exempt (e.g., permission catalog, tier labels) and the exemption MUST be stated in the endpoint summary. A new list endpoint without pagination fails review.
 
 ---
 
@@ -131,6 +135,42 @@ Every unit below executes **Step 0 (`chore(skills)`)** first if any listed gover
 - **Files**: `web/e2e/auth-2fa.spec.ts`, `docs/{en,jp}/{architecture/system-architecture.md,database/schema.md,screens/user/README.md,screens/admin/README.md}`, `aidlc-docs/{aidlc-state.md,audit.md}`, `README.md`, `README.ja.md`.
 - **Commit**: `test(u2-e2e-docs): add parallel login + Mailpit OTP Playwright E2E and bilingual U2 docs`
 - **DONE WHEN**: `make test-e2e` passes in parallel workers against `ringi-qa`, `docs/en` ↔ `docs/jp` parity holds, and `make lint` passes.
+
+---
+
+### U2.1 — Admin UX Foundation (Same PR as `U2`, Before Merge)
+- **Branch & PR**: continues on `unit/2-auth-2fa-users-rbac` (Draft PR #4 — merge of `U2` is blocked until `U2.1` completes).
+- **Governing skills**: `vue-components`, `design-system`, `ui-ux-pro-max`, `ui-styling`, `go-echo`, `go-sqlc-workflow`, `go-postgres-testing`, `go-testing`.
+
+#### `U2.1-C1` — Paginate, Search & Sort ALL Admin Lists (API + Store + Endpoint Tests)
+- **Concern**: Add shared `limit`/`offset` pagination (`default 20`, `max 100`, required `total`/`limit`/`offset`), `search` (`ILIKE` with `%`/`_` escaped, max 100 chars), and whitelisted `sort` (`422` on invalid) to `GET /api/v1/admin/users`, `GET /api/v1/admin/departments`, and `GET /api/v1/admin/rbac/roles` using SQL `LIMIT`/`OFFSET` + `COUNT(*)`.
+- **Files**: `api/openapi.yaml`, `web/src/api/schema.d.ts`, `web/src/api/client.ts`, `internal/httpapi/*`, `internal/org/*`, `internal/store/{queries/*,dbgen/*,store_*.go}`, `internal/endpoint/*_postgres_test.go`.
+- **Commit**: `feat(api): paginate ALL admin lists (users, departments, roles)`
+- **DONE WHEN**: `make lint` `0 issues`, `make test-endpoint` `-race` green (incl. `ja`/`en` search, literal `%`/`_`, pagination disjointness, `422` negatives), OpenAPI `45/45`.
+
+#### `U2.1-C2` — Authenticated Sidebar Shell & Feedback Primitives
+- **Concern**: Extract authenticated left sidebar shell (brand, Account section, permission-gated Administration section, compact footer status replacing per-page status card, mobile collapse `nav-toggle`, skip-to-content, route-change focus to heading, 404 page for unknown authenticated routes), plus `ToastRegion` + `useToast` and `ConfirmDialog` modal (focus trap, Esc/backdrop, return focus).
+- **Files**: `web/src/App.vue`, `web/src/components/shell/*`, `web/src/components/feedback/*`, `web/src/composables/useToast.ts`, `web/src/views/NotFoundView.vue`, `web/src/router/index.ts`, `web/src/i18n/{ja,en}.json`, `web/src/__tests__/*`, `web/e2e/{smoke,unauthorized}.spec.ts`.
+- **Commit**: `refactor(web-admin): admin shell with side navigation`
+- **DONE WHEN**: `make lint` `0 issues`, Vitest green, `make test-e2e` green.
+
+#### `U2.1-C3` — Users List Pagination + Dedicated Create/Edit Pages
+- **Concern**: Convert `/admin/users` to list-only with shared `Pagination`, debounced search, sortable columns, URL query state, designed empty/loading/error states, compact single-line row actions with `ConfirmDialog`; move create/edit to `/admin/users/new` and `/admin/users/:id/edit` with breadcrumbs, inline field errors, sticky save/cancel bar, password visibility toggle, and unsaved-changes guard.
+- **Files**: `web/src/components/shared/PaginationBar.vue`, `web/src/views/admin/{UsersView,UserFormView}.vue`, `web/src/components/admin/users/*`, `web/src/composables/useAdminUsers.ts`, `web/src/router/index.ts`, `web/src/__tests__/*`, `web/e2e/admin-users.spec.ts`.
+- **Commit**: `refactor(web-admin): users list pagination + create/edit pages`
+- **DONE WHEN**: `make lint` `0 issues`, Vitest green, `make qa-up && make qa-reset && make test-e2e` green.
+
+#### `U2.1-C4` — Departments, Tier Labels & Roles Dedicated Pages + RBAC Matrix
+- **Concern**: Apply the same list-only + `Pagination` + search + sort + URL state + `ConfirmDialog` + toast pattern to Departments and Roles; move create/edit/tier-labels to dedicated deep-linkable routes; replace flat role permissions with a grouped permission matrix (prefix groups, select-all/indeterminate, search, selected count, system-role locks, assigned-user delete block).
+- **Files**: `web/src/views/admin/{DepartmentsView,DepartmentFormView,TierLabelsView,RolesView,RoleFormView}.vue`, `web/src/components/admin/{departments,roles}/*`, `web/src/composables/{useAdminDepartments,useAdminRoles}.ts`, `web/src/router/index.ts`, `web/src/__tests__/*`, `web/e2e/admin-{departments,roles}.spec.ts`.
+- **Commit**: `refactor(web-admin): departments, tier labels and roles pages`
+- **DONE WHEN**: `make lint` `0 issues`, Vitest green, `make test-e2e` green twice consecutively.
+
+#### `U2.1-C5` — Refresh Bilingual Docs, API List Standard & Fresh-Seed Screenshots
+- **Concern**: Update `docs/{en,jp}/` with new routes, pagination/list standard (`docs/{en,jp}/architecture/api.md`), stale schema/architecture fixes (`00003_auth_org_rbac.sql`, app shell), retake all 12 screenshots on fresh `qa-reset` seed, and add parity screenshots for the new surfaces (sidebar list, create/edit, tier labels, RBAC matrix).
+- **Files**: `docs/{en,jp}/architecture/*`, `docs/{en,jp}/database/schema.md`, `docs/{en,jp}/screens/{user,admin}/*`, `aidlc-docs/{aidlc-state.md,audit.md}`.
+- **Commit**: `docs: refresh bilingual screen docs and screenshots`
+- **DONE WHEN**: `make lint` `0 issues` (`docs/en` ↔ `docs/jp` parity), `make test-e2e` green, Draft PR #4 description updated in report.
 
 ---
 
@@ -253,7 +293,7 @@ Every unit below executes **Step 0 (`chore(skills)`)** first if any listed gover
 - **Governing skills**: `design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `brand`, `go-vue-spa-integration`.
 
 #### `U5-C1` — Elapsed Wait-Time Formatter, Non-Colour Status Badges & App Navigation Shell
-- **Concern**: Shared JA/EN elapsed wait-time utilities (`< 1m` → `> 72h` stale crossover), glyph-paired status badges (`draft`, `in_review`, `returned`, `approved`, `rejected`, `withdrawn`), department badges, and authenticated shell navigation.
+- **Concern**: Shared JA/EN elapsed wait-time utilities (`< 1m` → `> 72h` stale crossover), glyph-paired status badges (`draft`, `in_review`, `returned`, `approved`, `rejected`, `withdrawn`), department badges, and **extending** the `U2.1` sidebar navigation shell (do not build a second shell).
 - **Files**: `web/src/utils/waitTime.ts`, `web/src/components/{StatusBadge.vue,DepartmentBadge.vue,AppNavbar.vue}`, `web/src/styles/tokens.css`, `web/src/i18n/{ja,en}.json`.
 - **Commit**: `feat(u5-shell): add elapsed wait-time formatter, glyph status badges, and navigation shell`
 - **DONE WHEN**: `cd web && npm run lint:tokens && npm run types:check` passes with `0` violations and `make lint` passes.
@@ -337,7 +377,7 @@ Every unit below executes **Step 0 (`chore(skills)`)** first if any listed gover
 - **DONE WHEN**: `make test-endpoint` passes with `-race` and `make lint` passes.
 
 #### `U6-C7` — Frontend Delegation Settings & Persistent Top-Navbar Notification Drawer + Vitest
-- **Concern**: User Delegation configuration view and persistent top-navbar notification bar/drawer with live unread badge, mark-read/mark-all-read actions, proxy attribution badges on timeline/print views, and Vitest specs.
+- **Concern**: User Delegation configuration view and persistent notification drawer **mounted in the `U2.1` shell/topbar** with live unread badge, mark-read/mark-all-read actions, proxy attribution badges on timeline/print views, and Vitest specs.
 - **Files**: `web/src/views/DelegationSettingsView.vue`, `web/src/components/{NotificationDrawer.vue,AppNavbar.vue}`, `web/src/__tests__/notification-drawer.spec.ts`, `web/src/i18n/{ja,en}.json`.
 - **Commit**: `feat(u6-web): build delegation settings and persistent navbar notification drawer`
 - **DONE WHEN**: `cd web && npm test && npm run build` passes with `0` token violations and `make lint` passes.
@@ -532,7 +572,12 @@ Every unit below executes **Step 0 (`chore(skills)`)** first if any listed gover
 | `U2` | `U2-C8` | `testcontainers-go` auth, 2FA, CSRF & RBAC endpoint suite | `not fed` |
 | `U2` | `U2-C9` | Frontend two-stage login, 2FA verification & passkey security views + Vitest | `not fed` |
 | `U2` | `U2-C10` | Frontend admin departments, multi-tier users & RBAC screens + Vitest | `not fed` |
-| `U2` | `U2-C11` | First real Playwright QA E2E (login + Mailpit OTP) & bilingual U2 docs | `not fed` |
+| `U2` | `U2-C11` | First real Playwright QA E2E (login + Mailpit OTP) & bilingual U2 docs | `fed` |
+| `U2.1` | `U2.1-C1` | Paginate, search & sort ALL admin lists (users, departments, roles) | `not fed` |
+| `U2.1` | `U2.1-C2` | Authenticated sidebar shell, toast & confirm dialog primitives, 404 page | `not fed` |
+| `U2.1` | `U2.1-C3` | Users list pagination + dedicated create/edit pages | `not fed` |
+| `U2.1` | `U2.1-C4` | Departments, tier labels & roles pages + grouped RBAC matrix | `not fed` |
+| `U2.1` | `U2.1-C5` | Refresh bilingual docs, API list standard & fresh-seed screenshots | `not fed` |
 | `U3` | `U3-C1` | `request_types` & data-driven `workflow_steps` schema + `sqlc` codegen | `not fed` |
 | `U3` | `U3-C2` | Unit 3 OpenAPI 3.1 contract & TypeScript schema sync | `not fed` |
 | `U3` | `U3-C3` | Data-driven chain resolver & amount-threshold/`Q2=B` boundary unit tests | `not fed` |

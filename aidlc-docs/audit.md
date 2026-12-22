@@ -283,3 +283,11 @@
 - **User Approval**: *"gemnerate screenshot and add it to screen docs"* (`2026-12-22T19:58:43+09:00`).
 - **Action**: Captured 12 full-page screenshots (6 English, 6 Japanese) from the live `ringi-qa` stack (`http://localhost:8090`, `1280×860`) via Playwright without mutating QA accounts (`login.png`, `two-factor-email.png`, `account-security.png`, `departments.png`, `users.png`, `roles.png`) under `docs/{en,jp}/screens/{user,admin}/images/` and embedded them in `docs/{en,jp}/screens/{user,admin}/README.md`.
 - **Verification**: `make lint` → `0 issues.` (includes `docs/en` ↔ `docs/jp` exact parity diff).
+
+## 2026-12-22T22:16+09:00 — `U2.1` Admin UX Foundation Recorded as Unit of Work (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages (same PR #4, before U2 merge; gated, STOP after each commit)"* (`2026-12-22T22:16:32+09:00`).
+- **Action** (documentation & governing skill only; zero code changes):
+  - Added Process Discipline Rule #9 (mandatory server-side `limit`/`offset` pagination, `search`, and whitelisted `sort` on all growing list endpoints) and `U2.1` (`U2.1-C1`..`U2.1-C5`) to `aidlc-docs/inception/unit-of-work.md`, noting `U5-C1` extends the `U2.1` shell and `U6-C7` mounts the notification drawer inside it.
+  - Added `U2.1` checklist entry to `aidlc-docs/aidlc-state.md` blocking `U2` merge until `U2.1` completes.
+  - Added Rule #9 ("Admin page pattern") to `.agents/skills/vue-components/SKILL.md` and `SKILL.ja.md`.
+- **Verification**: `make lint` → `0 issues.` (gate run on push).

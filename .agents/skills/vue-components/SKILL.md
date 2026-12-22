@@ -40,10 +40,22 @@ Use `reactive` only for form objects; use `watch` only for side effects, never f
 An SFC over about 250 lines (template plus script), or script over about 120 lines, is a split candidate. Keep `data-testid` values stable. Test behaviour with small focused tests that mock at the `fetch` layer.
 *Why:* Small, stable units are cheaper to review and to keep correct.
 
+### 9. Admin page pattern (binding on every unit from U2.1 onward)
+1. **Sidebar shell**: Authenticated pages live inside the left sidebar shell with permission-gated nav items (no fake/dead links, no future-unit placeholders) and a compact footer status line; mobile collapses to a top bar (`nav-toggle`); login/2FA keep the centered no-sidebar layout.
+2. **List-only landing pages**: A list page contains title + primary `New ...` action + filters + table only — never stack create/edit forms under the table.
+3. **Dedicated create/edit routes**: Create and edit live on separate deep-linkable routes (`/new`, `/:id/edit`). Success redirects to the list with a toast; cancel returns to the list with no API call.
+4. **Mandatory server-side pagination**: Every list endpoint/page whose rows can grow (users, departments, roles, and every future list — requests, audit, delegations, jobs, etc.) paginates server-side from day one: `limit`/`offset` params (default `limit` `20`, max `100`), required `total`/`limit`/`offset` in the response, deterministic ordering, and SQL `LIMIT`/`OFFSET` + `COUNT(*)` (never fetch-all-then-slice or client-side pagination of an unbounded response). Page state lives in the URL query; filters compose and reset to page 1. Only fixed-size catalogs are exempt (permission catalog, tier labels), stated explicitly in the endpoint summary. A new list endpoint without pagination fails review.
+5. **Compact single-line rows & modal confirms**: Row actions stay on one line; destructive/irreversible actions confirm in a modal dialog naming the entity and consequence (cancel + Esc + backdrop dismiss, focus trapped and returned to trigger).
+6. **Fresh-seed screenshots**: Documentation screenshots are captured on a fresh `qa-reset` seed so no E2E leftovers appear in proof images.
+7. **List standard**: Shared `Pagination` component (`Showing X-Y of Z`, page size `10`/`20`/`50`, prev/next + page numbers), debounced search + filters + whitelisted server sort + page state in URL query, sticky table header, horizontal scroll on narrow screens, and designed empty (CTA), loading (skeleton, `aria-busy`), and error (Retry) states.
+8. **Feedback standard**: Queued, dismissible top-right toasts for success/error (`aria-live` polite/assertive), modal confirmations with focus trap/return, inline field errors, submit loading state, unsaved-changes guard, breadcrumbs on create/edit pages, skip-to-content link, route-change focus to page heading, and a proper 404 page for unknown authenticated routes.
+9. **RBAC permission matrix**: Permission editing uses a grouped matrix (derived from code prefix, group select-all/indeterminate, permission search, selected count, sticky save/cancel bar, system-role locks, and assigned-user delete block) — never a flat checkbox list.
+
 ## Checklist
 
 - [ ] No SFC calls the API client directly; composables do.
 - [ ] Child components declare typed `defineProps`/`defineEmits` and import no store, router or client.
 - [ ] Every `v-for` has a stable `:key`; no `v-html`.
-- [ ] Forms have labels, `autocomplete`, and `aria-live` error regions; destructive actions confirm first.
+- [ ] Forms have labels, `autocomplete`, inline field errors, and `aria-live` regions; destructive actions confirm in a modal.
+- [ ] Every growing list paginates server-side with URL state and empty/loading/error states.
 - [ ] `lint:tokens`, `types:check`, Vitest and ja/en key parity pass.
