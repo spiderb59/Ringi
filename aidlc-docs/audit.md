@@ -216,3 +216,12 @@
 - **Action**:
   - Added `.agents/skills/vue-components/SKILL.md` and `.agents/skills/vue-components/SKILL.ja.md` (mirroring `go-vue-spa-integration/SKILL.ja.md` frontmatter and structure). No `.agents/skills/` index file exists.
 - **Verification**: `make lint` → `0 issues.` (gate run on push).
+
+## 2026-12-22T19:15+09:00 — Harden Tier-Label Contract & Open Authenticated Read (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action**:
+  - Replaced `GET /api/v1/admin/tier-labels` with authenticated `GET /api/v1/tier-labels` (no permission, no CSRF) and documented full REPLACE semantics on `PUT /api/v1/admin/tier-labels` in `api/openapi.yaml`; added `maxLength: 40` on `TierLabelEntry` and `TierLabelState { label, default, overridden }` on `TierLabelsResponse`; regenerated `web/src/api/schema.d.ts`.
+  - Added pure `org.ValidateTierLabelOverrides` (`<= 40` runes, rejects `unicode.Cc` / `unicode.Cf` including `\n`, `\t`, NUL, `U+202E`, `U+200B`, and invalid tiers) with table-driven unit tests (`internal/org/tier_labels_test.go`).
+  - Updated `OrgStore.SaveTierLabelOverrides` to validate before any DB write and return persisted trimmed overrides; updated `httpapi.TierLabelStore` to `GetTierLabelOverrides` + `SaveTierLabelOverrides` and computed `default`/`label`/`overridden` in `internal/httpapi/org_tier_labels.go`; updated `characterize_*`, `handler_test.go`, and `internal/endpoint` real-Postgres tests (`45/45` OpenAPI checklist, REPLACE/fallback/clear, `422` zero-audit guarantee, `401`/`403`/CSRF negatives, `admin.tier_labels_updated` metadata + `request_id`).
+  - Minimal mechanical web updates (`client.ts`, `DepartmentsView.vue` `.label` read, and test mocks) to keep `types:check` and Vitest green.
+- **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `334` `--- PASS` (`321` + `13` new), `0` failures, `0` skipped; `cd web && npm run types:check && npm test` → `3` files / `19` tests passed.

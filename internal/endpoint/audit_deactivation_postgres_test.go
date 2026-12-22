@@ -347,6 +347,9 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	requireStatus(t, tierRec, http.StatusOK, "admin update tier labels")
 	tierRow := assertSingleAuditEvent(t, stack, "admin.tier_labels_updated", "user", admin.ID, "system_config", "", secrets)
 	assertAuditRequestID(t, tierRow, tierRec)
+	if !strings.Contains(tierRow.MetadataJSON, `"Team Lead"`) || !strings.Contains(tierRow.MetadataJSON, `"チーム長"`) {
+		t.Fatalf("admin.tier_labels_updated metadata missing persisted overrides: %s", tierRow.MetadataJSON)
+	}
 }
 
 func TestDeactivateUser_KillsLiveSessionWithoutPriorRevoke(t *testing.T) {

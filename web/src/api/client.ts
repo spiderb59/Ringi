@@ -27,6 +27,7 @@ export type PasskeyRegistrationFinishRequest =
 export type UpdatePasskeyLabelRequest = components['schemas']['UpdatePasskeyLabelRequest']
 
 export type TierLabelEntry = components['schemas']['TierLabelEntry']
+export type TierLabelState = components['schemas']['TierLabelState']
 export type TierLabelsResponse = components['schemas']['TierLabelsResponse']
 export type UpdateTierLabelsRequest = components['schemas']['UpdateTierLabelsRequest']
 export type AdminDepartmentDetail = components['schemas']['AdminDepartmentDetail']
@@ -255,7 +256,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       )
     },
     getTierLabels(): Promise<TierLabelsResponse> {
-      return requestJson<TierLabelsResponse>('GET', '/api/v1/admin/tier-labels')
+      return requestJson<TierLabelsResponse>('GET', '/api/v1/tier-labels')
     },
     updateTierLabels(payload: UpdateTierLabelsRequest): Promise<TierLabelsResponse> {
       return requestJson<TierLabelsResponse>('PUT', '/api/v1/admin/tier-labels', payload)

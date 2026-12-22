@@ -139,9 +139,21 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     }),
     deleteDepartment: vi.fn(async () => undefined),
     getTierLabels: vi.fn(async () => ({
-      employee: { ja: '一般社員', en: 'Employee' },
-      manager: { ja: '課長', en: 'Manager' },
-      department_head: { ja: '部長', en: 'Department Head' },
+      employee: {
+        label: { ja: '一般社員', en: 'Employee' },
+        default: { ja: '一般社員', en: 'Employee' },
+        overridden: false,
+      },
+      manager: {
+        label: { ja: '課長', en: 'Manager' },
+        default: { ja: '課長', en: 'Manager' },
+        overridden: false,
+      },
+      department_head: {
+        label: { ja: '部長', en: 'Department Head' },
+        default: { ja: '部長', en: 'Department Head' },
+        overridden: false,
+      },
     })),
     updateTierLabels: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')

@@ -379,6 +379,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tier-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user) */
+        get: operations["getTierLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tier-labels": {
         parameters: {
             query?: never;
@@ -386,9 +403,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get resolved bilingual labels for department hierarchy tiers (departments:manage) */
-        get: operations["getTierLabels"];
-        /** Update bilingual display-label overrides for department hierarchy tiers (departments:manage) */
+        get?: never;
+        /**
+         * Replace bilingual display-label overrides for department hierarchy tiers (departments:manage)
+         * @description Replaces the entire override set. Omitted tiers or tiers whose trimmed ja and en are both empty have their override cleared. An empty ja or en inside a tier falls back to the built-in default for that language.
+         */
         put: operations["updateTierLabels"];
         post?: never;
         delete?: never;
@@ -697,10 +716,15 @@ export interface components {
             ja: string;
             en: string;
         };
+        TierLabelState: {
+            label: components["schemas"]["TierLabelEntry"];
+            default: components["schemas"]["TierLabelEntry"];
+            overridden: boolean;
+        };
         TierLabelsResponse: {
-            employee: components["schemas"]["TierLabelEntry"];
-            manager: components["schemas"]["TierLabelEntry"];
-            department_head: components["schemas"]["TierLabelEntry"];
+            employee: components["schemas"]["TierLabelState"];
+            manager: components["schemas"]["TierLabelState"];
+            department_head: components["schemas"]["TierLabelState"];
         };
         UpdateTierLabelsRequest: {
             employee?: components["schemas"]["TierLabelEntry"];
@@ -1640,7 +1664,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Resolved bilingual labels for every department tier */
+            /** @description Resolved bilingual labels, defaults, and override flags for every department tier */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1650,7 +1674,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     updateTierLabels: {
@@ -1666,7 +1689,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated resolved bilingual labels for every department tier */
+            /** @description Updated resolved bilingual labels, defaults, and override flags for every department tier */
             200: {
                 headers: {
                     [name: string]: unknown;

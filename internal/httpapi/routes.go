@@ -61,6 +61,7 @@ func registerOrgRBACRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard e
 	// Authenticated non-admin lookup routes (§2.3, §2.4).
 	v1.GET("/departments", h.listActiveDepartments, sessionGuard)
 	v1.GET("/users/directory", h.listUserDirectory, sessionGuard)
+	v1.GET("/tier-labels", h.getTierLabels, sessionGuard)
 
 	// Admin Departments (§2.3 — departments:manage).
 	deptAdmin := v1.Group("/admin/departments", sessionGuard, csrfGuard, requirePermissionMiddleware(org.PermDepartmentsManage))
@@ -72,7 +73,6 @@ func registerOrgRBACRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard e
 
 	// Admin Tier Label Overrides (§2.3 — departments:manage).
 	tierLabels := v1.Group("/admin/tier-labels", sessionGuard, csrfGuard, requirePermissionMiddleware(org.PermDepartmentsManage))
-	tierLabels.GET("", h.getTierLabels)
 	tierLabels.PUT("", h.updateTierLabels)
 
 	// Admin Users (§2.4 — users:manage, rbac:manage, users:manage_2fa).

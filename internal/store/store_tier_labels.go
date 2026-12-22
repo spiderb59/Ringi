@@ -54,26 +54,27 @@ func (s *OrgStore) GetResolvedTierLabels(ctx context.Context) (map[org.Tier]org.
 	return org.ResolveTierLabels(overrides), nil
 }
 
-// SaveTierLabelOverrides validates and persists admin tier-label overrides in system_meta and logs admin.tier_labels_updated.
+// SaveTierLabelOverrides validates and persists admin tier-label overrides in system_meta,
+// logs admin.tier_labels_updated, and returns the persisted trimmed overrides map.
 func (s *OrgStore) SaveTierLabelOverrides(
 	ctx context.Context,
 	overrides map[org.Tier]org.TierLabel,
 	actorID string,
 ) (map[org.Tier]org.TierLabel, error) {
+	if err := org.ValidateTierLabelOverrides(overrides); err != nil {
+		return nil, err
+	}
+
 	payload := make(map[string]tierLabelJSON, len(overrides))
+	persisted := make(map[org.Tier]org.TierLabel, len(overrides))
 	for tier, lbl := range overrides {
-		if !tier.Valid() {
-			return nil, &org.ValidationError{
-				Field:   "tier_labels",
-				Message: fmt.Sprintf("unknown department tier %q", tier),
-			}
-		}
 		ja := strings.TrimSpace(lbl.JA)
 		en := strings.TrimSpace(lbl.EN)
 		if ja == "" && en == "" {
 			continue
 		}
 		payload[string(tier)] = tierLabelJSON{JA: ja, EN: en}
+		persisted[tier] = org.TierLabel{JA: ja, EN: en}
 	}
 
 	encoded, err := json.Marshal(payload)
@@ -107,5 +108,5 @@ func (s *OrgStore) SaveTierLabelOverrides(
 	if err != nil {
 		return nil, translateConstraintError(err, false)
 	}
-	return org.ResolveTierLabels(overrides), nil
+	return persisted, nil
 }

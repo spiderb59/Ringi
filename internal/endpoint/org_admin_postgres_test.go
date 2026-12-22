@@ -79,14 +79,14 @@ func exerciseOrgAdminChecklist(
 	assertMatchesOpenAPISchema(t, doc, "AdminDepartmentListResponse", rec.Body.Bytes())
 	markCovered(http.MethodGet, "/api/v1/admin/departments")
 
-	// GET /api/v1/admin/tier-labels (defaults)
-	rec = call(http.MethodGet, "/api/v1/admin/tier-labels", nil)
-	requireStatus(t, rec, http.StatusOK, "GET /admin/tier-labels")
+	// GET /api/v1/tier-labels (defaults)
+	rec = call(http.MethodGet, "/api/v1/tier-labels", nil)
+	requireStatus(t, rec, http.StatusOK, "GET /tier-labels")
 	tierDefaults := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
-	if emp, _ := tierDefaults["employee"].(map[string]any); emp["en"] == "" || emp["ja"] == "" {
-		t.Fatalf("expected non-empty default employee tier labels, got %+v", tierDefaults)
+	if emp, _ := tierDefaults["employee"].(map[string]any); emp["overridden"] != false {
+		t.Fatalf("expected default employee overridden=false, got %+v", emp)
 	}
-	markCovered(http.MethodGet, "/api/v1/admin/tier-labels")
+	markCovered(http.MethodGet, "/api/v1/tier-labels")
 
 	// PUT /api/v1/admin/tier-labels (override then verify round-trip)
 	rec = call(http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
@@ -94,7 +94,9 @@ func exerciseOrgAdminChecklist(
 	})
 	requireStatus(t, rec, http.StatusOK, "PUT /admin/tier-labels")
 	tierUpdated := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
-	if mgr, _ := tierUpdated["manager"].(map[string]any); mgr["ja"] != "チームリーダー" || mgr["en"] != "Team Lead" {
+	if mgr, _ := tierUpdated["manager"].(map[string]any); mgr["overridden"] != true {
+		t.Fatalf("expected updated manager overridden=true, got %+v", mgr)
+	} else if lbl, _ := mgr["label"].(map[string]any); lbl["ja"] != "チームリーダー" || lbl["en"] != "Team Lead" {
 		t.Fatalf("unexpected updated manager tier labels: %+v", tierUpdated)
 	}
 	markCovered(http.MethodPut, "/api/v1/admin/tier-labels")
@@ -344,6 +346,7 @@ func orgAdminRoutes() []orgRoute {
 		{http.MethodGet, r + "/" + missingUUID, nil},
 		{http.MethodPut, r + "/" + missingUUID, map[string]any{"name_ja": "x"}},
 		{http.MethodDelete, r + "/" + missingUUID, nil},
+		{http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{"manager": map[string]any{"ja": "x", "en": "x"}}},
 	}
 }
 
@@ -361,12 +364,13 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 	adminHdr := map[string]string{httpapi.CSRFHeaderName: adminCSRF}
 	staffHdr := map[string]string{httpapi.CSRFHeaderName: staffCSRF}
 
-	t.Run("unauthenticated_401_on_all_21_org_routes", func(t *testing.T) {
+	t.Run("unauthenticated_401_on_all_org_routes", func(t *testing.T) {
 		routes := append(orgAdminRoutes(),
 			orgRoute{http.MethodGet, "/api/v1/departments", nil},
-			orgRoute{http.MethodGet, "/api/v1/users/directory", nil})
-		if len(routes) != 21 {
-			t.Fatalf("route table covers %d operations, want 21", len(routes))
+			orgRoute{http.MethodGet, "/api/v1/users/directory", nil},
+			orgRoute{http.MethodGet, "/api/v1/tier-labels", nil})
+		if len(routes) != 23 {
+			t.Fatalf("route table covers %d operations, want 23", len(routes))
 		}
 		for _, rt := range routes {
 			rec := stack.doJSON(t, rt.method, rt.path, rt.body, nil, nil)
@@ -393,6 +397,9 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 		rec = stack.doJSON(t, http.MethodGet, "/api/v1/users/directory", nil, []*http.Cookie{staffCk}, nil)
 		requireStatus(t, rec, http.StatusOK, "staff GET /users/directory")
 		assertMatchesOpenAPISchema(t, doc, "UserDirectoryListResponse", rec.Body.Bytes())
+		rec = stack.doJSON(t, http.MethodGet, "/api/v1/tier-labels", nil, []*http.Cookie{staffCk}, nil)
+		requireStatus(t, rec, http.StatusOK, "staff GET /tier-labels")
+		assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
 
 		var dirResp struct {
 			Users []map[string]any `json:"users"`
@@ -410,6 +417,80 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 			if !slices.Equal(gotKeys, wantKeys) {
 				t.Fatalf("user directory item[%d] keys = %v, want exact contract keys %v", i, gotKeys, wantKeys)
 			}
+		}
+	})
+
+	t.Run("tier_labels_replace_fallback_and_validation", func(t *testing.T) {
+		rec := stack.doJSON(t, http.MethodGet, "/api/v1/tier-labels", nil, []*http.Cookie{staffCk}, nil)
+		requireStatus(t, rec, http.StatusOK, "employee GET /tier-labels default")
+		initial := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+		for _, k := range []string{"employee", "manager", "department_head"} {
+			st := initial[k].(map[string]any)
+			if st["overridden"] != false {
+				t.Fatalf("tier %s overridden = %v, want false", k, st["overridden"])
+			}
+			lbl := st["label"].(map[string]any)
+			def := st["default"].(map[string]any)
+			if lbl["ja"] != def["ja"] || lbl["en"] != def["en"] {
+				t.Fatalf("tier %s label %+v != default %+v", k, lbl, def)
+			}
+		}
+
+		// Admin PUT {manager} (only EN set -> JA falls back to default).
+		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"manager": map[string]any{"ja": "", "en": "Team Lead"},
+		}, []*http.Cookie{adminCk}, adminHdr)
+		requireStatus(t, rec, http.StatusOK, "admin PUT manager tier label")
+		rec = stack.doJSON(t, http.MethodGet, "/api/v1/tier-labels", nil, []*http.Cookie{staffCk}, nil)
+		requireStatus(t, rec, http.StatusOK, "employee GET after manager PUT")
+		afterMgr := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+		mgrSt := afterMgr["manager"].(map[string]any)
+		mgrLbl := mgrSt["label"].(map[string]any)
+		mgrDef := mgrSt["default"].(map[string]any)
+		if mgrSt["overridden"] != true || mgrLbl["en"] != "Team Lead" || mgrLbl["ja"] != mgrDef["ja"] || mgrDef["en"] != "Manager" {
+			t.Fatalf("unexpected manager state after partial override: %+v", mgrSt)
+		}
+		if afterMgr["employee"].(map[string]any)["overridden"] != false || afterMgr["department_head"].(map[string]any)["overridden"] != false {
+			t.Fatalf("unrelated tiers must stay overridden=false: %+v", afterMgr)
+		}
+
+		// REPLACE semantics: PUT {employee} clears manager override.
+		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"employee": map[string]any{"ja": strings.Repeat("あ", 40), "en": "Staff"},
+		}, []*http.Cookie{adminCk}, adminHdr)
+		requireStatus(t, rec, http.StatusOK, "admin PUT employee (40 JP runes)")
+		afterReplace := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+		if afterReplace["manager"].(map[string]any)["overridden"] != false {
+			t.Fatalf("expected manager override cleared by REPLACE PUT: %+v", afterReplace["manager"])
+		}
+		if afterReplace["employee"].(map[string]any)["overridden"] != true {
+			t.Fatalf("expected employee overridden=true: %+v", afterReplace["employee"])
+		}
+
+		// Both blank clears override.
+		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"employee": map[string]any{"ja": "  ", "en": ""},
+		}, []*http.Cookie{adminCk}, adminHdr)
+		requireStatus(t, rec, http.StatusOK, "admin PUT clear employee")
+		afterClear := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+		if afterClear["employee"].(map[string]any)["overridden"] != false {
+			t.Fatalf("expected employee override cleared by blank strings: %+v", afterClear["employee"])
+		}
+
+		// Validation 422 cases write NO audit row and NO stored change.
+		auditsBefore := len(queryAuditRowsByType(t, stack, "admin.tier_labels_updated"))
+		badPayloads := []map[string]any{
+			{"manager": map[string]any{"ja": strings.Repeat("あ", 41), "en": "Too Long"}},
+			{"manager": map[string]any{"en": "Bad\nLabel"}},
+			{"manager": map[string]any{"en": "Bad\u202eBidi"}},
+		}
+		for _, body := range badPayloads {
+			bad := stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", body, []*http.Cookie{adminCk}, adminHdr)
+			requireStatus(t, bad, http.StatusUnprocessableEntity, "invalid tier label PUT")
+			assertMatchesOpenAPISchema(t, doc, "ErrorResponse", bad.Body.Bytes())
+		}
+		if got := len(queryAuditRowsByType(t, stack, "admin.tier_labels_updated")); got != auditsBefore {
+			t.Fatalf("422 tier-label PUTs wrote audit rows: before=%d after=%d", auditsBefore, got)
 		}
 	})
 

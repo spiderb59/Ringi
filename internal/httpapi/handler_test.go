@@ -13,11 +13,11 @@ import (
 
 type stubTierLabelStore struct{}
 
-func (stubTierLabelStore) GetResolvedTierLabels(context.Context) (map[org.Tier]org.TierLabel, error) {
-	return org.DefaultTierLabels(), nil
+func (stubTierLabelStore) GetTierLabelOverrides(context.Context) (map[org.Tier]org.TierLabel, error) {
+	return map[org.Tier]org.TierLabel{}, nil
 }
 func (stubTierLabelStore) SaveTierLabelOverrides(_ context.Context, overrides map[org.Tier]org.TierLabel, _ string) (map[org.Tier]org.TierLabel, error) {
-	return org.ResolveTierLabels(overrides), nil
+	return overrides, nil
 }
 
 type stubPasskeyLister struct{}

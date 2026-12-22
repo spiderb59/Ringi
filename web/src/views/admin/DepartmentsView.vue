@@ -34,7 +34,7 @@ const form = reactive({
 })
 
 const tiers: DepartmentTier[] = ['employee', 'manager', 'department_head']
-const tierForm = reactive<TierLabelsResponse>({
+const tierForm = reactive({
   employee: { ja: '', en: '' },
   manager: { ja: '', en: '' },
   department_head: { ja: '', en: '' },
@@ -85,9 +85,9 @@ function tierKeyLabel(tier: DepartmentTier): string {
 }
 
 function applyTierLabels(data: TierLabelsResponse): void {
-  tierForm.employee = { ...data.employee }
-  tierForm.manager = { ...data.manager }
-  tierForm.department_head = { ...data.department_head }
+  tierForm.employee = { ...data.employee.label }
+  tierForm.manager = { ...data.manager.label }
+  tierForm.department_head = { ...data.department_head.label }
 }
 
 async function loadAll(): Promise<void> {

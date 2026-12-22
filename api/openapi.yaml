@@ -522,27 +522,27 @@ paths:
                 $ref: "#/components/schemas/DepartmentListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /api/v1/admin/tier-labels:
+  /api/v1/tier-labels:
     get:
       tags: [Departments]
-      summary: Get resolved bilingual labels for department hierarchy tiers (departments:manage)
+      summary: Get resolved bilingual labels, defaults, and override flags for department hierarchy tiers (any authenticated user)
       operationId: getTierLabels
       security:
         - sessionCookie: []
       responses:
         "200":
-          description: Resolved bilingual labels for every department tier
+          description: Resolved bilingual labels, defaults, and override flags for every department tier
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TierLabelsResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/tier-labels:
     put:
       tags: [Departments]
-      summary: Update bilingual display-label overrides for department hierarchy tiers (departments:manage)
+      summary: Replace bilingual display-label overrides for department hierarchy tiers (departments:manage)
+      description: Replaces the entire override set. Omitted tiers or tiers whose trimmed ja and en are both empty have their override cleared. An empty ja or en inside a tier falls back to the built-in default for that language.
       operationId: updateTierLabels
       security:
         - sessionCookie: []
@@ -555,7 +555,7 @@ paths:
               $ref: "#/components/schemas/UpdateTierLabelsRequest"
       responses:
         "200":
-          description: Updated resolved bilingual labels for every department tier
+          description: Updated resolved bilingual labels, defaults, and override flags for every department tier
           content:
             application/json:
               schema:
@@ -1313,19 +1313,32 @@ components:
       properties:
         ja:
           type: string
+          maxLength: 40
         en:
           type: string
+          maxLength: 40
+    TierLabelState:
+      type: object
+      required: [label, default, overridden]
+      additionalProperties: false
+      properties:
+        label:
+          $ref: "#/components/schemas/TierLabelEntry"
+        default:
+          $ref: "#/components/schemas/TierLabelEntry"
+        overridden:
+          type: boolean
     TierLabelsResponse:
       type: object
       required: [employee, manager, department_head]
       additionalProperties: false
       properties:
         employee:
-          $ref: "#/components/schemas/TierLabelEntry"
+          $ref: "#/components/schemas/TierLabelState"
         manager:
-          $ref: "#/components/schemas/TierLabelEntry"
+          $ref: "#/components/schemas/TierLabelState"
         department_head:
-          $ref: "#/components/schemas/TierLabelEntry"
+          $ref: "#/components/schemas/TierLabelState"
     UpdateTierLabelsRequest:
       type: object
       additionalProperties: false

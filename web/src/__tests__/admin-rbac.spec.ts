@@ -159,11 +159,23 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       if (url === '/api/v1/users/directory') {
         return jsonResponse({ users: [] })
       }
-      if (url === '/api/v1/admin/tier-labels' && method === 'GET') {
+      if (url === '/api/v1/tier-labels' && method === 'GET') {
         return jsonResponse({
-          employee: { ja: '一般社員', en: 'Employee' },
-          manager: { ja: '課長', en: 'Manager' },
-          department_head: { ja: '部長', en: 'Department Head' },
+          employee: {
+            label: { ja: '一般社員', en: 'Employee' },
+            default: { ja: '一般社員', en: 'Employee' },
+            overridden: false,
+          },
+          manager: {
+            label: { ja: '課長', en: 'Manager' },
+            default: { ja: '課長', en: 'Manager' },
+            overridden: false,
+          },
+          department_head: {
+            label: { ja: '部長', en: 'Department Head' },
+            default: { ja: '部長', en: 'Department Head' },
+            overridden: false,
+          },
         })
       }
       if (url === '/api/v1/admin/departments' && method === 'POST') {
@@ -171,9 +183,21 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       }
       if (url === '/api/v1/admin/tier-labels' && method === 'PUT') {
         return jsonResponse({
-          employee: body.employee,
-          manager: body.manager,
-          department_head: body.department_head,
+          employee: {
+            label: body.employee,
+            default: { ja: '一般社員', en: 'Employee' },
+            overridden: false,
+          },
+          manager: {
+            label: body.manager,
+            default: { ja: '課長', en: 'Manager' },
+            overridden: true,
+          },
+          department_head: {
+            label: body.department_head,
+            default: { ja: '部長', en: 'Department Head' },
+            overridden: false,
+          },
         })
       }
       if (url === `/api/v1/admin/departments/${sampleDept.id}` && method === 'DELETE') {

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Tier represents a closed user hierarchy tier inside a department (ADR-004).
@@ -61,6 +63,52 @@ func DefaultTierLabels() map[Tier]TierLabel {
 		TierManager:        {JA: "課長", EN: "Manager"},
 		TierDepartmentHead: {JA: "部長", EN: "Department Head"},
 	}
+}
+
+// MaxTierLabelRunes is the maximum allowed rune length for a trimmed tier display label.
+const MaxTierLabelRunes = 40
+
+// ValidateTierLabelOverrides validates admin display-label overrides before persistence.
+// Each override key must be a valid Tier; each trimmed JA/EN value must be at most 40 runes
+// and must not contain Unicode control (Cc) or format (Cf) characters.
+func ValidateTierLabelOverrides(overrides map[Tier]TierLabel) error {
+	for tier, ov := range overrides {
+		if !tier.Valid() {
+			return &ValidationError{
+				Field:   "tier_labels",
+				Message: fmt.Sprintf("unknown department tier %q", tier),
+			}
+		}
+		if err := validateTierLabelValue(string(tier)+".ja", ov.JA); err != nil {
+			return err
+		}
+		if err := validateTierLabelValue(string(tier)+".en", ov.EN); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateTierLabelValue(field, raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if utf8.RuneCountInString(trimmed) > MaxTierLabelRunes {
+		return &ValidationError{
+			Field:   field,
+			Message: fmt.Sprintf("must be at most %d characters", MaxTierLabelRunes),
+		}
+	}
+	for _, r := range trimmed {
+		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+			return &ValidationError{
+				Field:   field,
+				Message: "must not contain control or format characters",
+			}
+		}
+	}
+	return nil
 }
 
 // ResolveTierLabels merges admin display-label overrides onto DefaultTierLabels.
