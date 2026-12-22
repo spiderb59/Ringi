@@ -342,6 +342,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 
 	// Tier label overrides -> admin.tier_labels_updated.
 	tierRec := stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+		"version": 1,
 		"manager": map[string]any{"ja": "チーム長", "en": "Team Lead"},
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, tierRec, http.StatusOK, "admin update tier labels")

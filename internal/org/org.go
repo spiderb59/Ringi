@@ -56,6 +56,15 @@ type TierLabel struct {
 	EN string
 }
 
+// TierLabelsConflictError reports a stale optimistic-concurrency version on PUT /api/v1/admin/tier-labels.
+type TierLabelsConflictError struct {
+	CurrentVersion int
+}
+
+func (e *TierLabelsConflictError) Error() string {
+	return fmt.Sprintf("tier labels version conflict (current version: %d)", e.CurrentVersion)
+}
+
 // DefaultTierLabels returns a fresh copy of the default JA/EN display labels for every tier.
 func DefaultTierLabels() map[Tier]TierLabel {
 	return map[Tier]TierLabel{

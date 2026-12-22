@@ -722,11 +722,15 @@ export interface components {
             overridden: boolean;
         };
         TierLabelsResponse: {
+            /** @description Monotonic optimistic-concurrency version (starts at 1, increments on each successful PUT) */
+            version: number;
             employee: components["schemas"]["TierLabelState"];
             manager: components["schemas"]["TierLabelState"];
             department_head: components["schemas"]["TierLabelState"];
         };
         UpdateTierLabelsRequest: {
+            /** @description Expected current version returned by GET /api/v1/tier-labels */
+            version: number;
             employee?: components["schemas"]["TierLabelEntry"];
             manager?: components["schemas"]["TierLabelEntry"];
             department_head?: components["schemas"]["TierLabelEntry"];
@@ -1712,6 +1716,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
         };
     };

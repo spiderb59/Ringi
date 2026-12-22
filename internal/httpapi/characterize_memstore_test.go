@@ -666,13 +666,13 @@ func (h *characterizeMemStore) DeleteRole(_ context.Context, id, _ string) error
 	return nil
 }
 
-func (h *characterizeMemStore) GetTierLabelOverrides(_ context.Context) (map[org.Tier]org.TierLabel, error) {
-	return map[org.Tier]org.TierLabel{}, nil
+func (h *characterizeMemStore) GetTierLabelOverrides(_ context.Context) (map[org.Tier]org.TierLabel, int, error) {
+	return map[org.Tier]org.TierLabel{}, 1, nil
 }
 
-func (h *characterizeMemStore) SaveTierLabelOverrides(_ context.Context, overrides map[org.Tier]org.TierLabel, _ string) (map[org.Tier]org.TierLabel, error) {
+func (h *characterizeMemStore) SaveTierLabelOverrides(_ context.Context, overrides map[org.Tier]org.TierLabel, expectedVersion int, _ string) (map[org.Tier]org.TierLabel, int, error) {
 	if err := org.ValidateTierLabelOverrides(overrides); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return overrides, nil
+	return overrides, expectedVersion + 1, nil
 }

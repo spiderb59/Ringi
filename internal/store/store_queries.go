@@ -11,6 +11,8 @@ import (
 type storeQueries interface {
 	InsertAuditEvent(ctx context.Context, arg dbgen.InsertAuditEventParams) (dbgen.AuditEvent, error)
 	GetSystemMetaValue(ctx context.Context, key string) (string, error)
+	InsertSystemMetaIfAbsent(ctx context.Context, arg dbgen.InsertSystemMetaIfAbsentParams) error
+	GetSystemMetaValueForUpdate(ctx context.Context, key string) (string, error)
 	UpsertSystemMetaValue(ctx context.Context, arg dbgen.UpsertSystemMetaValueParams) (dbgen.SystemMetum, error)
 	DeleteSystemMetaValue(ctx context.Context, key string) (int64, error)
 

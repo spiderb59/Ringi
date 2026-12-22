@@ -564,6 +564,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
   /api/v1/admin/departments:
@@ -1435,9 +1437,13 @@ components:
           type: boolean
     TierLabelsResponse:
       type: object
-      required: [employee, manager, department_head]
+      required: [version, employee, manager, department_head]
       additionalProperties: false
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Monotonic optimistic-concurrency version (starts at 1, increments on each successful PUT)
         employee:
           $ref: "#/components/schemas/TierLabelState"
         manager:
@@ -1446,8 +1452,13 @@ components:
           $ref: "#/components/schemas/TierLabelState"
     UpdateTierLabelsRequest:
       type: object
+      required: [version]
       additionalProperties: false
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Expected current version returned by GET /api/v1/tier-labels
         employee:
           $ref: "#/components/schemas/TierLabelEntry"
         manager:

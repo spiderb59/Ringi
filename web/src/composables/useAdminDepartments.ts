@@ -191,6 +191,13 @@ export function useAdminDepartments() {
       const msg = errorMessage(err, 'admin.departments.tierLabelsError')
       tierLabelsError.value = msg
       toast.showError(msg)
+      if (err instanceof ApiClientError && err.status === 409) {
+        try {
+          tierLabels.value = await getActiveApiClient().getTierLabels()
+        } catch {
+          // Keep existing form state if reload fails transiently.
+        }
+      }
     } finally {
       savingTierLabels.value = false
     }

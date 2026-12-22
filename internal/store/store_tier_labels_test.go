@@ -22,12 +22,15 @@ func TestTierLabelOverrides_SaveLoadAndFallback(t *testing.T) {
 		t.Fatalf("default tier labels mismatch (-want +got):\n%s", diff)
 	}
 
-	// 2. Partial override saves trimmed persisted overrides under TierLabelsMetaKey and logs audit event.
-	persisted, err := orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
+	// 2. Partial override saves trimmed persisted overrides under TierLabelsMetaKey and increments version.
+	persisted, version, err := orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
 		org.TierManager: {JA: " マネージャー "},
-	}, "")
+	}, 1, "")
 	if err != nil {
 		t.Fatalf("SaveTierLabelOverrides() error = %v", err)
+	}
+	if version != 2 {
+		t.Fatalf("version = %d, want 2", version)
 	}
 	wantPersisted := map[org.Tier]org.TierLabel{
 		org.TierManager: {JA: "マネージャー", EN: ""},
@@ -38,9 +41,12 @@ func TestTierLabelOverrides_SaveLoadAndFallback(t *testing.T) {
 	if _, ok := db.meta[TierLabelsMetaKey]; !ok {
 		t.Fatalf("expected system_meta[%q] to be written", TierLabelsMetaKey)
 	}
-	loadedOverrides, err := orgSt.GetTierLabelOverrides(ctx)
+	loadedOverrides, loadedVersion, err := orgSt.GetTierLabelOverrides(ctx)
 	if err != nil {
 		t.Fatalf("GetTierLabelOverrides(after save) error = %v", err)
+	}
+	if loadedVersion != 2 {
+		t.Fatalf("loadedVersion = %d, want 2", loadedVersion)
 	}
 	if diff := cmp.Diff(wantPersisted, loadedOverrides); diff != "" {
 		t.Fatalf("reloaded overrides mismatch (-want +got):\n%s", diff)
@@ -53,19 +59,30 @@ func TestTierLabelOverrides_SaveLoadAndFallback(t *testing.T) {
 		t.Fatalf("resolved manager labels = %+v, want JA=マネージャー EN=Manager", loaded[org.TierManager])
 	}
 
-	// 3. Invalid override (unknown tier or control char) fails validation without mutating system_meta or audit log.
+	// 3. Stale version returns TierLabelsConflictError with no DB or audit write.
 	auditBefore := len(db.audits)
 	metaBefore := db.meta[TierLabelsMetaKey]
+	var conflictErr *org.TierLabelsConflictError
+	if _, _, err = orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
+		org.TierManager: {EN: "Stale"},
+	}, 1, ""); !errors.As(err, &conflictErr) || conflictErr.CurrentVersion != 2 {
+		t.Fatalf("stale SaveTierLabelOverrides() error = %v, want *org.TierLabelsConflictError(current=2)", err)
+	}
+	if len(db.audits) != auditBefore || db.meta[TierLabelsMetaKey] != metaBefore {
+		t.Fatalf("stale SaveTierLabelOverrides mutated state (audits %d->%d)", auditBefore, len(db.audits))
+	}
+
+	// 4. Invalid override (unknown tier or control char) fails validation without mutating system_meta or audit log.
 	var valErr *org.ValidationError
-	_, err = orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
+	_, _, err = orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
 		org.Tier("executive"): {JA: "役員", EN: "Executive"},
-	}, "")
+	}, 2, "")
 	if !errors.As(err, &valErr) {
 		t.Fatalf("SaveTierLabelOverrides(invalid tier) error = %v, want *org.ValidationError", err)
 	}
-	if _, err = orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
+	if _, _, err = orgSt.SaveTierLabelOverrides(ctx, map[org.Tier]org.TierLabel{
 		org.TierManager: {EN: "Bad\nLabel"},
-	}, ""); !errors.As(err, &valErr) {
+	}, 2, ""); !errors.As(err, &valErr) {
 		t.Fatalf("SaveTierLabelOverrides(newline) error = %v, want *org.ValidationError", err)
 	}
 	if len(db.audits) != auditBefore || db.meta[TierLabelsMetaKey] != metaBefore {

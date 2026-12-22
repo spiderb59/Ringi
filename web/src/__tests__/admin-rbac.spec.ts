@@ -165,6 +165,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       }
       if (url === '/api/v1/tier-labels' && method === 'GET') {
         return jsonResponse({
+          version: 1,
           employee: {
             label: { ja: '一般社員', en: 'Employee' },
             default: { ja: '一般社員', en: 'Employee' },
@@ -187,6 +188,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       }
       if (url === '/api/v1/admin/tier-labels' && method === 'PUT') {
         return jsonResponse({
+          version: (body.version ?? 1) + 1,
           employee: {
             label: {
               ja: body.employee?.ja || '一般社員',

@@ -379,6 +379,18 @@ func centralErrorHandler(c *echo.Context, err error) {
 		return
 	}
 
+	var tierConflictErr *org.TierLabelsConflictError
+	if errors.As(err, &tierConflictErr) {
+		_ = c.JSON(http.StatusConflict, map[string]any{
+			"error": map[string]any{
+				"code":            "conflict",
+				"message":         tierConflictErr.Error(),
+				"current_version": tierConflictErr.CurrentVersion,
+			},
+		})
+		return
+	}
+
 	code, errCode, msg, details, logInternal := mapDomainError(err)
 	if logInternal {
 		slog.ErrorContext(c.Request().Context(), "http internal error", slog.Any("err", err))

@@ -35,6 +35,36 @@ func (q *Queries) GetSystemMetaValue(ctx context.Context, key string) (string, e
 	return value, err
 }
 
+const getSystemMetaValueForUpdate = `-- name: GetSystemMetaValueForUpdate :one
+SELECT value
+FROM system_meta
+WHERE key = $1
+FOR UPDATE
+`
+
+func (q *Queries) GetSystemMetaValueForUpdate(ctx context.Context, key string) (string, error) {
+	row := q.db.QueryRow(ctx, getSystemMetaValueForUpdate, key)
+	var value string
+	err := row.Scan(&value)
+	return value, err
+}
+
+const insertSystemMetaIfAbsent = `-- name: InsertSystemMetaIfAbsent :exec
+INSERT INTO system_meta (key, value, updated_at)
+VALUES ($1, $2, now())
+ON CONFLICT (key) DO NOTHING
+`
+
+type InsertSystemMetaIfAbsentParams struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) InsertSystemMetaIfAbsent(ctx context.Context, arg InsertSystemMetaIfAbsentParams) error {
+	_, err := q.db.Exec(ctx, insertSystemMetaIfAbsent, arg.Key, arg.Value)
+	return err
+}
+
 const upsertSystemMetaValue = `-- name: UpsertSystemMetaValue :one
 INSERT INTO system_meta (
     key,

@@ -9,10 +9,10 @@ import (
 	"github.com/spiderb59/ringi/internal/org"
 )
 
-// TierLabelStore loads persisted department tier-label overrides and saves replacement overrides.
+// TierLabelStore loads persisted department tier-label overrides and saves replacement overrides with optimistic concurrency.
 type TierLabelStore interface {
-	GetTierLabelOverrides(ctx context.Context) (map[org.Tier]org.TierLabel, error)
-	SaveTierLabelOverrides(ctx context.Context, overrides map[org.Tier]org.TierLabel, actorID string) (map[org.Tier]org.TierLabel, error)
+	GetTierLabelOverrides(ctx context.Context) (map[org.Tier]org.TierLabel, int, error)
+	SaveTierLabelOverrides(ctx context.Context, overrides map[org.Tier]org.TierLabel, expectedVersion int, actorID string) (map[org.Tier]org.TierLabel, int, error)
 }
 
 type tierLabelEntryDTO struct {
@@ -27,12 +27,14 @@ type tierLabelStateDTO struct {
 }
 
 type tierLabelsResp struct {
+	Version        int               `json:"version"`
 	Employee       tierLabelStateDTO `json:"employee"`
 	Manager        tierLabelStateDTO `json:"manager"`
 	DepartmentHead tierLabelStateDTO `json:"department_head"`
 }
 
 type updateTierLabelsReq struct {
+	Version        int                `json:"version"`
 	Employee       *tierLabelEntryDTO `json:"employee"`
 	Manager        *tierLabelEntryDTO `json:"manager"`
 	DepartmentHead *tierLabelEntryDTO `json:"department_head"`
@@ -50,10 +52,11 @@ func toTierLabelState(tier org.Tier, defaults, resolved, overrides map[org.Tier]
 	}
 }
 
-func toTierLabelsResp(overrides map[org.Tier]org.TierLabel) tierLabelsResp {
+func toTierLabelsResp(overrides map[org.Tier]org.TierLabel, version int) tierLabelsResp {
 	defaults := org.DefaultTierLabels()
 	resolved := org.ResolveTierLabels(overrides)
 	return tierLabelsResp{
+		Version:        version,
 		Employee:       toTierLabelState(org.TierEmployee, defaults, resolved, overrides),
 		Manager:        toTierLabelState(org.TierManager, defaults, resolved, overrides),
 		DepartmentHead: toTierLabelState(org.TierDepartmentHead, defaults, resolved, overrides),
@@ -78,11 +81,11 @@ func (h *Handler) getTierLabels(c *echo.Context) error {
 	if h.TierLabels == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "tier labels unavailable")
 	}
-	overrides, err := h.TierLabels.GetTierLabelOverrides(c.Request().Context())
+	overrides, version, err := h.TierLabels.GetTierLabelOverrides(c.Request().Context())
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toTierLabelsResp(overrides))
+	return c.JSON(http.StatusOK, toTierLabelsResp(overrides, version))
 }
 
 func (h *Handler) updateTierLabels(c *echo.Context) error {
@@ -97,9 +100,12 @@ func (h *Handler) updateTierLabels(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
-	persisted, err := h.TierLabels.SaveTierLabelOverrides(c.Request().Context(), req.toOverrides(), p.UserID)
+	if req.Version < 1 {
+		return &ValidationError{Field: "version", Message: "must be >= 1"}
+	}
+	persisted, version, err := h.TierLabels.SaveTierLabelOverrides(c.Request().Context(), req.toOverrides(), req.Version, p.UserID)
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toTierLabelsResp(persisted))
+	return c.JSON(http.StatusOK, toTierLabelsResp(persisted, version))
 }

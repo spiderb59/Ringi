@@ -151,6 +151,18 @@ func (db *fakeStoreDB) GetSystemMetaValue(_ context.Context, key string) (string
 	return m.Value, nil
 }
 
+func (db *fakeStoreDB) InsertSystemMetaIfAbsent(_ context.Context, arg dbgen.InsertSystemMetaIfAbsentParams) error {
+	if _, ok := db.meta[arg.Key]; ok {
+		return nil
+	}
+	db.meta[arg.Key] = dbgen.SystemMetum{Key: arg.Key, Value: arg.Value, UpdatedAt: db.ts(db.now)}
+	return nil
+}
+
+func (db *fakeStoreDB) GetSystemMetaValueForUpdate(ctx context.Context, key string) (string, error) {
+	return db.GetSystemMetaValue(ctx, key)
+}
+
 func (db *fakeStoreDB) UpsertSystemMetaValue(_ context.Context, arg dbgen.UpsertSystemMetaValueParams) (dbgen.SystemMetum, error) {
 	if err := db.maybeFail("UpsertSystemMetaValue"); err != nil {
 		return dbgen.SystemMetum{}, err

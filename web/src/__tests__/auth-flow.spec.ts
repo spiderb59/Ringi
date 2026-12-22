@@ -139,6 +139,7 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     }),
     deleteDepartment: vi.fn(async () => undefined),
     getTierLabels: vi.fn(async () => ({
+      version: 1,
       employee: {
         label: { ja: '一般社員', en: 'Employee' },
         default: { ja: '一般社員', en: 'Employee' },

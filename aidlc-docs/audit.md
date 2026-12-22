@@ -434,3 +434,21 @@
   - `go test -race -count=1 -v ./...` → **`359` PASS** (`358` + `1`), **`0` FAIL**, **`0` SKIP**.
 - **Retried Commands**:
   - `make lint` / `go test -race`: matched argument order of `org.ParseListParams` in `org_users.go` and `*string` return of `org.ILIKEPattern` in `store_users.go`.
+
+## 2026-12-22T23:18+09:00 — `H4`: Optimistic Concurrency Version for Tier Labels (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:13:56+09:00`).
+- **Action** (versioned JSON envelope in `system_meta` key `org.tier_labels`; no new migration required):
+  - `internal/org/org.go`: added `TierLabelsConflictError { CurrentVersion int }`.
+  - `internal/store/queries/system_meta.sql` + regenerated `internal/store/dbgen/system_meta.sql.go`: added `InsertSystemMetaIfAbsent` and `GetSystemMetaValueForUpdate` (`FOR UPDATE`).
+  - `internal/store/store_queries.go` + `store_tier_labels.go`: stored `{"version": N, "overrides": {...}}` in `system_meta` (legacy unwrapped rows decode as `version: 1`); serialized concurrent writers inside `withTx` via `InsertSystemMetaIfAbsent` + `GetSystemMetaValueForUpdate`; stale `expectedVersion` returns `*org.TierLabelsConflictError` with zero DB/audit write; clearing all overrides persists incremented version + empty map so version is strictly monotonic.
+  - `internal/httpapi/org_tier_labels.go` + `server.go`: threaded `version` through `TierLabelStore`, `tierLabelsResp`, and `updateTierLabelsReq` (`< 1` → `422`); mapped `*org.TierLabelsConflictError` in `centralErrorHandler` to `409 Conflict` with `{"error":{"code":"conflict","message":"...","current_version":N}}`.
+  - `api/openapi.yaml` + regenerated `web/src/api/schema.d.ts`: required `version` (`minimum: 1`) on `TierLabelsResponse` and `UpdateTierLabelsRequest`; documented `409` on `PUT /api/v1/admin/tier-labels`.
+  - `web/src/components/admin/departments/TierLabelsForm.vue` + `web/src/composables/useAdminDepartments.ts`: included `version: props.tierLabels.version` in `PUT` payload; on `ApiClientError` `status === 409`, showed error toast and reloaded latest `getTierLabels()`.
+  - Updated stubs/tests (`handler_test.go`, `characterize_memstore_test.go`, `store_fake_db_test.go`, `store_tier_labels_test.go`, `audit_deactivation_postgres_test.go`, `org_admin_postgres_test.go`, `admin-rbac.spec.ts`, `auth-flow.spec.ts`, `tier-labels-and-confirms.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/tier_labels_concurrency_postgres_test.go` (`TestTierLabels_OptimisticConcurrencyPreventsLostUpdates`: concurrent read v1 → A saves v1→v2 `200` → stale B with v1 gets `409` with `current_version: 2`, zero extra audit rows, A's labels intact).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`360` PASS** (`359` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `api/openapi.yaml`: accidental multi-replacement of `"403": Forbidden` across 31 operations was reverted immediately via `git checkout -- api/openapi.yaml` and re-applied with exact surrounding context (2 edits only).
+  - `make lint`: `vue-tsc` flagged missing `version: 1` on `TierLabelsResponse` mocks in `web/src/__tests__/auth-flow.spec.ts` and `web/src/__tests__/tier-labels-and-confirms.spec.ts`; added `version: 1` to both and re-ran `make lint` → green.

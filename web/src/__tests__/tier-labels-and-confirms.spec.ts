@@ -24,6 +24,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const sampleTierLabels: TierLabelsResponse = {
+  version: 1,
   employee: {
     label: { ja: '一般社員', en: 'Employee' },
     default: { ja: '一般社員', en: 'Employee' },
@@ -130,6 +131,7 @@ describe('TierLabelsForm', () => {
     const wrapper = mount(TierLabelsForm, {
       props: {
         tierLabels: {
+          version: 1,
           employee: {
             label: { ja: '一般社員', en: 'Employee' },
             default: { ja: '一般社員', en: 'Employee' },
@@ -156,7 +158,7 @@ describe('TierLabelsForm', () => {
     await wrapper.find('[data-testid="tier-input-manager-en"]').setValue('Team Lead')
     await wrapper.find('[data-testid="tier-labels-form"]').trigger('submit')
 
-    expect(wrapper.emitted('save')).toEqual([[{ manager: { ja: '', en: 'Team Lead' } }]])
+    expect(wrapper.emitted('save')).toEqual([[{ version: 1, manager: { ja: '', en: 'Team Lead' } }]])
   })
 
   it('reset-to-default clears an overridden tier from the emitted payload', async () => {
@@ -173,7 +175,7 @@ describe('TierLabelsForm', () => {
     await wrapper.find('[data-testid="tier-reset-manager"]').trigger('click')
     await wrapper.find('[data-testid="tier-labels-form"]').trigger('submit')
 
-    expect(wrapper.emitted('save')).toEqual([[{}]])
+    expect(wrapper.emitted('save')).toEqual([[{ version: 1 }]])
   })
 })
 

@@ -90,6 +90,7 @@ func exerciseOrgAdminChecklist(
 
 	// PUT /api/v1/admin/tier-labels (override then verify round-trip)
 	rec = call(http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+		"version": 1,
 		"manager": map[string]any{"ja": "チームリーダー", "en": "Team Lead"},
 	})
 	requireStatus(t, rec, http.StatusOK, "PUT /admin/tier-labels")
@@ -438,6 +439,7 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 
 		// Admin PUT {manager} (only EN set -> JA falls back to default).
 		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"version": 1,
 			"manager": map[string]any{"ja": "", "en": "Team Lead"},
 		}, []*http.Cookie{adminCk}, adminHdr)
 		requireStatus(t, rec, http.StatusOK, "admin PUT manager tier label")
@@ -456,6 +458,7 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 
 		// REPLACE semantics: PUT {employee} clears manager override.
 		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"version":  2,
 			"employee": map[string]any{"ja": strings.Repeat("あ", 40), "en": "Staff"},
 		}, []*http.Cookie{adminCk}, adminHdr)
 		requireStatus(t, rec, http.StatusOK, "admin PUT employee (40 JP runes)")
@@ -469,6 +472,7 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 
 		// Both blank clears override.
 		rec = stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+			"version":  3,
 			"employee": map[string]any{"ja": "  ", "en": ""},
 		}, []*http.Cookie{adminCk}, adminHdr)
 		requireStatus(t, rec, http.StatusOK, "admin PUT clear employee")
@@ -480,9 +484,9 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 		// Validation 422 cases write NO audit row and NO stored change.
 		auditsBefore := len(queryAuditRowsByType(t, stack, "admin.tier_labels_updated"))
 		badPayloads := []map[string]any{
-			{"manager": map[string]any{"ja": strings.Repeat("あ", 41), "en": "Too Long"}},
-			{"manager": map[string]any{"en": "Bad\nLabel"}},
-			{"manager": map[string]any{"en": "Bad\u202eBidi"}},
+			{"version": 4, "manager": map[string]any{"ja": strings.Repeat("あ", 41), "en": "Too Long"}},
+			{"version": 4, "manager": map[string]any{"en": "Bad\nLabel"}},
+			{"version": 4, "manager": map[string]any{"en": "Bad\u202eBidi"}},
 		}
 		for _, body := range badPayloads {
 			bad := stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", body, []*http.Cookie{adminCk}, adminHdr)

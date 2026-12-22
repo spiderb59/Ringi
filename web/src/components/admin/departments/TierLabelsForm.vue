@@ -56,7 +56,9 @@ const isDirty = computed(() =>
 )
 
 function buildPayload(): UpdateTierLabelsRequest {
-  const payload: UpdateTierLabelsRequest = {}
+  const payload: UpdateTierLabelsRequest = {
+    version: props.tierLabels.version,
+  }
   for (const tier of tiers) {
     const def = props.tierLabels[tier].default
     const jaTrim = draft[tier].ja.trim()
