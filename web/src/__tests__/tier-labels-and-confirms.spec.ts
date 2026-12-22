@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
 import {
   createApiClient,
   type AdminDepartmentDetail,
@@ -9,7 +10,9 @@ import {
   type TierLabelsResponse,
 } from '../api/client'
 import TierLabelsForm from '../components/admin/departments/TierLabelsForm.vue'
+import UserForm from '../components/admin/users/UserForm.vue'
 import { i18n } from '../i18n'
+import { createAppRouter } from '../router'
 import { configureAuthStoreApiClient, useAuthStore } from '../stores/auth'
 import UsersView from '../views/admin/UsersView.vue'
 
@@ -180,7 +183,7 @@ describe('UsersView confirmations and autocomplete', () => {
     i18n.global.locale.value = 'en'
   })
 
-  function mountUsersView(mutatingCalls: string[]) {
+  async function mountUsersView(mutatingCalls: string[]) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = (init?.method ?? 'GET').toUpperCase()
@@ -201,6 +204,8 @@ describe('UsersView confirmations and autocomplete', () => {
       return jsonResponse({}, 404)
     })
 
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const auth = useAuthStore()
     auth.user = adminProfile
     auth.csrfToken = adminProfile.csrf_token
@@ -210,19 +215,36 @@ describe('UsersView confirmations and autocomplete', () => {
       createApiClient({ fetchImpl: fetchMock as typeof fetch, getCsrfToken: () => auth.csrfToken }),
     )
 
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/users')
+    await router.isReady()
+
     return mount(UsersView, {
       attachTo: document.body,
-      global: { plugins: [i18n] },
+      global: { plugins: [pinia, router, i18n] },
     })
   }
 
-  it('sets autocomplete=new-password on admin create-user password input', async () => {
-    const wrapper = mountUsersView([])
+  it('sets autocomplete=new-password and toggles visibility on admin create-user password input', async () => {
+    const wrapper = mount(UserForm, {
+      global: { plugins: [i18n] },
+      props: {
+        editingUser: null,
+        users: [],
+        departments: [sampleDept],
+        roles: [],
+        saving: false,
+        canManageUsers: true,
+        canManageRBAC: false,
+      },
+    })
     try {
-      await flushPromises()
-      expect(wrapper.find('[data-testid="user-input-password"]').attributes('autocomplete')).toBe(
-        'new-password',
-      )
+      const pwInput = wrapper.find('[data-testid="user-input-password"]')
+      expect(pwInput.attributes('autocomplete')).toBe('new-password')
+      expect(pwInput.attributes('type')).toBe('password')
+
+      await wrapper.find('[data-testid="user-toggle-password"]').trigger('click')
+      expect(pwInput.attributes('type')).toBe('text')
     } finally {
       wrapper.unmount()
     }
@@ -230,7 +252,7 @@ describe('UsersView confirmations and autocomplete', () => {
 
   it('requires confirmation and manages focus for revoke sessions', async () => {
     const mutatingCalls: string[] = []
-    const wrapper = mountUsersView(mutatingCalls)
+    const wrapper = await mountUsersView(mutatingCalls)
     try {
       await flushPromises()
 
@@ -238,10 +260,11 @@ describe('UsersView confirmations and autocomplete', () => {
       const confirmSelector = `[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`
       const cancelSelector = `[data-testid="user-cancel-revoke-sessions-${sampleUser.email}"]`
 
+      ;(wrapper.find(triggerSelector).element as HTMLButtonElement).focus()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(cancelSelector).element)
 
       await wrapper.find(cancelSelector).trigger('click')
       await flushPromises()
@@ -251,7 +274,7 @@ describe('UsersView confirmations and autocomplete', () => {
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(cancelSelector).element)
 
       await wrapper.find(confirmSelector).trigger('click')
       await flushPromises()
@@ -263,7 +286,7 @@ describe('UsersView confirmations and autocomplete', () => {
 
   it('requires confirmation and manages focus for reset passkeys', async () => {
     const mutatingCalls: string[] = []
-    const wrapper = mountUsersView(mutatingCalls)
+    const wrapper = await mountUsersView(mutatingCalls)
     try {
       await flushPromises()
 
@@ -271,10 +294,11 @@ describe('UsersView confirmations and autocomplete', () => {
       const confirmSelector = `[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`
       const cancelSelector = `[data-testid="user-cancel-reset-passkeys-${sampleUser.email}"]`
 
+      ;(wrapper.find(triggerSelector).element as HTMLButtonElement).focus()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(cancelSelector).element)
 
       await wrapper.find(cancelSelector).trigger('click')
       await flushPromises()
@@ -284,7 +308,7 @@ describe('UsersView confirmations and autocomplete', () => {
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(cancelSelector).element)
 
       await wrapper.find(confirmSelector).trigger('click')
       await flushPromises()

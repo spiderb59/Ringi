@@ -326,3 +326,21 @@
 - **Retried Commands**:
   - `make lint`: first run flagged `max-width: 899px` in `AuthenticatedShell.vue` via `validate-tokens.cjs`; changed to `max-width: 56.25em`.
   - `make lint`: next two runs failed `vue-tsc` in the new `app-shell.spec.ts` (`roles` is `string[]` and `passkey_count` is required on `AuthMeResponse`); fixed fixture typing and re-ran cleanly.
+
+## 2026-12-22T22:33+09:00 — `U2.1-C3`: Users List Pagination & Separate Create/Edit Pages (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:29:25+09:00`).
+- **Action** (zero Go/API changes; existing `data-testid` values preserved; new routes inherit permission guards):
+  - Added `--size-form-max` token to `web/src/styles/tokens.css`.
+  - Added shared presentational `web/src/components/ui/PaginationBar.vue` (`Showing X–Y of Z`, `10`/`20`/`50` page sizes, prev/next, windowed page buttons, `aria-current="page"`).
+  - Updated `web/src/composables/useAdminUsers.ts` with server-side `total`/`limit`/`offset`/`sort`, `loadPage`, `loadFormContext` (paginating forward if `total > 100` for deep-link edit), and `useToast()` feedback (replacing inline notice banners). Note: department/role dropdown option lookups request `limit: 100` (matching `MaxListLimit = 100`).
+  - Refactored `UsersView.vue` to list-only (`user-new-button`, URL query state, loading skeleton `aria-busy`, error Retry, empty CTA, `ConfirmDialog` modals for revoke/reset/deactivate), `UserFilterBar.vue` (300ms debounced search + clear button), `UserTable.vue` (sortable `email`/`name` headers with `aria-sort`, sticky header, compact single-line row actions), and `UserForm.vue` (required markers, inline field errors, password visibility toggle, `autocomplete="new-password"`, dirty tracking, sticky save/cancel bar).
+  - Added dedicated `web/src/views/admin/UserEditView.vue` (`/admin/users/new`, `/admin/users/:id/edit`) with breadcrumbs and `onBeforeRouteLeave` unsaved-changes guard modal; updated `web/src/router/index.ts` and `web/src/i18n/{en,ja}.json`.
+  - Updated Vitest (`admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts`) and E2E specs (`admin-users.spec.ts`, `auth.spec.ts`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-DNOxM1Cp.js`).
+  - `make qa-up && make qa-reset && make test-e2e` (after `auth.spec.ts` update) → `10 passed (9.1s)` across 5 parallel workers.
+- **Retried Commands**:
+  - `make lint`: first run flagged 4 hardcoded `rem` values via `validate-tokens.cjs`; replaced with `var(--space-8)` and `var(--size-form-max)`.
+  - `make lint`: second run failed 2 focus assertions in `tier-labels-and-confirms.spec.ts` because jsdom `.trigger('click')` does not move focus to the clicked button; added `.focus()` before click to match browser behavior.
+  - `make test-e2e`: first run failed 2 tests in `auth.spec.ts` waiting for inline `user-input-email` on `/admin/users`; updated `auth.spec.ts` to click `user-new-button` first and expect `toast-success`.

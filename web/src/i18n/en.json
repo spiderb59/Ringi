@@ -28,7 +28,23 @@
   "common": {
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
+    "clearFilters": "Clear filters",
+    "unsavedTitle": "Discard unsaved changes?",
+    "unsavedMessage": "You have unsaved changes on this form. Leave this page and discard them?",
+    "discardLeave": "Discard & leave",
+    "stayHere": "Stay",
+    "requiredHint": "* Required"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "summary": "Showing {start}-{end} of {total}",
+    "emptySummary": "Showing 0 results",
+    "perPage": "Rows per page",
+    "prev": "Prev",
+    "next": "Next"
   },
   "notFound": {
     "heading": "Page not found",
@@ -214,7 +230,30 @@
       "resetPasskeysButton": "Reset passkeys",
       "confirmResetPasskeysButton": "Confirm: remove all passkeys for {email}",
       "deactivateButton": "Deactivate",
-      "confirmDeactivateButton": "Confirm deactivate"
+      "confirmDeactivateButton": "Confirm deactivate",
+      "newButton": "New user",
+      "editTitle": "Edit user",
+      "backToList": "Back to users",
+      "notFound": "The requested user could not be found.",
+      "createdToast": "User created: {email}",
+      "updatedToast": "User updated: {email}",
+      "deactivatedToast": "User deactivated: {email}",
+      "confirmRevokeTitle": "Revoke active sessions?",
+      "confirmRevokeMessage": "All active sessions for {email} will be signed out immediately.",
+      "confirmResetTitle": "Reset registered passkeys?",
+      "confirmResetMessage": "All passkeys registered to {email} will be removed. They will need to use Email OTP to sign in.",
+      "confirmDeactivateTitle": "Deactivate user?",
+      "confirmDeactivateMessage": "Deactivating {email} immediately revokes their sessions and blocks future sign-ins.",
+      "sortEmailAsc": "Sort by email ascending",
+      "sortEmailDesc": "Sort by email descending",
+      "sortNameAsc": "Sort by name ascending",
+      "sortNameDesc": "Sort by name descending",
+      "emailRequired": "Enter a valid email address.",
+      "passwordMinLength": "Password must be at least 12 characters.",
+      "nameJaRequired": "Enter the Japanese display name.",
+      "nameEnRequired": "Enter the English display name.",
+      "departmentRequired": "Select a department.",
+      "actionsColumn": "Actions"
     },
     "roles": {
       "heading": "Roles & Permissions (RBAC)",

@@ -6,6 +6,7 @@ import TwoFactorView from '../views/TwoFactorView.vue'
 import AccountSecurityView from '../views/AccountSecurityView.vue'
 import DepartmentsView from '../views/admin/DepartmentsView.vue'
 import UsersView from '../views/admin/UsersView.vue'
+import UserEditView from '../views/admin/UserEditView.vue'
 import RolesView from '../views/admin/RolesView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
@@ -50,6 +51,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         path: '/admin/users',
         name: 'admin-users',
         component: UsersView,
+        meta: { permissions: ['users:manage', 'rbac:manage', 'users:manage_2fa'] },
+      },
+      {
+        path: '/admin/users/new',
+        name: 'admin-users-new',
+        component: UserEditView,
+        meta: { permissions: ['users:manage'] },
+      },
+      {
+        path: '/admin/users/:id/edit',
+        name: 'admin-users-edit',
+        component: UserEditView,
         meta: { permissions: ['users:manage', 'rbac:manage', 'users:manage_2fa'] },
       },
       {

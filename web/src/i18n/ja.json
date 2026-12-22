@@ -28,7 +28,23 @@
   "common": {
     "confirm": "確定",
     "cancel": "キャンセル",
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "showPassword": "表示",
+    "hidePassword": "隠す",
+    "clearFilters": "条件をクリア",
+    "unsavedTitle": "未保存の変更を破棄しますか？",
+    "unsavedMessage": "このフォームには未保存の変更があります。破棄してこのページから移動しますか？",
+    "discardLeave": "破棄して移動",
+    "stayHere": "このページに残る",
+    "requiredHint": "* 必須項目"
+  },
+  "pagination": {
+    "label": "ページネーション",
+    "summary": "{total} 件中 {start}–{end} 件を表示",
+    "emptySummary": "該当データなし（0 件）",
+    "perPage": "表示件数",
+    "prev": "前へ",
+    "next": "次へ"
   },
   "notFound": {
     "heading": "ページが見つかりません",
@@ -214,7 +230,30 @@
       "resetPasskeysButton": "パスキー初期化",
       "confirmResetPasskeysButton": "確定: {email} の全パスキーを削除",
       "deactivateButton": "無効化",
-      "confirmDeactivateButton": "無効化を確定"
+      "confirmDeactivateButton": "無効化を確定",
+      "newButton": "新規ユーザー作成",
+      "editTitle": "ユーザー編集",
+      "backToList": "ユーザー一覧に戻る",
+      "notFound": "指定されたユーザーが見つかりませんでした。",
+      "createdToast": "ユーザーを作成しました: {email}",
+      "updatedToast": "ユーザーを更新しました: {email}",
+      "deactivatedToast": "ユーザーを無効化しました: {email}",
+      "confirmRevokeTitle": "アクティブなセッションを強制ログアウトしますか？",
+      "confirmRevokeMessage": "{email} のすべてのログインセッションが即座に終了します。",
+      "confirmResetTitle": "登録済みパスキーをリセットしますか？",
+      "confirmResetMessage": "{email} に登録されたすべてのパスキーが削除されます。次回サインイン時はメール認証コードが必要です。",
+      "confirmDeactivateTitle": "ユーザーを無効化しますか？",
+      "confirmDeactivateMessage": "{email} を無効化すると、すべてのセッションが即座に終了しサインインできなくなります。",
+      "sortEmailAsc": "メールアドレス昇順で並べ替え",
+      "sortEmailDesc": "メールアドレス降順で並べ替え",
+      "sortNameAsc": "氏名昇順で並べ替え",
+      "sortNameDesc": "氏名降順で並べ替え",
+      "emailRequired": "有効なメールアドレスを入力してください。",
+      "passwordMinLength": "パスワードは12文字以上で入力してください。",
+      "nameJaRequired": "氏名（日本語）を入力してください。",
+      "nameEnRequired": "氏名（英語）を入力してください。",
+      "departmentRequired": "所属部署を選択してください。",
+      "actionsColumn": "操作"
     },
     "roles": {
       "heading": "ロール・権限管理 (RBAC)",

@@ -284,6 +284,8 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       return jsonResponse({}, 404)
     })
 
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const auth = useAuthStore()
     auth.user = adminProfile
     auth.csrfToken = adminProfile.csrf_token
@@ -293,10 +295,15 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       createApiClient({ fetchImpl: fetchMock as typeof fetch, getCsrfToken: () => auth.csrfToken }),
     )
 
-    const wrapper = mount(UsersView, { global: { plugins: [i18n] } })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/users')
+    await router.isReady()
+
+    const wrapper = mount(UsersView, { global: { plugins: [pinia, router, i18n] } })
     await flushPromises()
 
     expect(wrapper.find(`[data-testid="user-row-${sampleUser.email}"]`).exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pagination-bar"]').exists()).toBe(true)
 
     await wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`).trigger('click')
     await wrapper
