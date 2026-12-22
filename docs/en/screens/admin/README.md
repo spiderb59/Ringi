@@ -1,61 +1,101 @@
-# Admin Screen Designs — Ringi
+# Admin Screens — Engineering Specification
 
-## 1. Shipped Unit 2 Admin Screens
+> **Status**: Shipped (`U2` + `U2.1`) · **Architecture**: Left sidebar shell (`AuthenticatedShell.vue`), **list-only** landing pages with server-side pagination/search/sort (`URL` query synced), dedicated deep-linkable create/edit routes with breadcrumbs & unsaved-changes guards, queued toasts (`ToastRegion.vue`), and modal destructive confirmations (`ConfirmDialog.vue`).
 
-All admin routes are wrapped with `web/src/views/admin/` thin route views delegating API/state logic to composables (`useAdminDepartments`, `useAdminUsers`, `useAdminRoles`) and rendering presentational child components under `web/src/components/admin/`.
+## 1. Route & RBAC Permission Matrix
 
-### Departments & Tier Display Labels (`/admin/departments`)
-- **Departments CRUD** (`GET/POST /api/v1/admin/departments`, `GET/PUT/DELETE /api/v1/admin/departments/{departmentId}`):
-  - Lists active/inactive status, member count, and department head count (multiple department heads per department supported).
-  - Create/edit form supports optional primary section chief and primary department head selection from department members.
-  - Inline two-step delete confirmation; deleting a department with assigned members returns `409 Conflict` and displays the error banner.
-- **Tier Display Labels** (`TierLabelsForm.vue`):
-  - **Read**: `GET /api/v1/tier-labels` — available to **any authenticated user** (no permission, no CSRF). Returns `{ employee, manager, department_head }`, each with `{ label, default, overridden }`.
-  - **Update**: `PUT /api/v1/admin/tier-labels` — requires `departments:manage` + CSRF. Uses **full REPLACE semantics**: omitted tiers or tiers with both `ja` and `en` empty after trimming are cleared back to built-in defaults; a single empty language falls back per language.
-  - Validates `<= 40` runes and rejects Unicode control (`Cc`), format (`Cf`, e.g. `U+202E`, `U+200B`), and line/paragraph separator (`Zl`/`Zp`, `U+2028`, `U+2029`) characters before any DB write or audit event (`422`).
-  - Form displays defaults as helper text, a text-only `"Overridden"` badge, and per-tier `"Reset to default"` buttons with distinct `aria-label`s. Save emits only changed non-default languages so defaults are never frozen into overrides.
+All routes render inside `AuthenticatedShell.vue`. Unauthorized authenticated users are redirected to `/account/security`; anonymous users are redirected to `/login`.
 
-![Departments & Tier Labels Admin Screen](images/departments.png)
+| Route | Component | Required Permission (any of) | Mode |
+|---|---|---|---|
+| `/admin/departments` | `DepartmentsView.vue` | `departments:manage` | List-only (paginated) |
+| `/admin/departments/new` | `DepartmentEditView.vue` | `departments:manage` | Create form + breadcrumbs |
+| `/admin/departments/:id/edit` | `DepartmentEditView.vue` | `departments:manage` | Edit form + leader pickers |
+| `/admin/departments/tier-labels` | `TierLabelsView.vue` | `departments:manage` | Bilingual tier display overrides |
+| `/admin/users` | `UsersView.vue` | `users:manage`, `rbac:manage`, `users:manage_2fa` | List-only (paginated) |
+| `/admin/users/new` | `UserEditView.vue` | `users:manage` | Provision form + password toggle |
+| `/admin/users/:id/edit` | `UserEditView.vue` | `users:manage`, `rbac:manage`, `users:manage_2fa` | Edit profile & role assignments |
+| `/admin/roles` | `RolesView.vue` | `rbac:manage` | List-only (paginated + chips) |
+| `/admin/roles/new` | `RoleEditView.vue` | `rbac:manage` | Create + grouped permission matrix |
+| `/admin/roles/:id/edit` | `RoleEditView.vue` | `rbac:manage` | Edit + system-role code lock |
 
-### Users & Security Controls (`/admin/users`)
-- Filter bar (`search`, `department_id`, `department_tier`, `is_active`).
-- Provision / edit user (`POST /api/v1/admin/users`, `PUT /api/v1/admin/users/{userId}`) with `autocomplete="new-password"` on the create password input and `autocomplete="off"` on text inputs.
-- Role assignment checkboxes (`PUT /api/v1/admin/users/{userId}/roles`, guarded by `rbac:manage`).
-- Inline two-step confirmations with keyed template-ref focus management (focus moves to confirm on open, returns to trigger on cancel; zero API calls before confirm):
-  - **Revoke sessions** (`DELETE /api/v1/admin/users/{userId}/sessions`): signs user out on all devices.
-  - **Reset passkeys** (`DELETE /api/v1/admin/users/{userId}/passkeys`, `users:manage_2fa`): removes all registered passkeys.
-  - **Deactivate** (`DELETE /api/v1/admin/users/{userId}`): immediately kills live sessions and prevents fresh login (`409` protects the last active admin).
+## 2. Shared Interaction Contracts
 
-![Users Management Admin Screen](images/users.png)
+- **Server-side pagination & sorting**: `limit` (`10`/`20`/`50`, API max `100`), `offset`, `search` (300ms debounced), and whitelisted `sort` (`aria-sort`). All list state lives in the URL query string and resets to page 1 on filter/search/sort/page-size change. See [API Architecture](../../architecture/api.md).
+- **Feedback**: Mutations display top-right queued toasts (`toast-success` `aria-live="polite"`, `toast-error` `aria-live="assertive"`). Destructive actions confirm via `ConfirmDialog.vue` (focus trapped, Esc/backdrop dismiss, focus restored to trigger).
+- **Unsaved-changes guard**: All create/edit pages track form dirty state and guard navigation via `onBeforeRouteLeave` + `ConfirmDialog`.
+- **Designed states**: Loading skeleton (`aria-busy="true"`), error panel with Retry button, and empty state with contextual CTA (`Clear filters` or `New ...`).
 
-### Roles & Managed RBAC (`/admin/roles`)
-- Lists built-in system roles (`is_system` badge; delete button hidden and backend returns `409`) and custom roles with assigned user counts and permission codes.
-- Create / edit custom roles (`POST/PUT /api/v1/admin/rbac/roles`) with permission checkboxes loaded from `GET /api/v1/admin/rbac/permissions`.
-- Inline two-step delete confirmation for custom roles (`DELETE /api/v1/admin/rbac/roles/{roleId}`).
+## 3. Departments & Tier Labels
 
-![Roles & RBAC Admin Screen](images/roles.png)
+### 3.1 Departments List (`/admin/departments`)
 
-## 2. Permission Matrix (`web/src/router/index.ts`)
+- **API**: `GET /api/v1/admin/departments`, `DELETE /api/v1/admin/departments/{id}`.
+- **Sort whitelist**: `code`, `-code`, `name`, `-name` (tiebreaker `id ASC`).
+- **Delete safety**: Conflict errors (`409` when department has members) surface as an error toast.
+- **Key `data-testid`s**: `admin-departments-view`, `dept-new-button`, `tier-labels-button`, `depts-search-input`, `depts-sort-code`, `depts-sort-name`, `dept-row-<code>`, `dept-edit-<code>`, `dept-delete-<code>`, `pagination-bar`.
 
-| Route | Required Permission(s) | Unauthorized Authenticated Behavior |
-|---|---|---|
-| `/admin/departments` | `departments:manage` | Redirect to `/account/security`; nav link hidden |
-| `/admin/users` | `users:manage` \| `rbac:manage` \| `users:manage_2fa` | Redirect to `/account/security`; nav link hidden |
-| `/admin/roles` | `rbac:manage` | Redirect to `/account/security`; nav link hidden |
+![Departments List Screen](images/departments.png)
 
-Anonymous visits to any `/admin/*` route redirect to `/login`.
+### 3.2 Create / Edit Department (`/admin/departments/new`, `/admin/departments/:id/edit`)
 
-## 3. Gated System Dev Tools API Surface (`QA Foundation` → UI in `U7`)
+- **API**: `POST /api/v1/admin/departments`, `PUT /api/v1/admin/departments/{id}`, `GET /api/v1/users/directory`.
+- **Validation**: Required markers and inline field errors for `code`, `name_ja`, `name_en`. Leader pickers (`primary_section_chief_id`, `primary_department_head_id`) appear on edit and filter by exact tier within the department.
+- **Key `data-testid`s**: `admin-department-edit-view`, `department-form`, `dept-input-code`, `dept-input-name-ja`, `dept-input-name-en`, `dept-select-chief`, `dept-select-head`, `dept-submit`, `dept-cancel`.
 
-- `/api/v1/admin/dev-tools/testdata/*` (`POST /generate`, `GET /jobs/{jobId}`, `GET /batches`, `DELETE /batches/{batchId}`) requires both `TESTDATA_ENABLED=on` and the `admin` role.
-- When `TESTDATA_ENABLED` is off (default in dev and production), all dev-tools endpoints return `404 Not Found`.
+![Create Department Screen](images/department-new.png)
 
-## 4. Known Issues
+### 3.3 Hierarchy Tier Labels (`/admin/departments/tier-labels`)
 
-- **Tier-label lost updates**: `PUT /api/v1/admin/tier-labels` uses full-set REPLACE semantics with no optimistic concurrency / version token. If two admins concurrently edit different tiers, the later write overwrites the earlier change (last write wins).
-- **Best-effort audit writes**: Some audit paths are recorded outside larger cross-service transactions rather than strictly coupled to a single distributed transaction boundary.
-- **Separate `testdata` audit helper**: `internal/store/testdata_store.go`'s `insertAudit` calls `q.InsertAuditEvent` directly instead of routing through `insertAuditEntry` (`internal/store/store_audit.go`), so `testdata` job events do not inherit HTTP `reqid` context fallback.
+- **API**: `GET /api/v1/tier-labels` (authenticated read, fixed-catalog exemption), `PUT /api/v1/admin/tier-labels` (requires `departments:manage`, full-set **REPLACE** semantics).
+- **Behaviour**: Shows default values and `overridden` indicator; never freezes defaults into overrides on save; distinct `:aria-label` per reset button (`Reset to default: <tier>`); rejects control/format/line-separator characters and strings `> 40` runes (`422`).
+- **Key `data-testid`s**: `admin-tier-labels-view`, `tier-labels-form`, `tier-input-<tier>-{ja,en}`, `tier-reset-<tier>`, `tier-overridden-<tier>`, `tier-labels-submit`, `tier-labels-notice`.
 
-## 5. Upcoming Admin Screens (`U3`–`U7`)
+![Tier Labels Screen](images/tier-labels.png)
 
-- Request Types & Chain Builder (`U3`), Actionable System Manager Operational Dashboard, Audit Explorer, Embedded Bilingual Design Docs Viewer, and Dev Tools Panel (`U7`).
+## 4. User Management
+
+### 4.1 Users List (`/admin/users`)
+
+- **API**: `GET /api/v1/admin/users`, `DELETE /api/v1/admin/users/{id}/sessions`, `DELETE /api/v1/admin/users/{id}/passkeys`, `DELETE /api/v1/admin/users/{id}`.
+- **Filters**: Debounced `search`, `department_id`, `department_tier`, `status` (`active`/`inactive`), plus `Clear filters`.
+- **Sort whitelist**: `email`, `-email`, `name`, `-name` (tiebreaker `id ASC`).
+- **Modal confirmations**: Revoke sessions, reset passkeys, and deactivate user all open `ConfirmDialog` naming the target email and consequence.
+- **Note**: Department and role dropdown option lookups request `limit: 100` (matching `MaxListLimit`).
+- **Key `data-testid`s**: `admin-users-view`, `user-new-button`, `users-filter-search`, `users-filter-department`, `users-filter-tier`, `users-filter-status`, `users-filter-clear`, `users-sort-email`, `users-sort-name`, `user-row-<email>`, `user-edit-<email>`, `user-revoke-sessions-<email>`, `user-reset-passkeys-<email>`, `user-deactivate-<email>`, `pagination-bar`.
+
+![Users List Screen](images/users.png)
+
+### 4.2 Provision / Edit User (`/admin/users/new`, `/admin/users/:id/edit`)
+
+- **API**: `POST /api/v1/admin/users`, `PUT /api/v1/admin/users/{id}`, `PUT /api/v1/admin/users/{id}/roles`.
+- **UX**: `autocomplete="new-password"` and password visibility toggle (`Show`/`Hide`, `aria-pressed`) on create; role checkboxes gated by `rbac:manage`; `loadFormContext` paginates forward if `total > 100` so deep-link edits always resolve.
+- **Key `data-testid`s**: `admin-user-edit-view`, `user-form`, `user-input-email`, `user-input-password`, `user-toggle-password`, `user-input-name-ja`, `user-input-name-en`, `user-select-department`, `user-select-tier`, `user-role-checkbox-<code>`, `user-submit`, `user-cancel`.
+
+![Create User Screen](images/user-new.png)
+
+## 5. Roles & Permissions (RBAC)
+
+### 5.1 Roles List (`/admin/roles`)
+
+- **API**: `GET /api/v1/admin/rbac/roles`, `DELETE /api/v1/admin/rbac/roles/{id}`.
+- **Presentation**: Permission codes render as **chips/pills**; built-in system roles display a `System` badge and hide the Delete action; custom roles with assigned users (`user_count > 0`) disable Delete with an explanatory tooltip.
+- **Sort whitelist**: `code`, `-code`, `name`, `-name` (default `is_system DESC, code ASC, id ASC`).
+- **Key `data-testid`s**: `admin-roles-view`, `role-new-button`, `roles-search-input`, `roles-sort-code`, `roles-sort-name`, `role-row-<code>`, `role-edit-<code>`, `role-delete-<code>`, `pagination-bar`.
+
+![Roles List Screen](images/roles.png)
+
+### 5.2 Create / Edit Role & Grouped Permission Matrix (`/admin/roles/new`, `/admin/roles/:id/edit`)
+
+- **API**: `POST /api/v1/admin/rbac/roles`, `PUT /api/v1/admin/rbac/roles/{id}`, `GET /api/v1/admin/rbac/permissions` (fixed-catalog exemption, 16 permissions).
+- **Grouped Permission Matrix**: Permissions are grouped automatically by code prefix (`admin`, `audit`, `catalog`, `delegations`, `departments`, `jobs`, `rbac`, `requests`, `steps`, `users`). Each group has a select-all checkbox with live `indeterminate` state and selected count (`X/Y`). Top header displays total selected count and a live permission search box. System roles lock their `code` input on edit.
+- **Key `data-testid`s**: `admin-role-edit-view`, `role-form`, `role-input-code`, `role-input-name-ja`, `role-input-name-en`, `role-permission-matrix`, `role-perm-search`, `role-selected-count`, `role-perm-group-<prefix>`, `role-perm-group-toggle-<prefix>`, `role-perm-<code>`, `role-submit`, `role-cancel`.
+
+![Create Role & Permission Matrix Screen](images/role-new.png)
+
+## 6. Known Issues & Operational Notes
+
+- `PUT /api/v1/admin/tier-labels` uses full-set REPLACE without an optimistic concurrency version token (last write wins if two admins save simultaneously).
+- Dev-tools endpoints (`/api/v1/admin/dev-tools/testdata/*`) are registered only when `TESTDATA_ENABLED=on` (QA stack) and return `404` in Dev and Production.
+- Some non-critical audit writes remain best-effort; `internal/store/testdata_store.go` uses a dedicated `insertAudit` helper rather than `insertAuditEntry`.
+- Screenshots in this document are captured on a fresh `make qa-reset` seed (`QA` department, `admin@qa.local`, `applicant@qa.local`) so zero E2E leftovers appear.

@@ -282,10 +282,16 @@ onMounted(() => {
 }
 .view-header {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-4);
+}
+.view-header > div {
+  min-width: 0;
+}
+.view-header .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .view-header h1 {
   margin: 0 0 var(--space-1);

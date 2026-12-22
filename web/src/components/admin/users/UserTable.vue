@@ -130,45 +130,47 @@ function toggleSort(column: 'email' | 'name'): void {
                 {{ u.is_active ? t('admin.active') : t('admin.inactive') }}
               </span>
             </td>
-            <td class="row-actions">
-              <button
-                type="button"
-                class="btn btn-sm"
-                :data-testid="`user-edit-${u.email}`"
-                @click="emit('edit', u)"
-              >
-                {{ t('admin.edit') }}
-              </button>
-              <button
-                v-if="canManageUsers"
-                type="button"
-                class="btn btn-sm"
-                :disabled="busyUserId === u.id"
-                :data-testid="`user-revoke-sessions-${u.email}`"
-                @click="emit('revokeSessions', u)"
-              >
-                {{ t('admin.users.revokeSessionsButton') }}
-              </button>
-              <button
-                v-if="canManage2FA"
-                type="button"
-                class="btn btn-sm"
-                :disabled="busyUserId === u.id"
-                :data-testid="`user-reset-passkeys-${u.email}`"
-                @click="emit('resetPasskeys', u)"
-              >
-                {{ t('admin.users.resetPasskeysButton') }}
-              </button>
-              <button
-                v-if="canManageUsers && u.is_active"
-                type="button"
-                class="btn btn-sm btn-danger"
-                :disabled="busyUserId === u.id"
-                :data-testid="`user-deactivate-${u.email}`"
-                @click="emit('deactivate', u)"
-              >
-                {{ t('admin.users.deactivateButton') }}
-              </button>
+            <td class="actions-cell">
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  :data-testid="`user-edit-${u.email}`"
+                  @click="emit('edit', u)"
+                >
+                  {{ t('admin.edit') }}
+                </button>
+                <button
+                  v-if="canManageUsers"
+                  type="button"
+                  class="btn btn-sm"
+                  :disabled="busyUserId === u.id"
+                  :data-testid="`user-revoke-sessions-${u.email}`"
+                  @click="emit('revokeSessions', u)"
+                >
+                  {{ t('admin.users.revokeSessionsButton') }}
+                </button>
+                <button
+                  v-if="canManage2FA"
+                  type="button"
+                  class="btn btn-sm"
+                  :disabled="busyUserId === u.id"
+                  :data-testid="`user-reset-passkeys-${u.email}`"
+                  @click="emit('resetPasskeys', u)"
+                >
+                  {{ t('admin.users.resetPasskeysButton') }}
+                </button>
+                <button
+                  v-if="canManageUsers && u.is_active"
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  :disabled="busyUserId === u.id"
+                  :data-testid="`user-deactivate-${u.email}`"
+                  @click="emit('deactivate', u)"
+                >
+                  {{ t('admin.users.deactivateButton') }}
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>

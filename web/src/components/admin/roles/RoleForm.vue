@@ -400,12 +400,10 @@ function handleSubmit(): void {
   color: var(--color-text-primary);
 }
 .sticky-actions {
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding-top: var(--space-3);
+  padding-top: var(--space-4);
   background: var(--card-bg);
   border-top: 1px solid var(--card-border);
 }

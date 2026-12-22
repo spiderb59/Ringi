@@ -359,3 +359,18 @@
   - `cd web && npm run build` → clean production build (`dist/assets/index-DsLEPuS3.js`).
   - `make qa-up && make qa-reset && make test-e2e && make test-e2e` → Run 1 **`10 passed (8.8s)`**, Run 2 **`10 passed (8.9s)`** across 5 parallel workers.
 - **Retried Commands**: none (first run green).
+
+## 2026-12-22T22:45+09:00 — `U2.1-C5`: Bilingual Engineering Docs & Fresh-Seed Screenshots (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"contunue and for the screen deocs create ait as a professiinal enginner document with screenshrot"* (`2026-12-22T22:39:46+09:00`).
+- **Action** (complete `U2.1` documentation, 20 fresh-seed bilingual screenshots, and 3 small visual polish fixes spotted during screenshot review):
+  - Added `docs/{en,jp}/architecture/api.md` documenting contract-first governance, auth/CSRF/request-ID headers, the mandatory server-side list standard (`limit`, `offset`, `search`, whitelisted `sort`, `total`/`limit`/`offset`), and fixed-catalog exemptions (`getTierLabels`, `listPermissions`).
+  - Updated `docs/{en,jp}/database/schema.md` through `00003_auth_org_rbac.sql` with complete ER diagram and constraint notes.
+  - Updated `docs/{en,jp}/architecture/system-architecture.md` with `CenteredAuthShell` / `AuthenticatedShell` separation, feedback primitives, and composable layering.
+  - Rewrote `docs/{en,jp}/screens/{user,admin}/README.md` as professional engineering specifications (route tables, RBAC matrix, state diagrams, interaction contracts, accessibility/security invariants, known issues, `data-testid` lists, and embedded screenshots).
+  - Reset QA DB (`make qa-reset`) and captured 20 fresh-seed screenshots (`10` EN + `10` JP at `1280×800`, full-page): `login`, `two-factor-email`, `account-security`, `departments`, `department-new`, `tier-labels`, `users`, `user-new`, `roles`, and `role-new`.
+  - Fixed 3 visual polish defects spotted during screenshot review: right-aligned header CTAs on `UsersView.vue`/`DepartmentsView.vue`, `<div class="row-actions">` inside `<td>` on `RoleTable.vue`/`UserTable.vue` for crisp full-width row borders, and non-overlapping static bottom action bar on `RoleForm.vue`.
+  - Marked `U2.1` complete in `aidlc-docs/aidlc-state.md` (clearing the `U2` merge block).
+- **Verification**:
+  - `make lint` → `0 issues.` (`docs/en` ↔ `docs/jp` exact parity diff, `0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `make test-e2e` → **`10 passed (8.5s)`** across 5 parallel workers.
+- **Retried Commands**: none (first run green).

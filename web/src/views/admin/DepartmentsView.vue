@@ -254,10 +254,12 @@ onMounted(() => {
 }
 .view-header {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-4);
+}
+.view-header > div {
+  min-width: 0;
 }
 .view-header h1 {
   margin: 0 0 var(--space-1);
@@ -272,7 +274,8 @@ onMounted(() => {
 }
 .header-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: var(--space-2);
 }
 .panel {

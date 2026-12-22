@@ -1,0 +1,55 @@
+# API Architecture & List Standard — Ringi
+
+## 1. Contract-First Governance
+
+- The single source of truth is `api/openapi.yaml` (OpenAPI 3.1.0), served live by every running backend binary at `GET /api/openapi.yaml`.
+- TypeScript types are generated into `web/src/api/schema.d.ts` via `make gen-api` and verified for zero drift in CI.
+- Dev Swagger UI runs at `http://localhost:8081` and serves both Dev (`:8080`) and QA (`:8090`).
+
+## 2. Authentication, CSRF & Request Correlation
+
+| Mechanism | Name | Behaviour |
+|---|---|---|
+| Session cookie | `ringi_session` | `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` outside local dev/QA. |
+| Pre-auth 2FA cookie | `ringi_2fa_pending` | Short-lived challenge cookie issued after password verification. |
+| CSRF synchronizer | `X-CSRF-Token` | Required on all mutating authenticated requests; delivered in-memory via `GET /api/v1/auth/me` (never stored in `localStorage`/`sessionStorage`). |
+| Request correlation | `X-Request-Id` | Canonical lowercase UUID v4 (`internal/reqid`), generated before `Recover()`, echoed on every response, logged by `slog`, and stored in `audit_events.request_id`. |
+
+## 3. Mandatory Server-Side List Standard
+
+Every growing list endpoint (Users, Departments, Roles, and all future units such as Requests, Delegations, Audit Events, and Jobs) implements **server-side pagination, search, and whitelisted sorting** from day one (`internal/org/list_query.go` + SQL `COUNT(*)` + `LIMIT`/`OFFSET`):
+
+### Query Parameters
+
+| Parameter | Type | Default | Constraints |
+|---|---|---|---|
+| `limit` | integer | `20` | `1..100` (out-of-range or non-integer → `422 Unprocessable Entity`) |
+| `offset` | integer | `0` | `>= 0` (negative or non-integer → `422 Unprocessable Entity`) |
+| `search` | string | `""` | Trimmed, max `100` Unicode runes; SQL `ILIKE ... ESCAPE '\'` escaping `%`, `_`, `\` |
+| `sort` | string | endpoint default | Strict whitelist per resource; prefix `-` for descending (unknown → `422 Unprocessable Entity`) |
+
+### Response Envelope
+
+Each paginated endpoint preserves its resource array key alongside required pagination metadata:
+
+```json
+{
+  "users": [],
+  "total": 25,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+| Endpoint | Array Key | Whitelisted `sort` Values | Tiebreaker |
+|---|---|---|---|
+| `GET /api/v1/admin/users` | `users` | `email`, `-email`, `name`, `-name` (default `email`) | `id ASC` |
+| `GET /api/v1/admin/departments` | `departments` | `code`, `-code`, `name`, `-name` (default `code`) | `id ASC` |
+| `GET /api/v1/admin/rbac/roles` | `roles` | `code`, `-code`, `name`, `-name` (default `is_system DESC, code ASC`) | `id ASC` |
+
+### Fixed-Catalog Exemptions
+
+Only bounded, code-defined catalogs are exempt from pagination (explicitly documented in `api/openapi.yaml`):
+
+- `GET /api/v1/tier-labels` (3 fixed hierarchy tiers: `employee`, `manager`, `department_head`).
+- `GET /api/v1/admin/rbac/permissions` (16 closed permission codes).

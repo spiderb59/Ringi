@@ -98,30 +98,32 @@ function toggleSort(column: 'code' | 'name'): void {
                 </span>
               </div>
             </td>
-            <td class="row-actions">
-              <button
-                type="button"
-                class="btn btn-sm"
-                :data-testid="`role-edit-${role.code}`"
-                @click="emit('edit', role)"
-              >
-                {{ t('admin.edit') }}
-              </button>
-              <button
-                v-if="!role.is_system"
-                type="button"
-                class="btn btn-sm btn-danger"
-                :disabled="deletingId === role.id || role.user_count > 0"
-                :title="
-                  role.user_count > 0
-                    ? t('admin.roles.assignedDeleteBlocked', { count: role.user_count })
-                    : undefined
-                "
-                :data-testid="`role-delete-${role.code}`"
-                @click="emit('delete', role)"
-              >
-                {{ t('admin.delete') }}
-              </button>
+            <td class="actions-cell">
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  :data-testid="`role-edit-${role.code}`"
+                  @click="emit('edit', role)"
+                >
+                  {{ t('admin.edit') }}
+                </button>
+                <button
+                  v-if="!role.is_system"
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  :disabled="deletingId === role.id || role.user_count > 0"
+                  :title="
+                    role.user_count > 0
+                      ? t('admin.roles.assignedDeleteBlocked', { count: role.user_count })
+                      : undefined
+                  "
+                  :data-testid="`role-delete-${role.code}`"
+                  @click="emit('delete', role)"
+                >
+                  {{ t('admin.delete') }}
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>

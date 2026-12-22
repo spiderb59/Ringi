@@ -1,47 +1,67 @@
-# User Screen Designs — Ringi
+# User Screens — Engineering Specification
 
-## 1. Root Shell & Backend-Truth QA Banner
+> **Status**: Shipped (`U2` + `U2.1`) · **Stack**: Vue 3 (`<script setup lang="ts">`), Pinia, Vue Router, `vue-i18n` (`ja` default, `en` secondary), 3-layer CSS design tokens.
 
-- **QA Environment Banner (`ADR-016`)**:
-  - Driven exclusively by `GET /api/v1/meta` (`environment === "qa"`), never by a frontend build flag.
-  - Renders a full-width top vermillion landmark bar (`data-testid="qa-banner"`) with warning glyph and `"QA ENVIRONMENT"` label (never colour alone), and appends `" (QA)"` to `document.title`.
-  - Absent when connected to `development` or `production`.
-- **Navigation & Locale**:
-  - `JA` / `EN` locale switcher (`data-testid="locale-toggle"`) persists preference via `PUT /api/v1/auth/me/preferences` when authenticated.
-  - Primary nav shows `Account & Security` to all authenticated users and shows `Departments`, `Users`, and `Roles & RBAC` only when the user holds the matching permission.
+## 1. Shell & Route Architecture
 
-## 2. Two-Stage Sign-In (`/login`)
+| Route | Name | Shell | Auth Phase | Purpose |
+|---|---|---|---|---|
+| `/login` | `login` | `CenteredAuthShell` (no sidebar) | `anonymous` | Stage 1 email + password verification. |
+| `/login/2fa` | `two-factor` | `CenteredAuthShell` (no sidebar) | `preauth` | Stage 2 mandatory 2FA (Email OTP or WebAuthn Passkey). |
+| `/account/security` | `account-security` | `AuthenticatedShell` (left sidebar) | `authenticated` | Profile summary, passkey CRUD, password change. |
+| `/:pathMatch(.*)*` | `not-found` | `AuthenticatedShell` / redirect | `authenticated` | Proper 404 page for unknown authenticated paths. |
 
-- Collects corporate email (`#login-email`) and password (`#login-password`) and submits `POST /api/v1/auth/login`.
-- On success (`200`), transitions the in-memory Pinia auth store to `preauth` (`ringi_2fa_pending` `httpOnly` cookie) and routes strictly to `/login/2fa`. No authenticated content renders before 2FA completes.
-- Invalid credentials display a non-enumerating error inside `data-testid="login-error"`.
+### Route-Guard State Machine
 
-![Sign-In Screen](images/login.png)
+```mermaid
+stateDiagram-v2
+    [*] --> Anonymous
+    Anonymous --> PreAuth: POST /api/v1/auth/login (200)
+    PreAuth --> Authenticated: POST /api/v1/auth/2fa/email/verify OR /passkey/finish (200)
+    PreAuth --> Anonymous: Sign in with different account / expired challenge
+    Authenticated --> Anonymous: POST /api/v1/auth/logout (204) OR 401
+```
 
-## 3. Mandatory Two-Factor Verification (`/login/2fa`)
+## 2. Screen Specifications
 
-- **Email OTP Tab (`data-testid="mode-email-otp"`)**:
-  - Accepts a 6-digit numeric code (`data-testid="otp-input"`, `inputmode="numeric"`, `autocomplete="one-time-code"`) and submits `POST /api/v1/auth/2fa/email/verify`.
-  - Includes resend button (`data-testid="resend-otp-button"`, `POST /api/v1/auth/2fa/email/resend`) respecting the 60-second cooldown (`429`).
-  - Rejected codes surface `data-testid="two-factor-error"` without exposing account details; a valid retry succeeds.
-- **Passkey Tab (`data-testid="mode-passkey"`)**:
-  - Uses the browser WebAuthn API (`navigator.credentials.get`) via `POST /api/v1/auth/2fa/passkey/begin` and `POST /api/v1/auth/2fa/passkey/finish`.
-  - Users can switch freely between Email OTP and Passkey or return to `/login` (`data-testid="back-to-login"`).
+### 2.1 Sign In (`/login`)
 
-![Two-Factor Verification (Email OTP)](images/two-factor-email.png)
+- **Component**: `web/src/views/LoginView.vue` inside `CenteredAuthShell.vue`.
+- **API**: `POST /api/v1/auth/login` → sets short-lived `ringi_2fa_pending` `HttpOnly` cookie and transitions Pinia auth store to `preauth`.
+- **Security & UX**:
+  - Generic error message on `401` (prevents account enumeration).
+  - Never renders any authenticated content prior to completing 2FA.
+  - Full-width vermillion `QA ENVIRONMENT` banner renders above the shell when `GET /api/v1/meta` reports `environment === "qa"`.
+- **Key `data-testid`s**: `login-shell`, `login-email`, `login-password`, `login-submit`, `locale-toggle`, `qa-banner`.
 
-## 4. Account & Security (`/account/security`)
+![Sign In Screen](images/login.png)
 
-- Displays the authenticated profile (`department`, `tier`, `auth_method`, assigned roles) from `GET /api/v1/auth/me` (CSRF token held strictly in memory — never `localStorage` or `sessionStorage`).
-- **Self-Service Passkeys**:
-  - List enrolled passkeys (`GET /api/v1/auth/me/passkeys`), register a new passkey (`POST .../begin` + `.../finish`), rename (`PUT .../{passkeyId}`), and delete with confirmation (`DELETE .../{passkeyId}`).
-- **Password Change**:
-  - Submits `PUT /api/v1/auth/me/password`, immediately revoking every other active session while keeping the current session signed in.
+### 2.2 Mandatory Two-Factor Verification (`/login/2fa`)
+
+- **Component**: `web/src/views/TwoFactorView.vue` inside `CenteredAuthShell.vue`.
+- **Modes** (user can switch freely):
+  - **Email OTP**: `POST /api/v1/auth/2fa/email/verify` (6-digit numeric code, 5-minute TTL, 5-attempt lockout) and `POST /api/v1/auth/2fa/email/resend` (60-second cooldown).
+  - **Passkey (WebAuthn)**: `POST /api/v1/auth/2fa/passkey/begin` → native `navigator.credentials.get` → `POST /api/v1/auth/2fa/passkey/finish`.
+- **On success**: Server issues `ringi_session` `HttpOnly` cookie; SPA calls `GET /api/v1/auth/me` to hydrate user profile, permissions, and in-memory `X-CSRF-Token`.
+- **Key `data-testid`s**: `two-factor-view`, `mode-email`, `mode-passkey`, `otp-input`, `verify-otp-submit`, `resend-otp-button`, `two-factor-error`, `use-passkey-button`.
+
+![Two-Factor Email OTP Screen](images/two-factor-email.png)
+
+### 2.3 Account & Security (`/account/security`)
+
+- **Component**: `web/src/views/AccountSecurityView.vue` + `useAccountSecurity.ts` inside `AuthenticatedShell.vue`.
+- **Shell features**: Left sidebar (`Account` section + permission-gated `Administration` section; non-admins see zero admin links), footer email / language toggle / sign-out / compact status line, skip-to-content link, mobile drawer collapse below `56.25em` (`nav-toggle`).
+- **Capabilities**:
+  - **Profile summary**: Email, localized display name, department, hierarchy tier, current session 2FA method, assigned roles.
+  - **Passkey management**: List (`GET /api/v1/auth/me/passkeys`), register (`POST .../begin` + `.../finish` via WebAuthn), rename (`PUT .../{id}`), delete (`DELETE .../{id}` with two-step confirm).
+  - **Change password**: `PUT /api/v1/auth/me/password` (12+ chars; revokes all other active sessions while keeping the current session signed in).
+- **Key `data-testid`s**: `account-security-view`, `app-sidebar`, `nav-account-security`, `new-passkey-label`, `register-passkey-button`, `passkey-list`, `passkey-notice`, `signout-button`.
 
 ![Account & Security Screen](images/account-security.png)
 
-## 5. Unauthorized & Redirect Behaviour
+## 3. Accessibility & Security Invariants
 
-- Anonymous visits to protected routes (including `/admin/*`) redirect to `/login` (`login-shell`).
-- Authenticated users in `preauth` state are confined to `/login/2fa`.
-- Authenticated users without required admin permissions are redirected away from `/admin/*` to `/account/security`.
+- CSRF token and auth state live strictly in Pinia memory (never `localStorage` or `sessionStorage`).
+- All labels bound to inputs; `autocomplete` set explicitly; errors announced in `aria-live` regions.
+- All colors, spacing, and typography bind to CSS design tokens (`npm run lint:tokens`: `0` violations).
+- Identical `ja`/`en` translation keys enforced by `tokens-i18n.spec.ts`.
