@@ -156,8 +156,9 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	e.HTTPErrorHandler = centralErrorHandler
 
 	// Strict middleware order per go-http-production: request-id -> recover -> logging -> timeout.
-	// Request ID sits before Recover so 401/404/5xx, timeouts, and recovered panics all carry X-Request-Id.
+	// Request ID and security headers sit before Recover so 401/404/5xx, timeouts, and recovered panics carry them.
 	e.Use(requestIDMiddleware())
+	e.Use(securityHeadersMiddleware())
 	e.Use(middleware.Recover())
 	e.Use(requestLoggerMiddleware())
 	e.Use(middleware.ContextTimeout(cfg.RequestTimeout))

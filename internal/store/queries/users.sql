@@ -26,12 +26,6 @@ SELECT id, email, password_hash, display_name_ja, display_name_en, department_id
 FROM users
 WHERE lower(email) = lower($1);
 
--- name: ListUsersDirectory :many
-SELECT id, display_name_ja, display_name_en, department_id, department_tier
-FROM users
-WHERE is_active = true
-ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC;
-
 -- name: CountUsersDirectory :one
 SELECT count(*)
 FROM users

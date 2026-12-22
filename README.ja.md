@@ -77,7 +77,7 @@ make test-e2e
 - [x] **Bootstrap** — 空リポジトリ作成、MIT `LICENSE`、`.gitignore`、計画版 `README.md` / `README.ja.md` を `main` に配置。
 - [x] **U0** — Inception パック（ペルソナ、ユーザーストーリー、受入基準、非機能要件、アーキテクチャ概要、エンティティモデル案、v1 スコープ境界）。著者承認までハードストップ。
 - [x] **U1** — スキャフォールド ＋ QA 基盤（`U1-QA`）：`go-project-layout` 準拠構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド＋Playwright スモーク）、`docker-compose`（Dev ＋ 分離された `ringi-qa` スタック）、バックエンド駆動 QA バナー付き埋め込み SPA スケルトン、`goose` + `sqlc` Walking Skeleton、ジャーニーテストデータ生成エンジン＋台帳。
-- [ ] **U2** — 認証、ユーザー、ロール、管理者向けユーザー管理。
+- [x] **U2** — 認証、必須 2FA（Mailpit OTP ＋ WebAuthn パスキー）、複数部門ユーザー、管理可能な RBAC、および `U2.1` 管理画面 UX 基盤（サイドバー構成・ページネーション・専用ページ化・マージ前ハードニング）。
 - [ ] **U3** — 申請種別＋承認ルート設定（管理画面）、データとしての金額しきい値ルール。
 - [ ] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻しサービス（単体テスト済）＋ HTTP API ハンドラ。
 - [ ] **U5** — 主要 2 画面：承認待ちダッシュボード、自分の申請一覧＋申請詳細タイムライン＋コメント。
@@ -89,7 +89,7 @@ make test-e2e
 
 ## ステータス
 
-Status: Unit 1 (Scaffold + QA Foundation) complete on `unit/1-scaffold` — ready for PR review. Next: Unit 2.（Unit 1 スキャフォールド＋QA 基盤完了 — 次フェーズ：Unit 2 認証・2FA・ユーザー・RBAC）
+Status: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC) + `U2.1` (Admin UX Foundation & pre-merge hardening) complete on `unit/2-auth-2fa-users-rbac` — Draft PR #4 held for author review. Next: Unit 3.（Unit 2 認証・2FA・ユーザー・RBAC および U2.1 管理画面 UX 基盤完了 — 次フェーズ：Unit 3 申請種別＋承認ルート設定）
 
 ## 著者について
 

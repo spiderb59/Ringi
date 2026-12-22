@@ -452,3 +452,20 @@
 - **Retried Commands**:
   - `api/openapi.yaml`: accidental multi-replacement of `"403": Forbidden` across 31 operations was reverted immediately via `git checkout -- api/openapi.yaml` and re-applied with exact surrounding context (2 edits only).
   - `make lint`: `vue-tsc` flagged missing `version: 1` on `TierLabelsResponse` mocks in `web/src/__tests__/auth-flow.spec.ts` and `web/src/__tests__/tier-labels-and-confirms.spec.ts`; added `version: 1` to both and re-ran `make lint` → green.
+
+## 2026-12-22T23:23+09:00 — `H5`: Cleanup Bundle (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:19:23+09:00`).
+- **Action**:
+  - **Dead SQL query removed**: dropped unused `ListUsersDirectory` from `internal/store/queries/users.sql`, `internal/store/store_queries.go`, `internal/store/store_fake_db_org_test.go`, and regenerated `internal/store/dbgen/users.sql.go` via `make sqlc`. Kept `ListAdminUsers` because `cmd/ringi/qa_seed.go` and `cmd/ringi/qa_seed_postgres_test.go` actively call it.
+  - **Split `UserForm.vue`**: extracted `web/src/components/admin/users/UserCredentialsSection.vue` and `web/src/components/admin/users/UserOrgRolesSection.vue`, keeping `UserForm.vue` as the thin form wrapper with identical props, emits, validation, dirty tracking, and `data-testid` values.
+  - **`PaginationBar.vue` unit tests**: added `web/src/__tests__/pagination-bar.spec.ts` (4 tests: first page, last page, empty total, page-size change, `aria-current`, prev/next disabled).
+  - **Bilingual README parity**: updated `README.md` and `README.ja.md` roadmap checkbox (`U2` + `U2.1` complete) and status section.
+  - **CI Vitest deduplication**: updated `.github/workflows/ci.yml` `test` job to drop `setup-node` / `npm ci` and run `make test-endpoint` only so Vitest runs once in the `frontend` job (local `make lint` and `make test-unit` unchanged).
+  - **Security headers middleware**: added `internal/httpapi/security_headers.go` (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`; CSP deferral to Unit 9 documented) registered right after `requestIDMiddleware()` in `internal/httpapi/server.go`, plus `internal/httpapi/security_headers_test.go`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `go test -race -count=1 -v ./...` → **`364` PASS** (`360` + `4`), **`0` FAIL**, **`0` SKIP**.
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (7.4s)`**.
+- **Retried Commands**:
+  - `make lint`: first run failed `go vet` on `stubMetaStore` in `security_headers_test.go` (changed to `package httpapi_test` using `fakeMetaStore{}`); second run failed `vue-tsc` on `createAppI18n` import in `pagination-bar.spec.ts` (used `createI18n` from `vue-i18n`) and `canManageRBAC` prop casing in `UserOrgRolesSection.vue` (renamed to `canManageRbac`); third run passed cleanly.
+  - `make test-e2e`: first run after `make qa-up` (without reset) failed 2 tests (`admin-roles`, `admin-users`) because the persisted QA DB still had `admin@qa.local` toggled to `en` locale from the earlier screenshot run, showing English names instead of JA; re-ran with `make qa-reset && make test-e2e` → `10 passed (7.4s)`.

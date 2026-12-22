@@ -211,22 +211,6 @@ func (db *fakeStoreDB) ListActiveDepartmentHeads(_ context.Context) ([]dbgen.Lis
 	return out, nil
 }
 
-func (db *fakeStoreDB) ListUsersDirectory(_ context.Context) ([]dbgen.ListUsersDirectoryRow, error) {
-	var out []dbgen.ListUsersDirectoryRow
-	for _, u := range db.users {
-		if u.IsActive {
-			out = append(out, dbgen.ListUsersDirectoryRow{
-				ID:             u.ID,
-				DisplayNameJa:  u.DisplayNameJa,
-				DisplayNameEn:  u.DisplayNameEn,
-				DepartmentID:   u.DepartmentID,
-				DepartmentTier: u.DepartmentTier,
-			})
-		}
-	}
-	return out, nil
-}
-
 func (db *fakeStoreDB) CountUsersDirectory(_ context.Context, _ pgtype.Text) (int64, error) {
 	var n int64
 	for _, u := range db.users {

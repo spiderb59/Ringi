@@ -540,47 +540,6 @@ func (q *Queries) ListUsersByDepartmentAndTier(ctx context.Context, arg ListUser
 	return items, nil
 }
 
-const listUsersDirectory = `-- name: ListUsersDirectory :many
-SELECT id, display_name_ja, display_name_en, department_id, department_tier
-FROM users
-WHERE is_active = true
-ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC
-`
-
-type ListUsersDirectoryRow struct {
-	ID             pgtype.UUID
-	DisplayNameJa  string
-	DisplayNameEn  string
-	DepartmentID   pgtype.UUID
-	DepartmentTier string
-}
-
-func (q *Queries) ListUsersDirectory(ctx context.Context) ([]ListUsersDirectoryRow, error) {
-	rows, err := q.db.Query(ctx, listUsersDirectory)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListUsersDirectoryRow
-	for rows.Next() {
-		var i ListUsersDirectoryRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.DisplayNameJa,
-			&i.DisplayNameEn,
-			&i.DepartmentID,
-			&i.DepartmentTier,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUsersDirectoryPage = `-- name: ListUsersDirectoryPage :many
 SELECT id, display_name_ja, display_name_en, department_id, department_tier
 FROM users
