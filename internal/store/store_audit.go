@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/reqid"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
@@ -55,7 +56,11 @@ func insertAuditEntry(ctx context.Context, q storeQueries, entry AuditEntry) err
 	if err != nil {
 		return fmt.Errorf("parse audit department_id: %w", err)
 	}
-	reqUUID, err := parseOptionalPGUUID(entry.RequestID)
+	reqIDStr := entry.RequestID
+	if reqIDStr == "" {
+		reqIDStr = reqid.FromContext(ctx)
+	}
+	reqUUID, err := parseOptionalPGUUID(reqIDStr)
 	if err != nil {
 		return fmt.Errorf("parse audit request_id: %w", err)
 	}

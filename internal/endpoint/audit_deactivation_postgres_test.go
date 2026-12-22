@@ -2,12 +2,16 @@ package endpoint_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/labstack/echo/v5"
+
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reqid"
 )
 
 type auditRow struct {
@@ -102,6 +106,18 @@ func assertSingleAuditEvent(
 	return row
 }
 
+func assertAuditRequestID(t *testing.T, row auditRow, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	wantHdr := rec.Header().Get(echo.HeaderXRequestID)
+	parsed, ok := reqid.Parse(wantHdr)
+	if !ok || parsed != wantHdr {
+		t.Fatalf("audit_events(%s) response X-Request-Id = %q, want canonical UUIDv4", row.EventType, wantHdr)
+	}
+	if row.RequestID == nil || *row.RequestID != wantHdr {
+		t.Fatalf("audit_events(%s) request_id = %v, want response X-Request-Id %q", row.EventType, row.RequestID, wantHdr)
+	}
+}
+
 func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	t.Parallel()
 	stack := newEndpointStack(t)
@@ -126,7 +142,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 		"email": target.Email, "password": wrongPass,
 	}, nil, nil)
 	requireStatus(t, badLogin, http.StatusUnauthorized, "wrong password login")
-	assertSingleAuditEvent(t, stack, "auth.login_failed", "user", target.ID, "user", target.ID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.login_failed", "user", target.ID, "user", target.ID, secrets), badLogin)
 	if got := queryAuditRowsByType(t, stack, "auth.challenge_issued"); len(got) != 0 {
 		t.Fatalf("wrong password must not emit auth.challenge_issued, got %d", len(got))
 	}
@@ -143,14 +159,14 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	otp1 := stack.mailer.lastCodeFor(t, target.Email)
 	secrets = append(secrets, otp1)
 
-	assertSingleAuditEvent(t, stack, "auth.challenge_issued", "user", target.ID, "auth_challenge", "", secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.challenge_issued", "user", target.ID, "auth_challenge", "", secrets), loginRec)
 
 	stack.clock.Advance(61 * time.Second)
 	resendRec := stack.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/resend", nil, []*http.Cookie{preCk}, nil)
 	requireStatus(t, resendRec, http.StatusOK, "target resend OTP")
 	otp2 := stack.mailer.lastCodeFor(t, target.Email)
 	secrets = append(secrets, otp2)
-	assertSingleAuditEvent(t, stack, "auth.otp_resent", "user", target.ID, "auth_challenge", "", secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.otp_resent", "user", target.ID, "auth_challenge", "", secrets), resendRec)
 
 	verifyRec := stack.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{
 		"code": otp2,
@@ -165,14 +181,14 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	secrets = append(secrets, userCSRF)
 	userHdr := map[string]string{httpapi.CSRFHeaderName: userCSRF}
 
-	assertSingleAuditEvent(t, stack, "auth.login_succeeded", "user", target.ID, "session", "", secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.login_succeeded", "user", target.ID, "session", "", secrets), verifyRec)
 
 	// 3. Preferences update -> user.preferences_updated.
 	prefRec := stack.doJSON(t, http.MethodPut, "/api/v1/auth/me/preferences", map[string]string{
 		"locale": "en",
 	}, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, prefRec, http.StatusOK, "update preferences")
-	assertSingleAuditEvent(t, stack, "user.preferences_updated", "user", target.ID, "user", target.ID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "user.preferences_updated", "user", target.ID, "user", target.ID, secrets), prefRec)
 
 	// 4. Passkey register / rename / delete -> security.passkey_registered / updated / deleted.
 	pkBegin := stack.doJSON(t, http.MethodPost, "/api/v1/auth/me/passkeys/begin", nil, []*http.Cookie{userSessCk}, userHdr)
@@ -185,17 +201,17 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	}, []*http.Cookie{userSessCk, pkRegCk}, userHdr)
 	requireStatus(t, pkFinish, http.StatusCreated, "passkey finish")
 	pkID := assertMatchesOpenAPISchema(t, doc, "PasskeyItem", pkFinish.Body.Bytes())["id"].(string)
-	assertSingleAuditEvent(t, stack, "security.passkey_registered", "user", target.ID, "passkey", pkID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "security.passkey_registered", "user", target.ID, "passkey", pkID, secrets), pkFinish)
 
 	pkRename := stack.doJSON(t, http.MethodPut, "/api/v1/auth/me/passkeys/"+pkID, map[string]string{
 		"label": "Audit Key Renamed",
 	}, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, pkRename, http.StatusOK, "passkey rename")
-	assertSingleAuditEvent(t, stack, "security.passkey_updated", "user", target.ID, "passkey", pkID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "security.passkey_updated", "user", target.ID, "passkey", pkID, secrets), pkRename)
 
 	pkDel := stack.doJSON(t, http.MethodDelete, "/api/v1/auth/me/passkeys/"+pkID, nil, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, pkDel, http.StatusNoContent, "passkey delete")
-	assertSingleAuditEvent(t, stack, "security.passkey_deleted", "user", target.ID, "passkey", pkID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "security.passkey_deleted", "user", target.ID, "passkey", pkID, secrets), pkDel)
 
 	// 5. Wrong current password -> auth.password_change_failed only (no auth.password_changed).
 	badPW := stack.doJSON(t, http.MethodPut, "/api/v1/auth/me/password", map[string]string{
@@ -203,7 +219,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 		"new_password":     newUserPass,
 	}, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, badPW, http.StatusUnauthorized, "wrong current password")
-	assertSingleAuditEvent(t, stack, "auth.password_change_failed", "user", target.ID, "user", target.ID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.password_change_failed", "user", target.ID, "user", target.ID, secrets), badPW)
 	if got := queryAuditRowsByType(t, stack, "auth.password_changed"); len(got) != 0 {
 		t.Fatalf("failed password change must not emit auth.password_changed, got %d", len(got))
 	}
@@ -214,12 +230,12 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 		"new_password":     newUserPass,
 	}, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, okPW, http.StatusNoContent, "valid password change")
-	assertSingleAuditEvent(t, stack, "auth.password_changed", "user", target.ID, "user", target.ID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.password_changed", "user", target.ID, "user", target.ID, secrets), okPW)
 
 	// 7. Logout -> auth.logout.
 	logoutRec := stack.doJSON(t, http.MethodDelete, "/api/v1/auth/session", nil, []*http.Cookie{userSessCk}, userHdr)
 	requireStatus(t, logoutRec, http.StatusNoContent, "logout")
-	assertSingleAuditEvent(t, stack, "auth.logout", "user", target.ID, "session", "", secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "auth.logout", "user", target.ID, "session", "", secrets), logoutRec)
 
 	// 8. Admin actions: sign in as admin and exercise department, user, security, and RBAC mutations.
 	adminSessCk, adminCSRF := stack.loginWithEmailOTP(t, doc, admin.Email, adminPass)
@@ -237,16 +253,17 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	if lastDeptCreated.ActorKind != "user" || lastDeptCreated.ActorID == nil || *lastDeptCreated.ActorID != admin.ID || lastDeptCreated.EntityID != subDeptID {
 		t.Fatalf("unexpected admin.department_created row: %+v", lastDeptCreated)
 	}
+	assertAuditRequestID(t, lastDeptCreated, deptCreate)
 
 	deptUpdate := stack.doJSON(t, http.MethodPut, "/api/v1/admin/departments/"+subDeptID, map[string]any{
 		"name_ja": "監査一課", "name_en": "Audit Section 1", "is_active": true,
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, deptUpdate, http.StatusOK, "admin update department")
-	assertSingleAuditEvent(t, stack, "admin.department_updated", "user", admin.ID, "department", subDeptID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.department_updated", "user", admin.ID, "department", subDeptID, secrets), deptUpdate)
 
 	deptDel := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/departments/"+subDeptID, nil, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, deptDel, http.StatusNoContent, "admin delete department")
-	assertSingleAuditEvent(t, stack, "admin.department_deleted", "user", admin.ID, "department", subDeptID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.department_deleted", "user", admin.ID, "department", subDeptID, secrets), deptDel)
 
 	// User create / update / roles / sessions / passkeys / deactivate.
 	uCreate := stack.doJSON(t, http.MethodPost, "/api/v1/admin/users", map[string]any{
@@ -263,6 +280,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	if lastCreated.ActorKind != "user" || lastCreated.ActorID == nil || *lastCreated.ActorID != admin.ID || lastCreated.EntityID != createdUID {
 		t.Fatalf("unexpected admin.user_created row: %+v", lastCreated)
 	}
+	assertAuditRequestID(t, lastCreated, uCreate)
 
 	uUpdate := stack.doJSON(t, http.MethodPut, "/api/v1/admin/users/"+createdUID, map[string]any{
 		"display_name_ja": "更新 太郎", "display_name_en": "Updated Taro",
@@ -270,7 +288,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 		"is_finance_approver": false, "is_active": true,
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, uUpdate, http.StatusOK, "admin update user")
-	assertSingleAuditEvent(t, stack, "admin.user_updated", "user", admin.ID, "user", createdUID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.user_updated", "user", admin.ID, "user", createdUID, secrets), uUpdate)
 
 	// Role create / update / delete -> admin.role_saved (2 rows), admin.role_deleted (1 row).
 	rCreate := stack.doJSON(t, http.MethodPost, "/api/v1/admin/rbac/roles", map[string]any{
@@ -279,7 +297,7 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, rCreate, http.StatusCreated, "admin create role")
 	customRoleID := assertMatchesOpenAPISchema(t, doc, "RoleDetail", rCreate.Body.Bytes())["id"].(string)
-	assertSingleAuditEvent(t, stack, "admin.role_saved", "user", admin.ID, "role", customRoleID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.role_saved", "user", admin.ID, "role", customRoleID, secrets), rCreate)
 
 	rUpdate := stack.doJSON(t, http.MethodPut, "/api/v1/admin/rbac/roles/"+customRoleID, map[string]any{
 		"name_ja": "監査カスタム2", "name_en": "Audit Custom 2",
@@ -287,15 +305,17 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 		"permissions": []string{"audit:read", "admin:docs"},
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, rUpdate, http.StatusOK, "admin update role")
-	if saved := queryAuditRowsByType(t, stack, "admin.role_saved"); len(saved) != 2 {
+	saved := queryAuditRowsByType(t, stack, "admin.role_saved")
+	if len(saved) != 2 {
 		t.Fatalf("expected 2 admin.role_saved rows after create+update, got %d", len(saved))
 	}
+	assertAuditRequestID(t, saved[1], rUpdate)
 
 	uRoles := stack.doJSON(t, http.MethodPut, "/api/v1/admin/users/"+createdUID+"/roles", map[string]any{
 		"role_ids": []string{customRoleID},
 	}, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, uRoles, http.StatusOK, "admin replace user roles")
-	assertSingleAuditEvent(t, stack, "admin.user_roles_updated", "user", admin.ID, "user", createdUID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.user_roles_updated", "user", admin.ID, "user", createdUID, secrets), uRoles)
 
 	// Clear role so role can be deleted.
 	uRolesClear := stack.doJSON(t, http.MethodPut, "/api/v1/admin/users/"+createdUID+"/roles", map[string]any{
@@ -305,22 +325,20 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 
 	rDel := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/rbac/roles/"+customRoleID, nil, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, rDel, http.StatusNoContent, "admin delete role")
-	assertSingleAuditEvent(t, stack, "admin.role_deleted", "user", admin.ID, "role", customRoleID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "admin.role_deleted", "user", admin.ID, "role", customRoleID, secrets), rDel)
 
 	uSessRevoke := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/users/"+createdUID+"/sessions", nil, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, uSessRevoke, http.StatusOK, "admin revoke user sessions")
-	assertSingleAuditEvent(t, stack, "security.sessions_revoked", "user", admin.ID, "user", createdUID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "security.sessions_revoked", "user", admin.ID, "user", createdUID, secrets), uSessRevoke)
 
 	uPkReset := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/users/"+createdUID+"/passkeys", nil, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, uPkReset, http.StatusOK, "admin reset user passkeys")
-	assertSingleAuditEvent(t, stack, "security.passkeys_reset", "user", admin.ID, "user", createdUID, secrets)
+	assertAuditRequestID(t, assertSingleAuditEvent(t, stack, "security.passkeys_reset", "user", admin.ID, "user", createdUID, secrets), uPkReset)
 
 	uDeact := stack.doJSON(t, http.MethodDelete, "/api/v1/admin/users/"+createdUID, nil, []*http.Cookie{adminSessCk}, adminHdr)
 	requireStatus(t, uDeact, http.StatusNoContent, "admin deactivate user")
 	row := assertSingleAuditEvent(t, stack, "admin.user_deactivated", "user", admin.ID, "user", createdUID, secrets)
-	if row.RequestID == nil || *row.RequestID == "" {
-		t.Logf("FINDING: audit_events.request_id is NULL on HTTP-triggered %s", row.EventType)
-	}
+	assertAuditRequestID(t, row, uDeact)
 }
 
 func TestDeactivateUser_KillsLiveSessionWithoutPriorRevoke(t *testing.T) {

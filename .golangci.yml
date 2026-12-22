@@ -65,3 +65,15 @@ linters:
               desc: "config and testgen must not import store/*"
             - pkg: "github.com/spiderb59/ringi/cmd/**"
               desc: "internal packages must never import cmd"
+        reqid_boundary:
+          files:
+            - "**/internal/reqid/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "reqid must remain a stdlib-only leaf package and must not import httpapi"
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "reqid must remain a stdlib-only leaf package and must not import store"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "reqid must remain a stdlib-only leaf package and must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"
