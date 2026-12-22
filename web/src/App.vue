@@ -1,18 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
 import {
   BASE_DOCUMENT_TITLE,
   fetchSystemMeta,
   formatDocumentTitle,
   isQAEnvironment,
+  type Locale,
   type MetaResponse,
 } from './api/client'
+import { useAuthStore } from './stores/auth'
 
 const { t, locale } = useI18n()
+const router = useRouter()
+const auth = useAuthStore()
 
 const meta = ref<MetaResponse | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+const signingOut = ref(false)
 
 const isQA = computed(() => isQAEnvironment(meta.value))
 
@@ -22,8 +28,36 @@ watchEffect(() => {
   }
 })
 
-function toggleLocale() {
-  locale.value = locale.value === 'ja' ? 'en' : 'ja'
+watch(
+  () => auth.user?.locale,
+  (userLocale) => {
+    if (userLocale === 'ja' || userLocale === 'en') {
+      locale.value = userLocale
+    }
+  },
+  { immediate: true },
+)
+
+async function toggleLocale(): Promise<void> {
+  const nextLocale: Locale = locale.value === 'ja' ? 'en' : 'ja'
+  locale.value = nextLocale
+  if (auth.isAuthenticated) {
+    try {
+      await auth.updateLocale(nextLocale)
+    } catch {
+      // UI locale switches immediately even if preference persistence fails transiently.
+    }
+  }
+}
+
+async function handleSignOut(): Promise<void> {
+  signingOut.value = true
+  try {
+    await auth.signOut()
+    await router.push({ name: 'login' })
+  } finally {
+    signingOut.value = false
+  }
 }
 
 onMounted(async () => {
@@ -37,10 +71,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="isQA" class="qa-banner" role="region" aria-label="QA Environment" data-testid="qa-banner">
-    <span class="qa-banner-label">
-      <span aria-hidden="true">◆</span> QA ENVIRONMENT
-    </span>
+  <div
+    v-if="isQA"
+    class="qa-banner"
+    role="region"
+    aria-label="QA Environment"
+    data-testid="qa-banner"
+  >
+    <span class="qa-banner-label"> <span aria-hidden="true">◆</span> QA ENVIRONMENT </span>
     <span class="qa-banner-detail">{{ t('app.qaBannerNotice') }}</span>
   </div>
 
@@ -50,34 +88,35 @@ onMounted(async () => {
         <h1 class="brand-title">{{ t('app.name') }}</h1>
         <p class="brand-subtitle">{{ t('app.subtitle') }}</p>
       </div>
-      <button type="button" class="locale-btn" @click="toggleLocale">
-        {{ t('app.localeLabel') }}: {{ locale.toUpperCase() }}
-      </button>
+
+      <div class="header-controls">
+        <nav v-if="auth.isAuthenticated" class="shell-nav" aria-label="Primary">
+          <RouterLink :to="{ name: 'account-security' }" class="nav-link">
+            {{ t('app.navSecurity') }}
+          </RouterLink>
+        </nav>
+
+        <button type="button" class="locale-btn" data-testid="locale-toggle" @click="toggleLocale">
+          {{ t('app.localeLabel') }}: {{ locale.toUpperCase() }}
+        </button>
+
+        <button
+          v-if="auth.isAuthenticated"
+          type="button"
+          class="signout-btn"
+          :disabled="signingOut"
+          data-testid="signout-button"
+          @click="handleSignOut"
+        >
+          {{ signingOut ? t('app.signingOut') : t('app.signOut') }}
+        </button>
+      </div>
     </header>
 
-    <section class="login-card" data-testid="login-shell">
-      <h2 class="login-heading">{{ t('login.heading') }}</h2>
-      <p class="login-desc">{{ t('login.description') }}</p>
-      <form class="login-form" @submit.prevent>
-        <label class="field-label">
-          <span>{{ t('login.emailLabel') }}</span>
-          <input type="email" name="email" autocomplete="username" class="field-input" disabled />
-        </label>
-        <label class="field-label">
-          <span>{{ t('login.passwordLabel') }}</span>
-          <input
-            type="password"
-            name="password"
-            autocomplete="current-password"
-            class="field-input"
-            disabled
-          />
-        </label>
-        <button type="submit" class="submit-btn" disabled>
-          {{ t('login.submitButton') }}
-        </button>
-      </form>
-    </section>
+    <div v-if="!auth.initialized" class="boot-card" aria-live="polite" data-testid="auth-booting">
+      {{ t('app.bootLoading') }}
+    </div>
+    <RouterView v-else />
 
     <section class="status-card" aria-live="polite">
       <div class="status-row">
@@ -145,8 +184,10 @@ onMounted(async () => {
 
 .shell-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-4);
   border-bottom: 1px solid var(--color-border-default);
   padding-bottom: var(--space-4);
   margin-bottom: var(--space-6);
@@ -165,8 +206,35 @@ onMounted(async () => {
   font-size: var(--font-size-sm);
 }
 
-.locale-btn {
-  font-family: var(--font-mono);
+.header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.shell-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nav-link {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-accent);
+  text-decoration: none;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.nav-link:hover {
+  background: var(--color-bg-subtle);
+}
+
+.locale-btn,
+.signout-btn {
+  min-height: var(--size-control-min-h);
   font-size: var(--font-size-sm);
   background: var(--button-bg);
   border: 1px solid var(--button-border);
@@ -176,65 +244,33 @@ onMounted(async () => {
   cursor: pointer;
 }
 
-.locale-btn:hover {
+.locale-btn {
+  font-family: var(--font-mono);
+}
+
+.signout-btn {
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+
+.locale-btn:hover,
+.signout-btn:hover {
   border-color: var(--button-hover-border);
 }
 
-.login-card {
+.signout-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.boot-card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
   margin-bottom: var(--space-6);
-}
-
-.login-heading {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--font-size-xl);
-  color: var(--color-text-primary);
-}
-
-.login-desc {
-  margin: 0 0 var(--space-4);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-}
-
-.login-form {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.field-label {
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-}
-
-.field-input {
-  font-family: var(--font-ui);
-  font-size: var(--font-size-base);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--input-radius);
-  padding: var(--input-padding-y) var(--input-padding-x);
-  color: var(--color-text-primary);
-}
-
-.submit-btn {
-  justify-self: start;
-  font-family: var(--font-ui);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  border: 1px solid var(--button-primary-bg);
-  padding: var(--button-padding-y) var(--button-padding-x);
-  border-radius: var(--button-radius);
-  opacity: 0.65;
-  cursor: not-allowed;
 }
 
 .status-card {

@@ -1,9 +1,33 @@
-import type { paths } from './schema'
+import type { components, paths } from './schema'
 
 export type MetaResponse =
   paths['/api/v1/meta']['get']['responses']['200']['content']['application/json']
 
+export type AuthMethod = components['schemas']['AuthMethod']
+export type Locale = components['schemas']['Locale']
+export type DepartmentTier = components['schemas']['DepartmentTier']
+export type ErrorDetail = components['schemas']['ErrorDetail']
+export type ErrorResponse = components['schemas']['ErrorResponse']
+
+export type LoginRequest = components['schemas']['LoginRequest']
+export type LoginChallengeResponse = components['schemas']['LoginChallengeResponse']
+export type VerifyEmailOTPRequest = components['schemas']['VerifyEmailOTPRequest']
+export type ResendEmailOTPResponse = components['schemas']['ResendEmailOTPResponse']
+export type WebAuthnOptionsResponse = components['schemas']['WebAuthnOptionsResponse']
+export type WebAuthnAssertionRequest = components['schemas']['WebAuthnAssertionRequest']
+export type AuthCompleteResponse = components['schemas']['AuthCompleteResponse']
+export type AuthMeResponse = components['schemas']['AuthMeResponse']
+export type UpdatePreferencesRequest = components['schemas']['UpdatePreferencesRequest']
+export type UserPreferencesResponse = components['schemas']['UserPreferencesResponse']
+export type UpdatePasswordRequest = components['schemas']['UpdatePasswordRequest']
+export type PasskeyItem = components['schemas']['PasskeyItem']
+export type PasskeyListResponse = components['schemas']['PasskeyListResponse']
+export type PasskeyRegistrationFinishRequest =
+  components['schemas']['PasskeyRegistrationFinishRequest']
+export type UpdatePasskeyLabelRequest = components['schemas']['UpdatePasskeyLabelRequest']
+
 export const BASE_DOCUMENT_TITLE = 'Ringi — 稟議システム'
+export const CSRF_HEADER_NAME = 'X-CSRF-Token'
 
 export function isQAEnvironment(meta: MetaResponse | null | undefined): boolean {
   return meta?.environment === 'qa'
@@ -26,4 +50,179 @@ export async function fetchSystemMeta(fetchImpl: typeof fetch = fetch): Promise<
     throw new Error(`GET /api/v1/meta failed with status ${res.status}`)
   }
   return (await res.json()) as MetaResponse
+}
+
+export class ApiClientError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details: readonly ErrorDetail[]
+
+  constructor(status: number, code: string, message: string, details: readonly ErrorDetail[] = []) {
+    super(message)
+    this.name = 'ApiClientError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export interface ApiClientOptions {
+  fetchImpl?: typeof fetch
+  getCsrfToken?: () => string | null
+}
+
+function isMutatingMethod(method: string): boolean {
+  const upper = method.toUpperCase()
+  return upper === 'POST' || upper === 'PUT' || upper === 'PATCH' || upper === 'DELETE'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseErrorPayload(status: number, raw: unknown): ApiClientError {
+  if (isRecord(raw) && isRecord(raw.error)) {
+    const code = typeof raw.error.code === 'string' ? raw.error.code : `http_${status}`
+    const message =
+      typeof raw.error.message === 'string' ? raw.error.message : `Request failed (${status})`
+    const rawDetails = Array.isArray(raw.error.details) ? raw.error.details : []
+    const details: ErrorDetail[] = []
+    for (const item of rawDetails) {
+      if (isRecord(item) && typeof item.field === 'string' && typeof item.message === 'string') {
+        details.push({ field: item.field, message: item.message })
+      }
+    }
+    return new ApiClientError(status, code, message, details)
+  }
+  if (isRecord(raw) && typeof raw.detail === 'string') {
+    const code = typeof raw.type === 'string' ? raw.type : `http_${status}`
+    return new ApiClientError(status, code, raw.detail)
+  }
+  return new ApiClientError(status, `http_${status}`, `Request failed with status ${status}`)
+}
+
+export function createApiClient(options: ApiClientOptions = {}) {
+  const getFetch = (): typeof fetch => options.fetchImpl ?? globalThis.fetch
+  const getCsrf = (): string | null => (options.getCsrfToken ? options.getCsrfToken() : null)
+
+  async function requestJson<TResponse>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<TResponse> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+    }
+    if (isMutatingMethod(method)) {
+      const token = getCsrf()
+      if (token && token.trim() !== '') {
+        headers[CSRF_HEADER_NAME] = token
+      }
+    }
+
+    const res = await getFetch()(path, {
+      method,
+      credentials: 'same-origin',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+
+    if (!res.ok) {
+      let parsed: unknown = null
+      try {
+        parsed = await res.json()
+      } catch {
+        parsed = null
+      }
+      throw parseErrorPayload(res.status, parsed)
+    }
+
+    if (res.status === 204) {
+      return undefined as TResponse
+    }
+    return (await res.json()) as TResponse
+  }
+
+  return {
+    getMeta(): Promise<MetaResponse> {
+      return requestJson<MetaResponse>('GET', '/api/v1/meta')
+    },
+    login(payload: LoginRequest): Promise<LoginChallengeResponse> {
+      return requestJson<LoginChallengeResponse>('POST', '/api/v1/auth/login', payload)
+    },
+    verifyEmailOTP(payload: VerifyEmailOTPRequest): Promise<AuthCompleteResponse> {
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/email/verify', payload)
+    },
+    resendEmailOTP(): Promise<ResendEmailOTPResponse> {
+      return requestJson<ResendEmailOTPResponse>('POST', '/api/v1/auth/2fa/email/resend')
+    },
+    beginPasskeyLogin(): Promise<WebAuthnOptionsResponse> {
+      return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/2fa/passkey/begin')
+    },
+    finishPasskeyLogin(payload: WebAuthnAssertionRequest): Promise<AuthCompleteResponse> {
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/passkey/finish', payload)
+    },
+    getMe(): Promise<AuthMeResponse> {
+      return requestJson<AuthMeResponse>('GET', '/api/v1/auth/me')
+    },
+    logout(): Promise<void> {
+      return requestJson<void>('DELETE', '/api/v1/auth/session')
+    },
+    updatePreferences(payload: UpdatePreferencesRequest): Promise<UserPreferencesResponse> {
+      return requestJson<UserPreferencesResponse>('PUT', '/api/v1/auth/me/preferences', payload)
+    },
+    updatePassword(payload: UpdatePasswordRequest): Promise<void> {
+      return requestJson<void>('PUT', '/api/v1/auth/me/password', payload)
+    },
+    listMyPasskeys(): Promise<PasskeyListResponse> {
+      return requestJson<PasskeyListResponse>('GET', '/api/v1/auth/me/passkeys')
+    },
+    beginPasskeyRegistration(): Promise<WebAuthnOptionsResponse> {
+      return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/me/passkeys/begin')
+    },
+    finishPasskeyRegistration(payload: PasskeyRegistrationFinishRequest): Promise<PasskeyItem> {
+      return requestJson<PasskeyItem>('POST', '/api/v1/auth/me/passkeys/finish', payload)
+    },
+    updateMyPasskeyLabel(
+      passkeyId: string,
+      payload: UpdatePasskeyLabelRequest,
+    ): Promise<PasskeyItem> {
+      return requestJson<PasskeyItem>(
+        'PUT',
+        `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
+        payload,
+      )
+    },
+    deleteMyPasskey(passkeyId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
+      )
+    },
+  }
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>
+
+let csrfTokenGetter: () => string | null = () => null
+
+export function bindDefaultCsrfTokenGetter(getter: () => string | null): void {
+  csrfTokenGetter = getter
+}
+
+export const defaultApiClient: ApiClient = createApiClient({
+  getCsrfToken: () => csrfTokenGetter(),
+})
+
+let activeApiClient: ApiClient = defaultApiClient
+
+export function setActiveApiClient(client: ApiClient): void {
+  activeApiClient = client
+}
+
+export function getActiveApiClient(): ApiClient {
+  return activeApiClient
 }

@@ -35,6 +35,8 @@
 
   /* Layout & Radius */
   --size-container: 60rem;
+  --size-auth-card: 32rem;
+  --size-control-min-h: 2.75rem;
   --radius-sm: 4px;
   --radius-md: 6px;
 }
@@ -51,6 +53,7 @@
   --color-text-on-accent: var(--primitive-white);
   --color-status-ok: var(--primitive-pine);
   --color-status-alert: var(--primitive-vermillion);
+  --color-border-alert: var(--primitive-vermillion);
 
   --color-border-default: var(--primitive-sand);
   --color-focus-ring: var(--primitive-pine);
