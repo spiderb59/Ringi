@@ -344,3 +344,18 @@
   - `make lint`: first run flagged 4 hardcoded `rem` values via `validate-tokens.cjs`; replaced with `var(--space-8)` and `var(--size-form-max)`.
   - `make lint`: second run failed 2 focus assertions in `tier-labels-and-confirms.spec.ts` because jsdom `.trigger('click')` does not move focus to the clicked button; added `.focus()` before click to match browser behavior.
   - `make test-e2e`: first run failed 2 tests in `auth.spec.ts` waiting for inline `user-input-email` on `/admin/users`; updated `auth.spec.ts` to click `user-new-button` first and expect `toast-success`.
+
+## 2026-12-22T22:38+09:00 — `U2.1-C4`: Departments, Tier Labels & Roles Pages + Permission Matrix (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:34:55+09:00`).
+- **Action** (zero Go/API changes; existing `data-testid` values preserved; all new routes inherit permission guards):
+  - Updated `useAdminDepartments.ts` and `useAdminRoles.ts` with server-side `total`/`limit`/`offset`/`sort`/`search`, `loadPage`, `loadFormContext` (paginates forward if `total > 100` for deep-link edits), `loadTierLabels`, and `useToast()` feedback.
+  - Refactored `DepartmentsView.vue` (list-only, `dept-new-button`, `tier-labels-button`, debounced search, `PaginationBar`, URL query state, loading skeleton, error Retry, empty CTA, `ConfirmDialog`), `DepartmentTable.vue` (sortable `code`/`name`, sticky header, single-line actions), and `DepartmentForm.vue` (required markers, inline field errors, dirty tracking, sticky save/cancel bar).
+  - Added dedicated `DepartmentEditView.vue` (`/admin/departments/new`, `/admin/departments/:id/edit` with breadcrumbs and `onBeforeRouteLeave` unsaved-changes modal) and `TierLabelsView.vue` (`/admin/departments/tier-labels`).
+  - Refactored `RolesView.vue` (list-only, `role-new-button`, debounced search, `PaginationBar`, URL query state, loading skeleton, error Retry, empty CTA, `ConfirmDialog`), `RoleTable.vue` (sortable `code`/`name`, sticky header, permission **chips/pills**, single-line actions, system-role hide + assigned-user disabled delete), and `RoleForm.vue` (**grouped permission matrix** by code prefix with group select-all/indeterminate, permission search, selected count, system-role lock, sticky save/cancel bar).
+  - Added dedicated `RoleEditView.vue` (`/admin/roles/new`, `/admin/roles/:id/edit` with breadcrumbs and `onBeforeRouteLeave` unsaved-changes modal), updated `web/src/router/index.ts`, added `Tier labels` nav link in `AuthenticatedShell.vue` (now backed by a live route), and synced `en`/`ja` keys in `web/src/i18n/{en,ja}.json`.
+  - Updated Vitest (`admin-rbac.spec.ts`) and E2E specs (`admin-departments.spec.ts`, `admin-roles.spec.ts`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-DsLEPuS3.js`).
+  - `make qa-up && make qa-reset && make test-e2e && make test-e2e` → Run 1 **`10 passed (8.8s)`**, Run 2 **`10 passed (8.9s)`** across 5 parallel workers.
+- **Retried Commands**: none (first run green).

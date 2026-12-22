@@ -16,6 +16,7 @@
     "navDepartments": "Departments",
     "navUsers": "Users",
     "navRoles": "Roles & RBAC",
+    "navTierLabels": "Tier labels",
     "navAccountSection": "Account",
     "navAdminSection": "Administration",
     "skipToContent": "Skip to main content",
@@ -189,7 +190,21 @@
       "tierResetAriaLabel": "Reset to default: {tier}",
       "saveTierLabelsButton": "Save tier labels",
       "tierLabelsSavedNotice": "Tier display labels updated.",
-      "tierLabelsError": "Unable to update tier display labels."
+      "tierLabelsError": "Unable to update tier display labels.",
+      "newButton": "New department",
+      "editTitle": "Edit department",
+      "backToList": "Back to departments",
+      "notFound": "The requested department could not be found.",
+      "createdToast": "Department created: {code}",
+      "updatedToast": "Department updated: {code}",
+      "deletedToast": "Department deleted: {code}",
+      "searchLabel": "Search code or name",
+      "confirmDeleteTitle": "Delete department?",
+      "confirmDeleteMessage": "Deleting {code} removes this department. Departments with assigned members cannot be deleted.",
+      "codeRequired": "Enter a department code.",
+      "nameJaRequired": "Enter the Japanese department name.",
+      "nameEnRequired": "Enter the English department name.",
+      "actionsColumn": "Actions"
     },
     "users": {
       "heading": "User Management",
@@ -276,7 +291,25 @@
       "updatedNotice": "Role updated.",
       "deletedNotice": "Role deleted.",
       "saveError": "Unable to save role.",
-      "deleteError": "Unable to delete role. Remove it from assigned users first."
+      "deleteError": "Unable to delete role. Remove it from assigned users first.",
+      "newButton": "New role",
+      "editTitle": "Edit role",
+      "backToList": "Back to roles",
+      "notFound": "The requested role could not be found.",
+      "createdToast": "Role created: {code}",
+      "updatedToast": "Role updated: {code}",
+      "deletedToast": "Role deleted: {code}",
+      "searchLabel": "Search code or name",
+      "confirmDeleteTitle": "Delete custom role?",
+      "confirmDeleteMessage": "Deleting {code} permanently removes this custom role.",
+      "assignedDeleteBlocked": "Assigned to {count} user(s); unassign before deleting.",
+      "permSearchLabel": "Filter permissions",
+      "selectedCount": "{count} selected",
+      "selectAllGroup": "Select all {group}",
+      "codeRequired": "Enter a role code.",
+      "nameJaRequired": "Enter the Japanese role name.",
+      "nameEnRequired": "Enter the English role name.",
+      "actionsColumn": "Actions"
     }
   }
 }

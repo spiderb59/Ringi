@@ -18,23 +18,38 @@ test.describe('Admin departments & tier labels', () => {
     await loginWithEmailOTP(page, qaWorker, QA_ADMIN_EMAIL, QA_PASSWORD)
     await page.getByTestId('nav-admin-departments').click()
     await expect(page.getByTestId('admin-departments-view')).toBeVisible()
+    await expect(page.getByTestId('pagination-bar')).toBeVisible()
 
+    // Create on dedicated /admin/departments/new page.
+    await page.getByTestId('dept-new-button').click()
+    await expect(page.getByTestId('admin-department-edit-view')).toBeVisible()
     await page.getByTestId('dept-input-code').fill(code)
     await page.getByTestId('dept-input-name-ja').fill('E2E 検証部')
     await page.getByTestId('dept-input-name-en').fill('E2E Dept')
     await page.getByTestId('dept-submit').click()
-    await expect(page.getByTestId('departments-notice')).toBeVisible()
+    await expect(page.getByTestId('toast-success').last()).toBeVisible()
+    await expect(page.getByTestId('admin-departments-view')).toBeVisible()
+
+    // Search to locate the department reliably across pages.
+    await page.getByTestId('depts-search-input').fill(code)
+    await page.getByTestId('depts-search-form').locator('button[type="submit"]').click()
     await expect(page.getByTestId(`dept-row-${code}`)).toBeVisible()
 
+    // Edit on dedicated /admin/departments/:id/edit page.
     await page.getByTestId(`dept-edit-${code}`).click()
+    await expect(page.getByTestId('admin-department-edit-view')).toBeVisible()
     await page.getByTestId('dept-input-name-en').fill('E2E Dept Updated')
     await page.getByTestId('dept-submit').click()
-    await expect(page.getByTestId('departments-notice')).toBeVisible()
+    await expect(page.getByTestId('toast-success').last()).toBeVisible()
+    await page.getByTestId('depts-search-input').fill(code)
+    await page.getByTestId('depts-search-form').locator('button[type="submit"]').click()
     await expect(page.getByTestId(`dept-row-${code}`)).toContainText('E2E Dept Updated')
 
+    // Delete via ConfirmDialog modal.
     await page.getByTestId(`dept-delete-${code}`).click()
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     await page.getByTestId(`dept-confirm-delete-${code}`).click()
-    await expect(page.getByTestId('departments-notice')).toBeVisible()
+    await expect(page.getByTestId('toast-success').last()).toBeVisible()
     await expect(page.getByTestId(`dept-row-${code}`)).toHaveCount(0)
   })
 
@@ -44,6 +59,8 @@ test.describe('Admin departments & tier labels', () => {
   }) => {
     await loginWithEmailOTP(page, qaWorker, QA_ADMIN_EMAIL, QA_PASSWORD)
     await page.getByTestId('nav-admin-departments').click()
+    await page.getByTestId('tier-labels-button').click()
+    await expect(page.getByTestId('admin-tier-labels-view')).toBeVisible()
     await expect(page.getByTestId('tier-labels-form')).toBeVisible()
 
     try {

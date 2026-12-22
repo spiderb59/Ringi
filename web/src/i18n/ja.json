@@ -16,6 +16,7 @@
     "navDepartments": "部署管理",
     "navUsers": "ユーザー管理",
     "navRoles": "ロール・権限",
+    "navTierLabels": "役職階層ラベル",
     "navAccountSection": "アカウント",
     "navAdminSection": "管理",
     "skipToContent": "メインコンテンツへ移動",
@@ -189,7 +190,21 @@
       "tierResetAriaLabel": "既定値に戻す: {tier}",
       "saveTierLabelsButton": "表示名を保存",
       "tierLabelsSavedNotice": "役職階層の表示名を更新しました。",
-      "tierLabelsError": "役職階層の表示名を更新できませんでした。"
+      "tierLabelsError": "役職階層の表示名を更新できませんでした。",
+      "newButton": "新規部署作成",
+      "editTitle": "部署編集",
+      "backToList": "部署一覧に戻る",
+      "notFound": "指定された部署が見つかりませんでした。",
+      "createdToast": "部署を作成しました: {code}",
+      "updatedToast": "部署を更新しました: {code}",
+      "deletedToast": "部署を削除しました: {code}",
+      "searchLabel": "コード・部署名で検索",
+      "confirmDeleteTitle": "部署を削除しますか？",
+      "confirmDeleteMessage": "{code} を削除します。所属メンバーがいる部署は削除できません。",
+      "codeRequired": "部署コードを入力してください。",
+      "nameJaRequired": "部署名（日本語）を入力してください。",
+      "nameEnRequired": "部署名（英語）を入力してください。",
+      "actionsColumn": "操作"
     },
     "users": {
       "heading": "ユーザー管理",
@@ -276,7 +291,25 @@
       "updatedNotice": "ロールを更新しました。",
       "deletedNotice": "ロールを削除しました。",
       "saveError": "ロールを保存できませんでした。",
-      "deleteError": "ロールを削除できませんでした。先にユーザー割当を解除してください。"
+      "deleteError": "ロールを削除できませんでした。先にユーザー割当を解除してください。",
+      "newButton": "新規ロール作成",
+      "editTitle": "ロール編集",
+      "backToList": "ロール一覧に戻る",
+      "notFound": "指定されたロールが見つかりませんでした。",
+      "createdToast": "ロールを作成しました: {code}",
+      "updatedToast": "ロールを更新しました: {code}",
+      "deletedToast": "ロールを削除しました: {code}",
+      "searchLabel": "コード・ロール名で検索",
+      "confirmDeleteTitle": "カスタムロールを削除しますか？",
+      "confirmDeleteMessage": "{code} を完全に削除します。",
+      "assignedDeleteBlocked": "{count} 名に割当中のため削除できません。",
+      "permSearchLabel": "権限を絞り込む",
+      "selectedCount": "{count} 件選択中",
+      "selectAllGroup": "{group} をすべて選択",
+      "codeRequired": "ロールコードを入力してください。",
+      "nameJaRequired": "ロール名（日本語）を入力してください。",
+      "nameEnRequired": "ロール名（英語）を入力してください。",
+      "actionsColumn": "操作"
     }
   }
 }

@@ -5,9 +5,12 @@ import LoginView from '../views/LoginView.vue'
 import TwoFactorView from '../views/TwoFactorView.vue'
 import AccountSecurityView from '../views/AccountSecurityView.vue'
 import DepartmentsView from '../views/admin/DepartmentsView.vue'
+import DepartmentEditView from '../views/admin/DepartmentEditView.vue'
+import TierLabelsView from '../views/admin/TierLabelsView.vue'
 import UsersView from '../views/admin/UsersView.vue'
 import UserEditView from '../views/admin/UserEditView.vue'
 import RolesView from '../views/admin/RolesView.vue'
+import RoleEditView from '../views/admin/RoleEditView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 function hasAnyPermission(perms: readonly string[] | undefined, required: readonly string[]): boolean {
@@ -48,6 +51,24 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         meta: { permissions: ['departments:manage'] },
       },
       {
+        path: '/admin/departments/new',
+        name: 'admin-departments-new',
+        component: DepartmentEditView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/departments/tier-labels',
+        name: 'admin-departments-tier-labels',
+        component: TierLabelsView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/departments/:id/edit',
+        name: 'admin-departments-edit',
+        component: DepartmentEditView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
         path: '/admin/users',
         name: 'admin-users',
         component: UsersView,
@@ -69,6 +90,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         path: '/admin/roles',
         name: 'admin-roles',
         component: RolesView,
+        meta: { permissions: ['rbac:manage'] },
+      },
+      {
+        path: '/admin/roles/new',
+        name: 'admin-roles-new',
+        component: RoleEditView,
+        meta: { permissions: ['rbac:manage'] },
+      },
+      {
+        path: '/admin/roles/:id/edit',
+        name: 'admin-roles-edit',
+        component: RoleEditView,
         meta: { permissions: ['rbac:manage'] },
       },
       {

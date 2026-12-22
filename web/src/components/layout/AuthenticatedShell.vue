@@ -57,7 +57,9 @@ const adminItems = computed<SidebarNavItem[]>(() => {
       label: t('app.navDepartments'),
       href: '/admin/departments',
       testId: 'nav-admin-departments',
-      active: route.path.startsWith('/admin/departments'),
+      active:
+        route.path.startsWith('/admin/departments') &&
+        !route.path.startsWith('/admin/departments/tier-labels'),
     })
   }
   if (canManageUsers.value) {
@@ -76,6 +78,15 @@ const adminItems = computed<SidebarNavItem[]>(() => {
       href: '/admin/roles',
       testId: 'nav-admin-roles',
       active: route.path.startsWith('/admin/roles'),
+    })
+  }
+  if (canManageDepartments.value) {
+    items.push({
+      id: 'admin-tier-labels',
+      label: t('app.navTierLabels'),
+      href: '/admin/departments/tier-labels',
+      testId: 'nav-admin-tier-labels',
+      active: route.path.startsWith('/admin/departments/tier-labels'),
     })
   }
   return items

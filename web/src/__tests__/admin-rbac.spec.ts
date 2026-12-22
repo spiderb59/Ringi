@@ -13,8 +13,12 @@ import { i18n } from '../i18n'
 import { createAppRouter } from '../router'
 import { configureAuthStoreApiClient, useAuthStore } from '../stores/auth'
 import DepartmentsView from '../views/admin/DepartmentsView.vue'
+import DepartmentEditView from '../views/admin/DepartmentEditView.vue'
+import TierLabelsView from '../views/admin/TierLabelsView.vue'
 import RolesView from '../views/admin/RolesView.vue'
+import RoleEditView from '../views/admin/RoleEditView.vue'
 import UsersView from '../views/admin/UsersView.vue'
+import { clearToasts, useToast } from '../composables/useToast'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -153,8 +157,8 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined
       calls.push({ method, url, body })
 
-      if (url === '/api/v1/admin/departments' && method === 'GET') {
-        return jsonResponse({ departments: [sampleDept] })
+      if (url.startsWith('/api/v1/admin/departments') && method === 'GET') {
+        return jsonResponse({ departments: [sampleDept], total: 1, limit: 20, offset: 0 })
       }
       if (url === '/api/v1/users/directory') {
         return jsonResponse({ users: [] })
@@ -218,6 +222,9 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       return jsonResponse({}, 404)
     })
 
+    clearToasts()
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const auth = useAuthStore()
     auth.user = adminProfile
     auth.csrfToken = adminProfile.csrf_token
@@ -227,33 +234,44 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       createApiClient({ fetchImpl: fetchMock as typeof fetch, getCsrfToken: () => auth.csrfToken }),
     )
 
-    const wrapper = mount(DepartmentsView, { global: { plugins: [i18n] } })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/departments')
+    await router.isReady()
+
+    const listWrapper = mount(DepartmentsView, { global: { plugins: [pinia, router, i18n] } })
     await flushPromises()
+    expect(listWrapper.find('[data-testid="dept-row-HQ"]').exists()).toBe(true)
+    expect(listWrapper.find('[data-testid="pagination-bar"]').exists()).toBe(true)
 
-    expect(wrapper.find('[data-testid="dept-row-HQ"]').exists()).toBe(true)
+    await listWrapper.find('[data-testid="dept-delete-HQ"]').trigger('click')
+    await listWrapper.find('[data-testid="dept-confirm-delete-HQ"]').trigger('click')
+    await flushPromises()
+    expect(useToast().toasts.value.some((toast) => toast.message.includes('department still has members'))).toBe(true)
+    listWrapper.unmount()
 
-    await wrapper.find('[data-testid="dept-input-code"]').setValue('ENG')
-    await wrapper.find('[data-testid="dept-input-name-ja"]').setValue('開発部')
-    await wrapper.find('[data-testid="dept-input-name-en"]').setValue('Engineering')
-    await wrapper.find('[data-testid="department-form"]').trigger('submit')
+    await router.push('/admin/departments/new')
+    const editWrapper = mount(DepartmentEditView, { global: { plugins: [pinia, router, i18n] } })
+    await flushPromises()
+    await editWrapper.find('[data-testid="dept-input-code"]').setValue('ENG')
+    await editWrapper.find('[data-testid="dept-input-name-ja"]').setValue('開発部')
+    await editWrapper.find('[data-testid="dept-input-name-en"]').setValue('Engineering')
+    await editWrapper.find('[data-testid="department-form"]').trigger('submit')
     await flushPromises()
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v1/admin/departments')).toBe(
       true,
     )
+    editWrapper.unmount()
 
-    await wrapper.find('[data-testid="tier-input-manager-en"]').setValue('Team Lead')
-    await wrapper.find('[data-testid="tier-labels-form"]').trigger('submit')
+    await router.push('/admin/departments/tier-labels')
+    const tierWrapper = mount(TierLabelsView, { global: { plugins: [pinia, router, i18n] } })
+    await flushPromises()
+    await tierWrapper.find('[data-testid="tier-input-manager-en"]').setValue('Team Lead')
+    await tierWrapper.find('[data-testid="tier-labels-form"]').trigger('submit')
     await flushPromises()
     expect(calls.some((c) => c.method === 'PUT' && c.url === '/api/v1/admin/tier-labels')).toBe(
       true,
     )
-
-    await wrapper.find('[data-testid="dept-delete-HQ"]').trigger('click')
-    await wrapper.find('[data-testid="dept-confirm-delete-HQ"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-testid="departments-error"]').text()).toContain(
-      'department still has members',
-    )
+    tierWrapper.unmount()
   })
 
   it('lists users, revokes sessions, resets passkeys, and deactivates with confirmation', async () => {
@@ -335,8 +353,8 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined
       calls.push({ method, url, body })
 
-      if (url === '/api/v1/admin/rbac/roles' && method === 'GET') {
-        return jsonResponse({ roles: sampleRoles })
+      if (url.startsWith('/api/v1/admin/rbac/roles') && method === 'GET') {
+        return jsonResponse({ roles: sampleRoles, total: sampleRoles.length, limit: 20, offset: 0 })
       }
       if (url === '/api/v1/admin/rbac/permissions') {
         return jsonResponse({
@@ -354,6 +372,8 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       return jsonResponse({}, 404)
     })
 
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const auth = useAuthStore()
     auth.user = adminProfile
     auth.csrfToken = adminProfile.csrf_token
@@ -363,24 +383,18 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       createApiClient({ fetchImpl: fetchMock as typeof fetch, getCsrfToken: () => auth.csrfToken }),
     )
 
-    const wrapper = mount(RolesView, { global: { plugins: [i18n] } })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/roles')
+    await router.isReady()
+
+    const listWrapper = mount(RolesView, { global: { plugins: [pinia, router, i18n] } })
     await flushPromises()
+    expect(listWrapper.find('[data-testid="role-delete-admin"]').exists()).toBe(false)
+    expect(listWrapper.find('[data-testid="role-delete-custom_auditor"]').exists()).toBe(true)
+    expect(listWrapper.find('[data-testid="pagination-bar"]').exists()).toBe(true)
 
-    expect(wrapper.find('[data-testid="role-delete-admin"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="role-delete-custom_auditor"]').exists()).toBe(true)
-
-    await wrapper.find('[data-testid="role-input-code"]').setValue('ops_reader')
-    await wrapper.find('[data-testid="role-input-name-ja"]').setValue('運用閲覧')
-    await wrapper.find('[data-testid="role-input-name-en"]').setValue('Ops Reader')
-    await wrapper.find('[data-testid="role-perm-audit:read"]').setValue(true)
-    await wrapper.find('[data-testid="role-form"]').trigger('submit')
-    await flushPromises()
-    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v1/admin/rbac/roles')).toBe(
-      true,
-    )
-
-    await wrapper.find('[data-testid="role-delete-custom_auditor"]').trigger('click')
-    await wrapper.find('[data-testid="role-confirm-delete-custom_auditor"]').trigger('click')
+    await listWrapper.find('[data-testid="role-delete-custom_auditor"]').trigger('click')
+    await listWrapper.find('[data-testid="role-confirm-delete-custom_auditor"]').trigger('click')
     await flushPromises()
     expect(
       calls.some(
@@ -388,5 +402,24 @@ describe('U2-C10 admin RBAC views and route guards', () => {
           c.method === 'DELETE' && c.url === `/api/v1/admin/rbac/roles/${sampleRoles[1].id}`,
       ),
     ).toBe(true)
+    listWrapper.unmount()
+
+    await router.push('/admin/roles/new')
+    const editWrapper = mount(RoleEditView, { global: { plugins: [pinia, router, i18n] } })
+    await flushPromises()
+    expect(editWrapper.find('[data-testid="role-permission-matrix"]').exists()).toBe(true)
+    expect(editWrapper.find('[data-testid="role-perm-group-audit"]').exists()).toBe(true)
+
+    await editWrapper.find('[data-testid="role-input-code"]').setValue('ops_reader')
+    await editWrapper.find('[data-testid="role-input-name-ja"]').setValue('運用閲覧')
+    await editWrapper.find('[data-testid="role-input-name-en"]').setValue('Ops Reader')
+    await editWrapper.find('[data-testid="role-perm-audit:read"]').setValue(true)
+    expect(editWrapper.find('[data-testid="role-selected-count"]').text()).toContain('1')
+    await editWrapper.find('[data-testid="role-form"]').trigger('submit')
+    await flushPromises()
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v1/admin/rbac/roles')).toBe(
+      true,
+    )
+    editWrapper.unmount()
   })
 })
