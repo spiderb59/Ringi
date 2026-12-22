@@ -154,6 +154,7 @@
       "tierDefaultHelper": "Default: {value}",
       "tierOverriddenBadge": "Overridden",
       "tierResetButton": "Reset to default",
+      "tierResetAriaLabel": "Reset to default: {tier}",
       "saveTierLabelsButton": "Save tier labels",
       "tierLabelsSavedNotice": "Tier display labels updated.",
       "tierLabelsError": "Unable to update tier display labels."

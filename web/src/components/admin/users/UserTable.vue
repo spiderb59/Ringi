@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   AdminDepartmentDetail,
@@ -26,40 +26,43 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const confirmAction = ref<{ userId: string; kind: ConfirmActionKind } | null>(null)
+const triggerButtons = new Map<string, HTMLButtonElement>()
+const confirmButtons = new Map<string, HTMLButtonElement>()
+
+function refKey(userId: string, kind: ConfirmActionKind): string {
+  return `${userId}:${kind}`
+}
+
+function setButtonRef(
+  target: Map<string, HTMLButtonElement>,
+  userId: string,
+  kind: ConfirmActionKind,
+  el: Element | ComponentPublicInstance | null,
+): void {
+  const key = refKey(userId, kind)
+  if (el instanceof HTMLButtonElement) {
+    target.set(key, el)
+  } else {
+    target.delete(key)
+  }
+}
 
 function isConfirming(userId: string, kind: ConfirmActionKind): boolean {
   return confirmAction.value?.userId === userId && confirmAction.value?.kind === kind
 }
 
-function focusByTestId(testId: string): void {
-  const el = document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)
-  el?.focus()
-}
-
-async function openConfirm(userId: string, kind: ConfirmActionKind, email: string): Promise<void> {
+async function openConfirm(userId: string, kind: ConfirmActionKind): Promise<void> {
   confirmAction.value = { userId, kind }
   await nextTick()
-  const testId =
-    kind === 'revoke'
-      ? `user-confirm-revoke-sessions-${email}`
-      : kind === 'reset'
-        ? `user-confirm-reset-passkeys-${email}`
-        : `user-confirm-deactivate-${email}`
-  focusByTestId(testId)
+  confirmButtons.get(refKey(userId, kind))?.focus()
 }
 
-async function cancelConfirm(userId: string, kind: ConfirmActionKind, email: string): Promise<void> {
+async function cancelConfirm(userId: string, kind: ConfirmActionKind): Promise<void> {
   if (isConfirming(userId, kind)) {
     confirmAction.value = null
   }
   await nextTick()
-  const testId =
-    kind === 'revoke'
-      ? `user-revoke-sessions-${email}`
-      : kind === 'reset'
-        ? `user-reset-passkeys-${email}`
-        : `user-deactivate-${email}`
-  focusByTestId(testId)
+  triggerButtons.get(refKey(userId, kind))?.focus()
 }
 
 function runConfirmed(userId: string, kind: ConfirmActionKind): void {
@@ -124,6 +127,7 @@ function tierText(tier: DepartmentTier): string {
               <template v-if="canManageUsers">
                 <template v-if="isConfirming(u.id, 'revoke')">
                   <button
+                    :ref="(el) => setButtonRef(confirmButtons, u.id, 'revoke', el)"
                     type="button"
                     class="btn btn-sm btn-danger"
                     :disabled="busyUserId === u.id"
@@ -136,18 +140,19 @@ function tierText(tier: DepartmentTier): string {
                     type="button"
                     class="btn btn-sm"
                     :data-testid="`user-cancel-revoke-sessions-${u.email}`"
-                    @click="cancelConfirm(u.id, 'revoke', u.email)"
+                    @click="cancelConfirm(u.id, 'revoke')"
                   >
                     {{ t('admin.cancel') }}
                   </button>
                 </template>
                 <button
                   v-else
+                  :ref="(el) => setButtonRef(triggerButtons, u.id, 'revoke', el)"
                   type="button"
                   class="btn btn-sm"
                   :disabled="busyUserId === u.id"
                   :data-testid="`user-revoke-sessions-${u.email}`"
-                  @click="openConfirm(u.id, 'revoke', u.email)"
+                  @click="openConfirm(u.id, 'revoke')"
                 >
                   {{ t('admin.users.revokeSessionsButton') }}
                 </button>
@@ -155,6 +160,7 @@ function tierText(tier: DepartmentTier): string {
               <template v-if="canManage2FA">
                 <template v-if="isConfirming(u.id, 'reset')">
                   <button
+                    :ref="(el) => setButtonRef(confirmButtons, u.id, 'reset', el)"
                     type="button"
                     class="btn btn-sm btn-danger"
                     :disabled="busyUserId === u.id"
@@ -167,18 +173,19 @@ function tierText(tier: DepartmentTier): string {
                     type="button"
                     class="btn btn-sm"
                     :data-testid="`user-cancel-reset-passkeys-${u.email}`"
-                    @click="cancelConfirm(u.id, 'reset', u.email)"
+                    @click="cancelConfirm(u.id, 'reset')"
                   >
                     {{ t('admin.cancel') }}
                   </button>
                 </template>
                 <button
                   v-else
+                  :ref="(el) => setButtonRef(triggerButtons, u.id, 'reset', el)"
                   type="button"
                   class="btn btn-sm"
                   :disabled="busyUserId === u.id"
                   :data-testid="`user-reset-passkeys-${u.email}`"
-                  @click="openConfirm(u.id, 'reset', u.email)"
+                  @click="openConfirm(u.id, 'reset')"
                 >
                   {{ t('admin.users.resetPasskeysButton') }}
                 </button>
@@ -186,6 +193,7 @@ function tierText(tier: DepartmentTier): string {
               <template v-if="canManageUsers && u.is_active">
                 <template v-if="isConfirming(u.id, 'deactivate')">
                   <button
+                    :ref="(el) => setButtonRef(confirmButtons, u.id, 'deactivate', el)"
                     type="button"
                     class="btn btn-sm btn-danger"
                     :disabled="busyUserId === u.id"
@@ -198,17 +206,18 @@ function tierText(tier: DepartmentTier): string {
                     type="button"
                     class="btn btn-sm"
                     :data-testid="`user-cancel-deactivate-${u.email}`"
-                    @click="cancelConfirm(u.id, 'deactivate', u.email)"
+                    @click="cancelConfirm(u.id, 'deactivate')"
                   >
                     {{ t('admin.cancel') }}
                   </button>
                 </template>
                 <button
                   v-else
+                  :ref="(el) => setButtonRef(triggerButtons, u.id, 'deactivate', el)"
                   type="button"
                   class="btn btn-sm"
                   :data-testid="`user-deactivate-${u.email}`"
-                  @click="openConfirm(u.id, 'deactivate', u.email)"
+                  @click="openConfirm(u.id, 'deactivate')"
                 >
                   {{ t('admin.users.deactivateButton') }}
                 </button>

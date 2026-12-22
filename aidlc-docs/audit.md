@@ -243,3 +243,12 @@
   - Slimmed route views: `DepartmentsView.vue` (`472` → `129`), `UsersView.vue` (`738` → `123`), `RolesView.vue` (`418` → `117`), total `1628` → `369` lines (`-77%`).
   - Grep proof: zero `getActiveApiClient` calls under `web/src/views/admin/`; `8/8` child components under `web/src/components/admin/` declare typed `defineProps`.
 - **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `23` tests passed unchanged, production build clean; `make lint` → `0 issues.`.
+
+## 2026-12-22T19:23+09:00 — Pre-C11 Cleanup: Focus Refs, Tier-Label Separators, Reset `aria-label`s & Split Test (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — cleanup before C11 (one commit, then STOP)"* (`2026-12-22T19:22:44+09:00`).
+- **Action**:
+  - Replaced the sole `document.querySelector` in `web/src/components/admin/users/UserTable.vue` with keyed template ref maps (`triggerButtons` / `confirmButtons` keyed by `${userId}:${kind}`) so focus moves to the confirm button on open and returns to the trigger on cancel with zero DOM queries (`data-testid` values unchanged).
+  - Updated `validateTierLabelValue` in `internal/org/org.go` to also reject Unicode line/paragraph separators (`unicode.Zl` `U+2028`, `unicode.Zp` `U+2029`) and added both rows to `internal/org/tier_labels_test.go`.
+  - Added distinct `:aria-label`s (`t('admin.departments.tierResetAriaLabel', { tier: tierKeyLabel(tier) })`) on the three "Reset to default" buttons in `TierLabelsForm.vue` with matching `en.json`/`ja.json` keys (visible text unchanged), asserted in the existing `TierLabelsForm` test.
+  - Split the bundled `UsersView` test in `web/src/__tests__/tier-labels-and-confirms.spec.ts` into three focused tests (`autocomplete="new-password"`, revoke sessions, reset passkeys) mounted with `attachTo: document.body` + `activeElement` assertions (proven to fail when the focus call is disabled).
+- **Verification**: `grep -rn "querySelector\|getElementById" web/src --exclude-dir=__tests__` → `0` matches; `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `336` `--- PASS` (`334` + `2`), `0` fail, `0` skip; `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `25` tests passed (`23` + `2`), production build clean.

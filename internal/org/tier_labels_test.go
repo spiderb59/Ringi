@@ -82,6 +82,20 @@ func TestValidateTierLabelOverrides(t *testing.T) {
 			wantField: "employee.ja",
 		},
 		{
+			name: "line separator U+2028 rejected",
+			overrides: map[org.Tier]org.TierLabel{
+				org.TierManager: {EN: "Lead\u2028Line"},
+			},
+			wantField: "manager.en",
+		},
+		{
+			name: "paragraph separator U+2029 rejected",
+			overrides: map[org.Tier]org.TierLabel{
+				org.TierDepartmentHead: {JA: "部長\u2029段落"},
+			},
+			wantField: "department_head.ja",
+		},
+		{
 			name: "unknown tier rejected",
 			overrides: map[org.Tier]org.TierLabel{
 				org.Tier("executive"): {JA: "役員", EN: "Executive"},

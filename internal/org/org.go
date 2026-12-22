@@ -70,7 +70,7 @@ const MaxTierLabelRunes = 40
 
 // ValidateTierLabelOverrides validates admin display-label overrides before persistence.
 // Each override key must be a valid Tier; each trimmed JA/EN value must be at most 40 runes
-// and must not contain Unicode control (Cc) or format (Cf) characters.
+// and must not contain Unicode control (Cc), format (Cf), or line/paragraph separator (Zl, Zp) characters.
 func ValidateTierLabelOverrides(overrides map[Tier]TierLabel) error {
 	for tier, ov := range overrides {
 		if !tier.Valid() {
@@ -101,10 +101,10 @@ func validateTierLabelValue(field, raw string) error {
 		}
 	}
 	for _, r := range trimmed {
-		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
 			return &ValidationError{
 				Field:   field,
-				Message: "must not contain control or format characters",
+				Message: "must not contain control, format, or line/paragraph separator characters",
 			}
 		}
 	}

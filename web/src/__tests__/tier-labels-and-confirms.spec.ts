@@ -110,6 +110,17 @@ describe('TierLabelsForm', () => {
     const errEl = wrapper.find('[data-testid="tier-labels-error"]')
     expect(errEl.text()).toContain('must be at most 40 characters')
     expect(errEl.attributes('aria-live')).toBe('assertive')
+
+    const resetButtons = [
+      wrapper.find('[data-testid="tier-reset-employee"]'),
+      wrapper.find('[data-testid="tier-reset-manager"]'),
+      wrapper.find('[data-testid="tier-reset-department_head"]'),
+    ]
+    const ariaLabels = resetButtons.map((btn) => btn.attributes('aria-label') ?? '')
+    expect(new Set(ariaLabels).size).toBe(3)
+    for (let i = 0; i < resetButtons.length; i += 1) {
+      expect(ariaLabels[i]).toContain(resetButtons[i].text().trim())
+    }
   })
 
   it('emits only changed non-default tiers with empty string for default-equal language', async () => {
@@ -169,8 +180,7 @@ describe('UsersView confirmations and autocomplete', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('requires confirmation before revoke/reset, cancels cleanly, and sets autocomplete=new-password', async () => {
-    const mutatingCalls: string[] = []
+  function mountUsersView(mutatingCalls: string[]) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = (init?.method ?? 'GET').toUpperCase()
@@ -196,45 +206,87 @@ describe('UsersView confirmations and autocomplete', () => {
       createApiClient({ fetchImpl: fetchMock as typeof fetch, getCsrfToken: () => auth.csrfToken }),
     )
 
-    const wrapper = mount(UsersView, { global: { plugins: [i18n] } })
-    await flushPromises()
+    return mount(UsersView, {
+      attachTo: document.body,
+      global: { plugins: [i18n] },
+    })
+  }
 
-    expect(wrapper.find('[data-testid="user-input-password"]').attributes('autocomplete')).toBe(
-      'new-password',
-    )
+  it('sets autocomplete=new-password on admin create-user password input', async () => {
+    const wrapper = mountUsersView([])
+    try {
+      await flushPromises()
+      expect(wrapper.find('[data-testid="user-input-password"]').attributes('autocomplete')).toBe(
+        'new-password',
+      )
+    } finally {
+      wrapper.unmount()
+    }
+  })
 
-    // Cancel revoke -> zero API calls
-    await wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`).trigger('click')
-    expect(mutatingCalls).toHaveLength(0)
-    await wrapper
-      .find(`[data-testid="user-cancel-revoke-sessions-${sampleUser.email}"]`)
-      .trigger('click')
-    expect(mutatingCalls).toHaveLength(0)
+  it('requires confirmation and manages focus for revoke sessions', async () => {
+    const mutatingCalls: string[] = []
+    const wrapper = mountUsersView(mutatingCalls)
+    try {
+      await flushPromises()
 
-    // Confirm revoke -> exactly one API call
-    await wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`).trigger('click')
-    expect(mutatingCalls).toHaveLength(0)
-    await wrapper
-      .find(`[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`)
-      .trigger('click')
-    await flushPromises()
-    expect(mutatingCalls).toEqual([`DELETE /api/v1/admin/users/${sampleUser.id}/sessions`])
+      const triggerSelector = `[data-testid="user-revoke-sessions-${sampleUser.email}"]`
+      const confirmSelector = `[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`
+      const cancelSelector = `[data-testid="user-cancel-revoke-sessions-${sampleUser.email}"]`
 
-    // Cancel reset -> no new call; confirm reset -> exactly one new call
-    await wrapper.find(`[data-testid="user-reset-passkeys-${sampleUser.email}"]`).trigger('click')
-    await wrapper
-      .find(`[data-testid="user-cancel-reset-passkeys-${sampleUser.email}"]`)
-      .trigger('click')
-    expect(mutatingCalls).toHaveLength(1)
+      await wrapper.find(triggerSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
 
-    await wrapper.find(`[data-testid="user-reset-passkeys-${sampleUser.email}"]`).trigger('click')
-    await wrapper
-      .find(`[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`)
-      .trigger('click')
-    await flushPromises()
-    expect(mutatingCalls).toEqual([
-      `DELETE /api/v1/admin/users/${sampleUser.id}/sessions`,
-      `DELETE /api/v1/admin/users/${sampleUser.id}/passkeys`,
-    ])
+      await wrapper.find(cancelSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(triggerSelector).element)
+
+      await wrapper.find(triggerSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+
+      await wrapper.find(confirmSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toEqual([`DELETE /api/v1/admin/users/${sampleUser.id}/sessions`])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('requires confirmation and manages focus for reset passkeys', async () => {
+    const mutatingCalls: string[] = []
+    const wrapper = mountUsersView(mutatingCalls)
+    try {
+      await flushPromises()
+
+      const triggerSelector = `[data-testid="user-reset-passkeys-${sampleUser.email}"]`
+      const confirmSelector = `[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`
+      const cancelSelector = `[data-testid="user-cancel-reset-passkeys-${sampleUser.email}"]`
+
+      await wrapper.find(triggerSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+
+      await wrapper.find(cancelSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(triggerSelector).element)
+
+      await wrapper.find(triggerSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toHaveLength(0)
+      expect(document.activeElement).toBe(wrapper.find(confirmSelector).element)
+
+      await wrapper.find(confirmSelector).trigger('click')
+      await flushPromises()
+      expect(mutatingCalls).toEqual([`DELETE /api/v1/admin/users/${sampleUser.id}/passkeys`])
+    } finally {
+      wrapper.unmount()
+    }
   })
 })

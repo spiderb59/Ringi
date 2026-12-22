@@ -116,6 +116,7 @@ function handleSubmit(): void {
           type="button"
           class="btn btn-sm"
           :disabled="saving"
+          :aria-label="t('admin.departments.tierResetAriaLabel', { tier: tierKeyLabel(tier) })"
           :data-testid="`tier-reset-${tier}`"
           @click="resetTierToDefault(tier)"
         >

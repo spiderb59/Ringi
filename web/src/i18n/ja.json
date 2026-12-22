@@ -154,6 +154,7 @@
       "tierDefaultHelper": "既定値: {value}",
       "tierOverriddenBadge": "上書き中",
       "tierResetButton": "既定値に戻す",
+      "tierResetAriaLabel": "既定値に戻す: {tier}",
       "saveTierLabelsButton": "表示名を保存",
       "tierLabelsSavedNotice": "役職階層の表示名を更新しました。",
       "tierLabelsError": "役職階層の表示名を更新できませんでした。"
