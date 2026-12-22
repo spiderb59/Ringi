@@ -4,6 +4,14 @@ import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import TwoFactorView from '../views/TwoFactorView.vue'
 import AccountSecurityView from '../views/AccountSecurityView.vue'
+import DepartmentsView from '../views/admin/DepartmentsView.vue'
+import UsersView from '../views/admin/UsersView.vue'
+import RolesView from '../views/admin/RolesView.vue'
+
+function hasAnyPermission(perms: readonly string[] | undefined, required: readonly string[]): boolean {
+  if (!perms || required.length === 0) return false
+  return required.some((code) => perms.includes(code))
+}
 
 export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
   const router = createRouter({
@@ -28,6 +36,24 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         path: '/account/security',
         name: 'account-security',
         component: AccountSecurityView,
+      },
+      {
+        path: '/admin/departments',
+        name: 'admin-departments',
+        component: DepartmentsView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/users',
+        name: 'admin-users',
+        component: UsersView,
+        meta: { permissions: ['users:manage', 'rbac:manage', 'users:manage_2fa'] },
+      },
+      {
+        path: '/admin/roles',
+        name: 'admin-roles',
+        component: RolesView,
+        meta: { permissions: ['rbac:manage'] },
       },
       {
         path: '/:pathMatch(.*)*',
@@ -61,6 +87,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
 
     // phase === 'authenticated': authenticated users never see login or 2FA screens.
     if (to.name === 'login' || to.name === 'two-factor') {
+      return { name: 'account-security' }
+    }
+
+    const required = to.meta.permissions as readonly string[] | undefined
+    if (required && !hasAnyPermission(auth.user?.permissions, required)) {
       return { name: 'account-security' }
     }
     return true

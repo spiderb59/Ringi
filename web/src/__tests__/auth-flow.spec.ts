@@ -130,6 +130,45 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     finishPasskeyRegistration: vi.fn(async ({ label }) => samplePasskey({ label })),
     updateMyPasskeyLabel: vi.fn(async (id, { label }) => samplePasskey({ id, label })),
     deleteMyPasskey: vi.fn(async () => undefined),
+    listAdminDepartments: vi.fn(async () => ({ departments: [] })),
+    createDepartment: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    updateDepartment: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    deleteDepartment: vi.fn(async () => undefined),
+    getTierLabels: vi.fn(async () => ({
+      employee: { ja: '一般社員', en: 'Employee' },
+      manager: { ja: '課長', en: 'Manager' },
+      department_head: { ja: '部長', en: 'Department Head' },
+    })),
+    updateTierLabels: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    listUserDirectory: vi.fn(async () => ({ users: [] })),
+    listAdminUsers: vi.fn(async () => ({ users: [] })),
+    createAdminUser: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    updateAdminUser: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    deactivateAdminUser: vi.fn(async () => undefined),
+    replaceUserRoles: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    revokeUserSessions: vi.fn(async () => ({ revoked_count: 0 })),
+    resetUserPasskeys: vi.fn(async () => ({ revoked_count: 0 })),
+    listPermissions: vi.fn(async () => ({ permissions: [] })),
+    listRoles: vi.fn(async () => ({ roles: [] })),
+    createRole: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    updateRole: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    deleteRole: vi.fn(async () => undefined),
     ...overrides,
   }
 }

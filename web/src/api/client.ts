@@ -26,6 +26,36 @@ export type PasskeyRegistrationFinishRequest =
   components['schemas']['PasskeyRegistrationFinishRequest']
 export type UpdatePasskeyLabelRequest = components['schemas']['UpdatePasskeyLabelRequest']
 
+export type TierLabelEntry = components['schemas']['TierLabelEntry']
+export type TierLabelsResponse = components['schemas']['TierLabelsResponse']
+export type UpdateTierLabelsRequest = components['schemas']['UpdateTierLabelsRequest']
+export type AdminDepartmentDetail = components['schemas']['AdminDepartmentDetail']
+export type AdminDepartmentListResponse = components['schemas']['AdminDepartmentListResponse']
+export type CreateDepartmentRequest = components['schemas']['CreateDepartmentRequest']
+export type UpdateDepartmentRequest = components['schemas']['UpdateDepartmentRequest']
+export type UserDirectoryItem = components['schemas']['UserDirectoryItem']
+export type UserDirectoryListResponse = components['schemas']['UserDirectoryListResponse']
+export type AdminUserDetail = components['schemas']['AdminUserDetail']
+export type AdminUserListResponse = components['schemas']['AdminUserListResponse']
+export type CreateUserRequest = components['schemas']['CreateUserRequest']
+export type UpdateUserRequest = components['schemas']['UpdateUserRequest']
+export type ReplaceUserRolesRequest = components['schemas']['ReplaceUserRolesRequest']
+export type RevokeCountResponse = components['schemas']['RevokeCountResponse']
+export type PermissionItem = components['schemas']['PermissionItem']
+export type PermissionListResponse = components['schemas']['PermissionListResponse']
+export type RoleDetail = components['schemas']['RoleDetail']
+export type RoleListResponse = components['schemas']['RoleListResponse']
+export type CreateRoleRequest = components['schemas']['CreateRoleRequest']
+export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest']
+
+export interface ListAdminUsersFilter {
+  department_id?: string
+  department_tier?: DepartmentTier
+  role?: string
+  is_active?: boolean
+  search?: string
+}
+
 export const BASE_DOCUMENT_TITLE = 'Ringi — 稟議システム'
 export const CSRF_HEADER_NAME = 'X-CSRF-Token'
 
@@ -201,6 +231,98 @@ export function createApiClient(options: ApiClientOptions = {}) {
         'DELETE',
         `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
       )
+    },
+    listAdminDepartments(): Promise<AdminDepartmentListResponse> {
+      return requestJson<AdminDepartmentListResponse>('GET', '/api/v1/admin/departments')
+    },
+    createDepartment(payload: CreateDepartmentRequest): Promise<AdminDepartmentDetail> {
+      return requestJson<AdminDepartmentDetail>('POST', '/api/v1/admin/departments', payload)
+    },
+    updateDepartment(
+      departmentId: string,
+      payload: UpdateDepartmentRequest,
+    ): Promise<AdminDepartmentDetail> {
+      return requestJson<AdminDepartmentDetail>(
+        'PUT',
+        `/api/v1/admin/departments/${encodeURIComponent(departmentId)}`,
+        payload,
+      )
+    },
+    deleteDepartment(departmentId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/admin/departments/${encodeURIComponent(departmentId)}`,
+      )
+    },
+    getTierLabels(): Promise<TierLabelsResponse> {
+      return requestJson<TierLabelsResponse>('GET', '/api/v1/admin/tier-labels')
+    },
+    updateTierLabels(payload: UpdateTierLabelsRequest): Promise<TierLabelsResponse> {
+      return requestJson<TierLabelsResponse>('PUT', '/api/v1/admin/tier-labels', payload)
+    },
+    listUserDirectory(): Promise<UserDirectoryListResponse> {
+      return requestJson<UserDirectoryListResponse>('GET', '/api/v1/users/directory')
+    },
+    listAdminUsers(filter: ListAdminUsersFilter = {}): Promise<AdminUserListResponse> {
+      const params = new URLSearchParams()
+      if (filter.department_id) params.set('department_id', filter.department_id)
+      if (filter.department_tier) params.set('department_tier', filter.department_tier)
+      if (filter.role) params.set('role', filter.role)
+      if (filter.is_active !== undefined) params.set('is_active', String(filter.is_active))
+      if (filter.search) params.set('search', filter.search)
+      const qs = params.toString()
+      return requestJson<AdminUserListResponse>('GET', qs ? `/api/v1/admin/users?${qs}` : '/api/v1/admin/users')
+    },
+    createAdminUser(payload: CreateUserRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>('POST', '/api/v1/admin/users', payload)
+    },
+    updateAdminUser(userId: string, payload: UpdateUserRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>(
+        'PUT',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}`,
+        payload,
+      )
+    },
+    deactivateAdminUser(userId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/admin/users/${encodeURIComponent(userId)}`)
+    },
+    replaceUserRoles(userId: string, payload: ReplaceUserRolesRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>(
+        'PUT',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/roles`,
+        payload,
+      )
+    },
+    revokeUserSessions(userId: string): Promise<RevokeCountResponse> {
+      return requestJson<RevokeCountResponse>(
+        'DELETE',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/sessions`,
+      )
+    },
+    resetUserPasskeys(userId: string): Promise<RevokeCountResponse> {
+      return requestJson<RevokeCountResponse>(
+        'DELETE',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/passkeys`,
+      )
+    },
+    listPermissions(): Promise<PermissionListResponse> {
+      return requestJson<PermissionListResponse>('GET', '/api/v1/admin/rbac/permissions')
+    },
+    listRoles(): Promise<RoleListResponse> {
+      return requestJson<RoleListResponse>('GET', '/api/v1/admin/rbac/roles')
+    },
+    createRole(payload: CreateRoleRequest): Promise<RoleDetail> {
+      return requestJson<RoleDetail>('POST', '/api/v1/admin/rbac/roles', payload)
+    },
+    updateRole(roleId: string, payload: UpdateRoleRequest): Promise<RoleDetail> {
+      return requestJson<RoleDetail>(
+        'PUT',
+        `/api/v1/admin/rbac/roles/${encodeURIComponent(roleId)}`,
+        payload,
+      )
+    },
+    deleteRole(roleId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/admin/rbac/roles/${encodeURIComponent(roleId)}`)
     },
   }
 }

@@ -21,6 +21,18 @@ const status = ref<'loading' | 'ready' | 'error'>('loading')
 const signingOut = ref(false)
 
 const isQA = computed(() => isQAEnvironment(meta.value))
+const canManageDepartments = computed(
+  () => auth.user?.permissions.includes('departments:manage') ?? false,
+)
+const canManageUsers = computed(() => {
+  const perms = auth.user?.permissions ?? []
+  return (
+    perms.includes('users:manage') ||
+    perms.includes('rbac:manage') ||
+    perms.includes('users:manage_2fa')
+  )
+})
+const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
 
 watchEffect(() => {
   if (typeof document !== 'undefined') {
@@ -93,6 +105,30 @@ onMounted(async () => {
         <nav v-if="auth.isAuthenticated" class="shell-nav" aria-label="Primary">
           <RouterLink :to="{ name: 'account-security' }" class="nav-link">
             {{ t('app.navSecurity') }}
+          </RouterLink>
+          <RouterLink
+            v-if="canManageDepartments"
+            :to="{ name: 'admin-departments' }"
+            class="nav-link"
+            data-testid="nav-admin-departments"
+          >
+            {{ t('app.navDepartments') }}
+          </RouterLink>
+          <RouterLink
+            v-if="canManageUsers"
+            :to="{ name: 'admin-users' }"
+            class="nav-link"
+            data-testid="nav-admin-users"
+          >
+            {{ t('app.navUsers') }}
+          </RouterLink>
+          <RouterLink
+            v-if="canManageRoles"
+            :to="{ name: 'admin-roles' }"
+            class="nav-link"
+            data-testid="nav-admin-roles"
+          >
+            {{ t('app.navRoles') }}
           </RouterLink>
         </nav>
 

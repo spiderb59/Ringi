@@ -200,3 +200,13 @@
   - Added narrow 2-method `TierLabelStore` interface and handlers in `internal/httpapi/org_tier_labels.go`, wired `TierLabels` into `Handler` / `HandlerDeps` (`Validate()` check + `cmd/ringi/serve.go` + test harnesses) with zero store changes.
   - Added both endpoints to `TestOpenAPIEndpointChecklistAndQAWorkflow` (`45/45` operations covered), updated the golden route dump in `internal/httpapi/characterize_test.go`, and asserted `admin.tier_labels_updated` with `request_id == X-Request-Id` in `internal/endpoint/audit_deactivation_postgres_test.go`.
 - **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `321` `--- PASS` (`320` + `1` new `TierLabels` `HandlerDeps.Validate` subtest), `0` failures, `0` skipped.
+
+## 2026-12-22T19:04+09:00 — `U2-C10` Frontend Admin Departments, Multi-Tier Users & Managed RBAC Views (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"now for c10"* (`2026-12-22T18:58:16+09:00`).
+- **Action** (frontend only; zero Go changes):
+  - Extended `web/src/api/client.ts` with OpenAPI-typed admin methods for departments, tier-label overrides, user directory/admin/roles/sessions/passkeys, and RBAC permissions/roles (reusing in-memory CSRF token injection).
+  - Added permission-guarded routes (`/admin/departments`, `/admin/users`, `/admin/roles`) in `web/src/router/index.ts` and permission-gated nav links in `web/src/App.vue`.
+  - Built accessible, token-styled `web/src/views/admin/DepartmentsView.vue` (departments CRUD, primary leader selectors, editable bilingual tier-label overrides), `web/src/views/admin/UsersView.vue` (filters, provision/edit, role checkboxes, revoke sessions, reset passkeys, inline-confirmed deactivate), and `web/src/views/admin/RolesView.vue` (system-role delete protection, permission checkboxes, custom role CRUD).
+  - Added matching `admin.*` namespaces to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  - Added `web/src/__tests__/admin-rbac.spec.ts` covering route permission guards, department CRUD + tier labels + `409` delete conflict, user session/passkey/deactivate flows, and system-role protection + custom role CRUD (and updated the `auth-flow.spec.ts` API stub for the new client methods).
+- **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `3` files / `19` tests passed (up from `2` files / `14` tests), production bundle built cleanly.
