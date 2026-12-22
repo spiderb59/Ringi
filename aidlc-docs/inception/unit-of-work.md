@@ -110,7 +110,7 @@ Every unit below executes **Step 0 (`chore(skills)`)** first if any listed gover
 
 #### `U2-C8` — `testcontainers-go` Auth, 2FA, CSRF & RBAC Endpoint Suite
 - **Concern**: Real PostgreSQL integration tests verifying every Unit 2 OpenAPI operation, deactivation session kill, last-admin `409`, Passkey IDOR `404`, and `audit_events` auth entries.
-- **Files**: `internal/store/auth_org_postgres_test.go`.
+- **Files**: `internal/endpoint/*_postgres_test.go`.
 - **Commit**: `test(u2-endpoint): add testcontainers PostgreSQL suite for auth, 2FA, org, and RBAC endpoints`
 - **DONE WHEN**: `make test-endpoint` passes with `-race` against `postgres:17-alpine` and `make lint` passes.
 

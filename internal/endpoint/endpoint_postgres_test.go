@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -343,13 +344,19 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	t.Logf("OpenAPI checklist coverage: %d/%d operations covered", len(coveredOps), totalOps)
 
 	// Assert OpenAPI spec completeness: every path + verb in api/openapi.yaml was tested.
+	var uncovered []string
 	for specPath, verbs := range doc.Paths {
 		for verb := range verbs {
 			key := strings.ToLower(verb) + " " + specPath
 			if !coveredOps[key] {
-				t.Fatalf("OpenAPI operation %q in api/openapi.yaml has no endpoint test coverage", key)
+				uncovered = append(uncovered, key)
 			}
 		}
+	}
+	if len(uncovered) > 0 {
+		sort.Strings(uncovered)
+		t.Fatalf("OpenAPI operations in api/openapi.yaml with no endpoint test coverage (%d): %s",
+			len(uncovered), strings.Join(uncovered, ", "))
 	}
 }
 

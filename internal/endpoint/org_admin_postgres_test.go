@@ -1,6 +1,7 @@
 package endpoint_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -372,10 +373,22 @@ func TestOrgAdminEndpoints_AuthorizationNegatives(t *testing.T) {
 		rec = stack.doJSON(t, http.MethodGet, "/api/v1/users/directory", nil, []*http.Cookie{staffCk}, nil)
 		requireStatus(t, rec, http.StatusOK, "staff GET /users/directory")
 		assertMatchesOpenAPISchema(t, doc, "UserDirectoryListResponse", rec.Body.Bytes())
-		body := strings.ToLower(rec.Body.String())
-		for _, banned := range []string{"email", "password", "hash", "csrf", "token"} {
-			if strings.Contains(body, banned) {
-				t.Fatalf("user directory must not expose %q: %s", banned, rec.Body.String())
+
+		var dirResp struct {
+			Users []map[string]any `json:"users"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &dirResp); err != nil {
+			t.Fatalf("unmarshal user directory: %v", err)
+		}
+		wantKeys := []string{"department_id", "department_tier", "display_name_en", "display_name_ja", "id"}
+		for i, item := range dirResp.Users {
+			gotKeys := make([]string, 0, len(item))
+			for k := range item {
+				gotKeys = append(gotKeys, k)
+			}
+			slices.Sort(gotKeys)
+			if !slices.Equal(gotKeys, wantKeys) {
+				t.Fatalf("user directory item[%d] keys = %v, want exact contract keys %v", i, gotKeys, wantKeys)
 			}
 		}
 	})
