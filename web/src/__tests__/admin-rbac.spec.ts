@@ -184,19 +184,28 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       if (url === '/api/v1/admin/tier-labels' && method === 'PUT') {
         return jsonResponse({
           employee: {
-            label: body.employee,
+            label: {
+              ja: body.employee?.ja || '一般社員',
+              en: body.employee?.en || 'Employee',
+            },
             default: { ja: '一般社員', en: 'Employee' },
-            overridden: false,
+            overridden: Boolean(body.employee?.ja || body.employee?.en),
           },
           manager: {
-            label: body.manager,
+            label: {
+              ja: body.manager?.ja || '課長',
+              en: body.manager?.en || 'Manager',
+            },
             default: { ja: '課長', en: 'Manager' },
-            overridden: true,
+            overridden: Boolean(body.manager?.ja || body.manager?.en),
           },
           department_head: {
-            label: body.department_head,
+            label: {
+              ja: body.department_head?.ja || '部長',
+              en: body.department_head?.en || 'Department Head',
+            },
             default: { ja: '部長', en: 'Department Head' },
-            overridden: false,
+            overridden: Boolean(body.department_head?.ja || body.department_head?.en),
           },
         })
       }
@@ -286,10 +295,16 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     expect(wrapper.find(`[data-testid="user-row-${sampleUser.email}"]`).exists()).toBe(true)
 
     await wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`).trigger('click')
+    await wrapper
+      .find(`[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`)
+      .trigger('click')
     await flushPromises()
     expect(calls).toContain(`DELETE /api/v1/admin/users/${sampleUser.id}/sessions`)
 
     await wrapper.find(`[data-testid="user-reset-passkeys-${sampleUser.email}"]`).trigger('click')
+    await wrapper
+      .find(`[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`)
+      .trigger('click')
     await flushPromises()
     expect(calls).toContain(`DELETE /api/v1/admin/users/${sampleUser.id}/passkeys`)
 

@@ -151,6 +151,9 @@
       "tierLabelsDescription": "Customize bilingual display names for department hierarchy tiers. Leave both fields blank to reset to the built-in default.",
       "tierJaLabel": "Japanese label",
       "tierEnLabel": "English label",
+      "tierDefaultHelper": "Default: {value}",
+      "tierOverriddenBadge": "Overridden",
+      "tierResetButton": "Reset to default",
       "saveTierLabelsButton": "Save tier labels",
       "tierLabelsSavedNotice": "Tier display labels updated.",
       "tierLabelsError": "Unable to update tier display labels."
@@ -190,7 +193,9 @@
       "saveError": "Unable to save user.",
       "actionError": "Unable to complete account action.",
       "revokeSessionsButton": "Revoke sessions",
+      "confirmRevokeSessionsButton": "Confirm: sign {email} out on all devices",
       "resetPasskeysButton": "Reset passkeys",
+      "confirmResetPasskeysButton": "Confirm: remove all passkeys for {email}",
       "deactivateButton": "Deactivate",
       "confirmDeactivateButton": "Confirm deactivate"
     },

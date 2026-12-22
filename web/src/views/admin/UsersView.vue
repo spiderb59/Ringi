@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   ApiClientError,
@@ -24,8 +24,41 @@ const notice = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const saving = ref(false)
 const editingId = ref<string | null>(null)
-const confirmDeactivateId = ref<string | null>(null)
+type ConfirmActionKind = 'revoke' | 'reset' | 'deactivate'
+const confirmAction = ref<{ userId: string; kind: ConfirmActionKind } | null>(null)
 const busyUserId = ref<string | null>(null)
+
+function isConfirming(userId: string, kind: ConfirmActionKind): boolean {
+  return confirmAction.value?.userId === userId && confirmAction.value?.kind === kind
+}
+
+async function openConfirm(userId: string, kind: ConfirmActionKind, email: string): Promise<void> {
+  confirmAction.value = { userId, kind }
+  await nextTick()
+  const testId =
+    kind === 'revoke'
+      ? `user-confirm-revoke-sessions-${email}`
+      : kind === 'reset'
+        ? `user-confirm-reset-passkeys-${email}`
+        : `user-confirm-deactivate-${email}`
+  const el = document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)
+  el?.focus()
+}
+
+async function cancelConfirm(userId: string, kind: ConfirmActionKind, email: string): Promise<void> {
+  if (isConfirming(userId, kind)) {
+    confirmAction.value = null
+  }
+  await nextTick()
+  const testId =
+    kind === 'revoke'
+      ? `user-revoke-sessions-${email}`
+      : kind === 'reset'
+        ? `user-reset-passkeys-${email}`
+        : `user-deactivate-${email}`
+  const el = document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)
+  el?.focus()
+}
 
 const canManageUsers = computed(() => auth.user?.permissions.includes('users:manage') ?? false)
 const canManageRBAC = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
@@ -207,6 +240,7 @@ async function handleRevokeSessions(userId: string): Promise<void> {
   notice.value = null
   try {
     const res = await getActiveApiClient().revokeUserSessions(userId)
+    confirmAction.value = null
     notice.value = t('admin.users.sessionsRevokedNotice', { count: res.revoked_count })
   } catch (err) {
     actionError.value = errorMessage(err, 'admin.users.actionError')
@@ -221,6 +255,7 @@ async function handleResetPasskeys(userId: string): Promise<void> {
   notice.value = null
   try {
     const res = await getActiveApiClient().resetUserPasskeys(userId)
+    confirmAction.value = null
     notice.value = t('admin.users.passkeysResetNotice', { count: res.revoked_count })
     await fetchUsers()
   } catch (err) {
@@ -236,7 +271,7 @@ async function handleDeactivate(userId: string): Promise<void> {
   notice.value = null
   try {
     await getActiveApiClient().deactivateAdminUser(userId)
-    confirmDeactivateId.value = null
+    confirmAction.value = null
     notice.value = t('admin.users.deactivatedNotice')
     await fetchUsers()
   } catch (err) {
@@ -341,28 +376,70 @@ onMounted(loadAll)
                   >
                     {{ t('admin.edit') }}
                   </button>
-                  <button
-                    v-if="canManageUsers"
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busyUserId === u.id"
-                    :data-testid="`user-revoke-sessions-${u.email}`"
-                    @click="handleRevokeSessions(u.id)"
-                  >
-                    {{ t('admin.users.revokeSessionsButton') }}
-                  </button>
-                  <button
-                    v-if="canManage2FA"
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busyUserId === u.id"
-                    :data-testid="`user-reset-passkeys-${u.email}`"
-                    @click="handleResetPasskeys(u.id)"
-                  >
-                    {{ t('admin.users.resetPasskeysButton') }}
-                  </button>
+                  <template v-if="canManageUsers">
+                    <template v-if="isConfirming(u.id, 'revoke')">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-danger"
+                        :disabled="busyUserId === u.id"
+                        :data-testid="`user-confirm-revoke-sessions-${u.email}`"
+                        @click="handleRevokeSessions(u.id)"
+                      >
+                        {{ t('admin.users.confirmRevokeSessionsButton', { email: u.email }) }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        :data-testid="`user-cancel-revoke-sessions-${u.email}`"
+                        @click="cancelConfirm(u.id, 'revoke', u.email)"
+                      >
+                        {{ t('admin.cancel') }}
+                      </button>
+                    </template>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busyUserId === u.id"
+                      :data-testid="`user-revoke-sessions-${u.email}`"
+                      @click="openConfirm(u.id, 'revoke', u.email)"
+                    >
+                      {{ t('admin.users.revokeSessionsButton') }}
+                    </button>
+                  </template>
+                  <template v-if="canManage2FA">
+                    <template v-if="isConfirming(u.id, 'reset')">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-danger"
+                        :disabled="busyUserId === u.id"
+                        :data-testid="`user-confirm-reset-passkeys-${u.email}`"
+                        @click="handleResetPasskeys(u.id)"
+                      >
+                        {{ t('admin.users.confirmResetPasskeysButton', { email: u.email }) }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        :data-testid="`user-cancel-reset-passkeys-${u.email}`"
+                        @click="cancelConfirm(u.id, 'reset', u.email)"
+                      >
+                        {{ t('admin.cancel') }}
+                      </button>
+                    </template>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busyUserId === u.id"
+                      :data-testid="`user-reset-passkeys-${u.email}`"
+                      @click="openConfirm(u.id, 'reset', u.email)"
+                    >
+                      {{ t('admin.users.resetPasskeysButton') }}
+                    </button>
+                  </template>
                   <template v-if="canManageUsers && u.is_active">
-                    <template v-if="confirmDeactivateId === u.id">
+                    <template v-if="isConfirming(u.id, 'deactivate')">
                       <button
                         type="button"
                         class="btn btn-sm btn-danger"
@@ -372,7 +449,12 @@ onMounted(loadAll)
                       >
                         {{ t('admin.users.confirmDeactivateButton') }}
                       </button>
-                      <button type="button" class="btn btn-sm" @click="confirmDeactivateId = null">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        :data-testid="`user-cancel-deactivate-${u.email}`"
+                        @click="cancelConfirm(u.id, 'deactivate', u.email)"
+                      >
                         {{ t('admin.cancel') }}
                       </button>
                     </template>
@@ -381,7 +463,7 @@ onMounted(loadAll)
                       type="button"
                       class="btn btn-sm"
                       :data-testid="`user-deactivate-${u.email}`"
-                      @click="confirmDeactivateId = u.id"
+                      @click="openConfirm(u.id, 'deactivate', u.email)"
                     >
                       {{ t('admin.users.deactivateButton') }}
                     </button>
@@ -406,6 +488,7 @@ onMounted(loadAll)
             v-model="form.email"
             type="email"
             required
+            autocomplete="off"
             :disabled="editingId !== null"
             data-testid="user-input-email"
           />
@@ -417,6 +500,7 @@ onMounted(loadAll)
             type="password"
             required
             minlength="12"
+            autocomplete="new-password"
             data-testid="user-input-password"
           />
         </label>
@@ -426,6 +510,7 @@ onMounted(loadAll)
             v-model="form.display_name_ja"
             type="text"
             required
+            autocomplete="off"
             :disabled="!canManageUsers"
             data-testid="user-input-name-ja"
           />
@@ -436,6 +521,7 @@ onMounted(loadAll)
             v-model="form.display_name_en"
             type="text"
             required
+            autocomplete="off"
             :disabled="!canManageUsers"
             data-testid="user-input-name-en"
           />

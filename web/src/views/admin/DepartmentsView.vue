@@ -7,8 +7,10 @@ import {
   type AdminDepartmentDetail,
   type DepartmentTier,
   type TierLabelsResponse,
+  type UpdateTierLabelsRequest,
   type UserDirectoryItem,
 } from '../../api/client'
+import TierLabelsForm from '../../components/admin/departments/TierLabelsForm.vue'
 
 const { t, locale } = useI18n()
 
@@ -20,6 +22,9 @@ const notice = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const saving = ref(false)
 const savingTierLabels = ref(false)
+const tierLabelsError = ref<string | null>(null)
+const tierLabelsNotice = ref<string | null>(null)
+const tierLabels = ref<TierLabelsResponse | null>(null)
 const editingId = ref<string | null>(null)
 const confirmDeleteId = ref<string | null>(null)
 const deletingId = ref<string | null>(null)
@@ -31,13 +36,6 @@ const form = reactive({
   primary_section_chief_id: '',
   primary_department_head_id: '',
   is_active: true,
-})
-
-const tiers: DepartmentTier[] = ['employee', 'manager', 'department_head']
-const tierForm = reactive({
-  employee: { ja: '', en: '' },
-  manager: { ja: '', en: '' },
-  department_head: { ja: '', en: '' },
 })
 
 function errorMessage(err: unknown, fallbackKey: string): string {
@@ -78,18 +76,6 @@ function userDisplayName(u: UserDirectoryItem): string {
   return locale.value === 'ja' ? u.display_name_ja : u.display_name_en
 }
 
-function tierKeyLabel(tier: DepartmentTier): string {
-  if (tier === 'employee') return t('security.tierEmployee')
-  if (tier === 'manager') return t('security.tierManager')
-  return t('security.tierDepartmentHead')
-}
-
-function applyTierLabels(data: TierLabelsResponse): void {
-  tierForm.employee = { ...data.employee.label }
-  tierForm.manager = { ...data.manager.label }
-  tierForm.department_head = { ...data.department_head.label }
-}
-
 async function loadAll(): Promise<void> {
   loading.value = true
   loadError.value = null
@@ -102,7 +88,7 @@ async function loadAll(): Promise<void> {
     ])
     departments.value = deptRes.departments
     directory.value = dirRes.users
-    applyTierLabels(tierRes)
+    tierLabels.value = tierRes
   } catch (err) {
     loadError.value = errorMessage(err, 'admin.departments.loadError')
   } finally {
@@ -159,23 +145,16 @@ async function handleDelete(deptId: string): Promise<void> {
   }
 }
 
-async function handleSaveTierLabels(): Promise<void> {
+async function handleSaveTierLabels(payload: UpdateTierLabelsRequest): Promise<void> {
   savingTierLabels.value = true
-  actionError.value = null
-  notice.value = null
+  tierLabelsError.value = null
+  tierLabelsNotice.value = null
   try {
-    const updated = await getActiveApiClient().updateTierLabels({
-      employee: { ja: tierForm.employee.ja.trim(), en: tierForm.employee.en.trim() },
-      manager: { ja: tierForm.manager.ja.trim(), en: tierForm.manager.en.trim() },
-      department_head: {
-        ja: tierForm.department_head.ja.trim(),
-        en: tierForm.department_head.en.trim(),
-      },
-    })
-    applyTierLabels(updated)
-    notice.value = t('admin.departments.tierLabelsSavedNotice')
+    const updated = await getActiveApiClient().updateTierLabels(payload)
+    tierLabels.value = updated
+    tierLabelsNotice.value = t('admin.departments.tierLabelsSavedNotice')
   } catch (err) {
-    actionError.value = errorMessage(err, 'admin.departments.tierLabelsError')
+    tierLabelsError.value = errorMessage(err, 'admin.departments.tierLabelsError')
   } finally {
     savingTierLabels.value = false
   }
@@ -282,17 +261,30 @@ onMounted(loadAll)
             v-model="form.code"
             type="text"
             required
+            autocomplete="off"
             :disabled="editingId !== null"
             data-testid="dept-input-code"
           />
         </label>
         <label class="field">
           <span>{{ t('admin.departments.nameJaLabel') }}</span>
-          <input v-model="form.name_ja" type="text" required data-testid="dept-input-name-ja" />
+          <input
+            v-model="form.name_ja"
+            type="text"
+            required
+            autocomplete="off"
+            data-testid="dept-input-name-ja"
+          />
         </label>
         <label class="field">
           <span>{{ t('admin.departments.nameEnLabel') }}</span>
-          <input v-model="form.name_en" type="text" required data-testid="dept-input-name-en" />
+          <input
+            v-model="form.name_en"
+            type="text"
+            required
+            autocomplete="off"
+            data-testid="dept-input-name-en"
+          />
         </label>
         <label v-if="editingId" class="field">
           <span>{{ t('admin.departments.primaryChiefLabel') }}</span>
@@ -345,39 +337,14 @@ onMounted(loadAll)
         </div>
       </form>
 
-      <form class="panel form-grid" data-testid="tier-labels-form" @submit.prevent="handleSaveTierLabels">
-        <h3>{{ t('admin.departments.tierLabelsHeading') }}</h3>
-        <p class="view-description">{{ t('admin.departments.tierLabelsDescription') }}</p>
-        <div v-for="tier in tiers" :key="tier" class="tier-row">
-          <strong class="tier-title">{{ tierKeyLabel(tier) }}</strong>
-          <label class="field">
-            <span>{{ t('admin.departments.tierJaLabel') }}</span>
-            <input
-              v-model="tierForm[tier].ja"
-              type="text"
-              :data-testid="`tier-input-${tier}-ja`"
-            />
-          </label>
-          <label class="field">
-            <span>{{ t('admin.departments.tierEnLabel') }}</span>
-            <input
-              v-model="tierForm[tier].en"
-              type="text"
-              :data-testid="`tier-input-${tier}-en`"
-            />
-          </label>
-        </div>
-        <div class="form-actions">
-          <button
-            type="submit"
-            class="btn btn-primary"
-            :disabled="savingTierLabels"
-            data-testid="tier-labels-submit"
-          >
-            {{ savingTierLabels ? t('admin.saving') : t('admin.departments.saveTierLabelsButton') }}
-          </button>
-        </div>
-      </form>
+      <TierLabelsForm
+        v-if="tierLabels"
+        :tier-labels="tierLabels"
+        :saving="savingTierLabels"
+        :error="tierLabelsError"
+        :notice="tierLabelsNotice"
+        @save="handleSaveTierLabels"
+      />
     </template>
   </section>
 </template>

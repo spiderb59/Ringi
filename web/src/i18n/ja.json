@@ -151,6 +151,9 @@
       "tierLabelsDescription": "役職階層の日英表示名をカスタマイズできます。両方空にすると既定値に戻ります。",
       "tierJaLabel": "日本語ラベル",
       "tierEnLabel": "英語ラベル",
+      "tierDefaultHelper": "既定値: {value}",
+      "tierOverriddenBadge": "上書き中",
+      "tierResetButton": "既定値に戻す",
       "saveTierLabelsButton": "表示名を保存",
       "tierLabelsSavedNotice": "役職階層の表示名を更新しました。",
       "tierLabelsError": "役職階層の表示名を更新できませんでした。"
@@ -190,7 +193,9 @@
       "saveError": "ユーザーを保存できませんでした。",
       "actionError": "アカウント操作を完了できませんでした。",
       "revokeSessionsButton": "セッション失効",
+      "confirmRevokeSessionsButton": "確定: {email} を全端末からサインアウト",
       "resetPasskeysButton": "パスキー初期化",
+      "confirmResetPasskeysButton": "確定: {email} の全パスキーを削除",
       "deactivateButton": "無効化",
       "confirmDeactivateButton": "無効化を確定"
     },

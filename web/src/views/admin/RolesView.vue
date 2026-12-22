@@ -224,25 +224,38 @@ onMounted(loadAll)
             v-model="form.code"
             type="text"
             required
+            autocomplete="off"
             :disabled="editingId !== null || editingIsSystem"
             data-testid="role-input-code"
           />
         </label>
         <label class="field">
           <span>{{ t('admin.roles.nameJaLabel') }}</span>
-          <input v-model="form.name_ja" type="text" required data-testid="role-input-name-ja" />
+          <input
+            v-model="form.name_ja"
+            type="text"
+            required
+            autocomplete="off"
+            data-testid="role-input-name-ja"
+          />
         </label>
         <label class="field">
           <span>{{ t('admin.roles.nameEnLabel') }}</span>
-          <input v-model="form.name_en" type="text" required data-testid="role-input-name-en" />
+          <input
+            v-model="form.name_en"
+            type="text"
+            required
+            autocomplete="off"
+            data-testid="role-input-name-en"
+          />
         </label>
         <label class="field">
           <span>{{ t('admin.roles.descJaLabel') }}</span>
-          <input v-model="form.description_ja" type="text" />
+          <input v-model="form.description_ja" type="text" autocomplete="off" />
         </label>
         <label class="field">
           <span>{{ t('admin.roles.descEnLabel') }}</span>
-          <input v-model="form.description_en" type="text" />
+          <input v-model="form.description_en" type="text" autocomplete="off" />
         </label>
 
         <fieldset class="perm-fieldset">
