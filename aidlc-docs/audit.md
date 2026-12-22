@@ -278,3 +278,8 @@
   - Added `docs/{en,jp}/operations/qa-e2e.md` documenting QA stack topology (`:8090`/`:5435`/`:8026`/`:1026`), `make qa-*` / `test-e2e`, `qa-accounts` credentials, Mailpit OTP staleness fix + parallel worker lock, and Passkey virtual-authenticator E2E status (**passing**).
   - Marked `U2-C11` done and **`U2` complete** in `aidlc-docs/aidlc-state.md`.
 - **Verification**: `make lint` → `0 issues.` (includes `docs/en` ↔ `docs/jp` parity diff); `make test-e2e` → `10 passed`.
+
+## 2026-12-22T19:59+09:00 — Bilingual U2 Screen Screenshots Added to Screen Docs (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"gemnerate screenshot and add it to screen docs"* (`2026-12-22T19:58:43+09:00`).
+- **Action**: Captured 12 full-page screenshots (6 English, 6 Japanese) from the live `ringi-qa` stack (`http://localhost:8090`, `1280×860`) via Playwright without mutating QA accounts (`login.png`, `two-factor-email.png`, `account-security.png`, `departments.png`, `users.png`, `roles.png`) under `docs/{en,jp}/screens/{user,admin}/images/` and embedded them in `docs/{en,jp}/screens/{user,admin}/README.md`.
+- **Verification**: `make lint` → `0 issues.` (includes `docs/en` ↔ `docs/jp` exact parity diff).

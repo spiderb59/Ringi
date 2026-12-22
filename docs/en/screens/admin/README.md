@@ -15,6 +15,8 @@ All admin routes are wrapped with `web/src/views/admin/` thin route views delega
   - Validates `<= 40` runes and rejects Unicode control (`Cc`), format (`Cf`, e.g. `U+202E`, `U+200B`), and line/paragraph separator (`Zl`/`Zp`, `U+2028`, `U+2029`) characters before any DB write or audit event (`422`).
   - Form displays defaults as helper text, a text-only `"Overridden"` badge, and per-tier `"Reset to default"` buttons with distinct `aria-label`s. Save emits only changed non-default languages so defaults are never frozen into overrides.
 
+![Departments & Tier Labels Admin Screen](images/departments.png)
+
 ### Users & Security Controls (`/admin/users`)
 - Filter bar (`search`, `department_id`, `department_tier`, `is_active`).
 - Provision / edit user (`POST /api/v1/admin/users`, `PUT /api/v1/admin/users/{userId}`) with `autocomplete="new-password"` on the create password input and `autocomplete="off"` on text inputs.
@@ -24,10 +26,14 @@ All admin routes are wrapped with `web/src/views/admin/` thin route views delega
   - **Reset passkeys** (`DELETE /api/v1/admin/users/{userId}/passkeys`, `users:manage_2fa`): removes all registered passkeys.
   - **Deactivate** (`DELETE /api/v1/admin/users/{userId}`): immediately kills live sessions and prevents fresh login (`409` protects the last active admin).
 
+![Users Management Admin Screen](images/users.png)
+
 ### Roles & Managed RBAC (`/admin/roles`)
 - Lists built-in system roles (`is_system` badge; delete button hidden and backend returns `409`) and custom roles with assigned user counts and permission codes.
 - Create / edit custom roles (`POST/PUT /api/v1/admin/rbac/roles`) with permission checkboxes loaded from `GET /api/v1/admin/rbac/permissions`.
 - Inline two-step delete confirmation for custom roles (`DELETE /api/v1/admin/rbac/roles/{roleId}`).
+
+![Roles & RBAC Admin Screen](images/roles.png)
 
 ## 2. Permission Matrix (`web/src/router/index.ts`)
 

@@ -15,6 +15,8 @@
   - DB 書込および監査記録の前に、`<= 40` ルーン長および Unicode 制御文字（`Cc`）・書式文字（`Cf`: `U+202E`、`U+200B` 等）・行/段落区切り（`Zl`/`Zp`: `U+2028`、`U+2029`）を拒否する（`422`）。
   - 既定値の補助表示、文字による `"上書き中"` バッジ、固有の `aria-label` 付き `"既定値に戻す"` ボタンを備え、既定値と同じ言語は `""` として送信することで既定値が上書き保存されないようにする。
 
+![部署・役職階層表示名管理画面](images/departments.png)
+
 ### ユーザー・セキュリティ管理（`/admin/users`）
 - 絞り込みバー（`search`、`department_id`、`department_tier`、`is_active`）。
 - ユーザー追加・編集（`POST /api/v1/admin/users`、`PUT /api/v1/admin/users/{userId}`）。新規作成パスワード入力に `autocomplete="new-password"`、テキスト入力に `autocomplete="off"` を設定。
@@ -24,10 +26,14 @@
   - **パスキー初期化**（`DELETE /api/v1/admin/users/{userId}/passkeys`、`users:manage_2fa`）: 登録済みパスキーをすべて削除。
   - **無効化**（`DELETE /api/v1/admin/users/{userId}`）: 有効セッションを即座に失効し再ログインを拒否（最後の有効な管理者は `409` で保護）。
 
+![ユーザー管理画面](images/users.png)
+
 ### ロール・権限管理（`/admin/roles`）
 - 組込システムロール（`is_system` バッジ表示、削除ボタン非表示、バックエンドは `409` で保護）とカスタムロールを割当人数・権限コード付きで一覧表示する。
 - `GET /api/v1/admin/rbac/permissions` のチェックボックスを用いたカスタムロールの作成・編集（`POST/PUT /api/v1/admin/rbac/roles`）。
 - カスタムロール削除はインライン 2 段階確認（`DELETE /api/v1/admin/rbac/roles/{roleId}`）。
+
+![ロール・権限管理画面](images/roles.png)
 
 ## 2. 権限マトリクス（`web/src/router/index.ts`）
 

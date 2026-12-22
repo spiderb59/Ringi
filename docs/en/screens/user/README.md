@@ -16,6 +16,8 @@
 - On success (`200`), transitions the in-memory Pinia auth store to `preauth` (`ringi_2fa_pending` `httpOnly` cookie) and routes strictly to `/login/2fa`. No authenticated content renders before 2FA completes.
 - Invalid credentials display a non-enumerating error inside `data-testid="login-error"`.
 
+![Sign-In Screen](images/login.png)
+
 ## 3. Mandatory Two-Factor Verification (`/login/2fa`)
 
 - **Email OTP Tab (`data-testid="mode-email-otp"`)**:
@@ -26,6 +28,8 @@
   - Uses the browser WebAuthn API (`navigator.credentials.get`) via `POST /api/v1/auth/2fa/passkey/begin` and `POST /api/v1/auth/2fa/passkey/finish`.
   - Users can switch freely between Email OTP and Passkey or return to `/login` (`data-testid="back-to-login"`).
 
+![Two-Factor Verification (Email OTP)](images/two-factor-email.png)
+
 ## 4. Account & Security (`/account/security`)
 
 - Displays the authenticated profile (`department`, `tier`, `auth_method`, assigned roles) from `GET /api/v1/auth/me` (CSRF token held strictly in memory — never `localStorage` or `sessionStorage`).
@@ -33,6 +37,8 @@
   - List enrolled passkeys (`GET /api/v1/auth/me/passkeys`), register a new passkey (`POST .../begin` + `.../finish`), rename (`PUT .../{passkeyId}`), and delete with confirmation (`DELETE .../{passkeyId}`).
 - **Password Change**:
   - Submits `PUT /api/v1/auth/me/password`, immediately revoking every other active session while keeping the current session signed in.
+
+![Account & Security Screen](images/account-security.png)
 
 ## 5. Unauthorized & Redirect Behaviour
 
