@@ -336,6 +336,9 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	// 3. Exercise all 14 auth, session, Email OTP, and self-service Passkey operations against real Postgres.
 	exerciseAuthAndPasskeyChecklist(t, stack, doc, markCovered)
 
+	// 4. Exercise all 21 department, user, and RBAC operations against real Postgres as the signed-in admin.
+	exerciseOrgAdminChecklist(t, stack, doc, markCovered, adminCookies[0], adminCSRF)
+
 	totalOps := countOpenAPIOperations(doc)
 	t.Logf("OpenAPI checklist coverage: %d/%d operations covered", len(coveredOps), totalOps)
 
