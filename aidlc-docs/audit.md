@@ -262,3 +262,10 @@
 - **Verification**:
   - `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `338` `--- PASS` (`336` + `2`), `0` fail, `0` skip; Vitest `4` files / `25` tests passed.
   - Live QA proof (`make qa-up && make qa-reset && make qa-seed`): run 1 `generated_records: 3`, run 2 `generated_records: 0` (clean no-op); `POST /api/v1/auth/login` returned `200` for both `admin@qa.local` and `applicant@qa.local` with OTP emails delivered to QA Mailpit (`:8026`); `make test-e2e` → `1 passed` (`smoke.spec.ts`).
+
+## 2026-12-22T19:55+09:00 — `U2-C11` Commit 1: Playwright E2E Suite for U2 Auth & Admin Flows (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2-C11: Playwright E2E + bilingual docs (TWO commits, STOP after each)"* (`2026-12-22T19:31:55+09:00`, resumed *"continue"* `2026-12-22T19:54:07+09:00`).
+- **Action** (zero production UI/API changes; `smoke.spec.ts` unchanged):
+  - Fixed OTP staleness in `web/e2e/fixtures.ts` (`snapshotMessageIDs` + `waitForNewOTPCandidates` excluding prior Mailpit IDs) and added `loginWithEmailOTP` with a per-email temp-file lock so 5 parallel workers never burn each other's 5-attempt OTP challenge.
+  - Added 5 concern-split E2E specs (9 new tests, 10 total with `smoke.spec.ts`): `auth.spec.ts` (admin Email OTP login + `qa-banner` + `nav-admin-*`, wrong-OTP rejection + valid retry, Chromium CDP virtual-authenticator **Passkey register + sign-out + Passkey 2FA login**), `admin-departments.spec.ts` (CRUD + inline confirm; tier-label override, reload persistence, and `finally` reset-to-default), `admin-users.spec.ts` (provision/edit/cancel+confirm revoke/cancel+confirm reset/deactivate), `admin-roles.spec.ts` (custom role CRUD + inline confirm), and `unauthorized.spec.ts` (anonymous redirect + non-admin redirect on all 3 `/admin/*` routes).
+- **Verification**: `make test-e2e && make test-e2e` → **`10 passed (7.7s)`** then **`10 passed (10.5s)`** across 5 parallel workers (`0` failed, `0` skipped); `make lint` → `0 issues.`; Go/Vitest untouched (`338` PASS / `4` files, `25` tests).
