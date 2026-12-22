@@ -16,8 +16,24 @@
     "navDepartments": "Departments",
     "navUsers": "Users",
     "navRoles": "Roles & RBAC",
+    "navAccountSection": "Account",
+    "navAdminSection": "Administration",
+    "skipToContent": "Skip to main content",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "primaryNavLabel": "Primary navigation",
     "signOut": "Sign out",
     "signingOut": "Signing out…"
+  },
+  "common": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss"
+  },
+  "notFound": {
+    "heading": "Page not found",
+    "description": "The page you requested does not exist or has been moved.",
+    "backLink": "Go to Account & Security"
   },
   "login": {
     "heading": "Sign In",

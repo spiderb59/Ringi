@@ -309,3 +309,20 @@
   - `make sqlc` (sandboxed): failed (`403 Forbidden` fetching from `proxy.golang.org`); retried outside sandbox and passed.
   - `go test -race` / `make lint`: first run failed on `db.depts undefined` typo in `internal/store/store_fake_db_org_test.go:601`; fixed to `db.departments` and re-ran cleanly.
   - `make lint`: next run failed on 4 Vitest assertions (`admin-rbac.spec.ts` ×1, `tier-labels-and-confirms.spec.ts` ×3) because exact URL checks missed `?limit=100`; updated mock URL matchers to `startsWith(...)` with `total`/`limit`/`offset` and re-ran cleanly.
+
+## 2026-12-22T22:28+09:00 — `U2.1-C2`: Admin Shell with Side Navigation (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:24:00+09:00`).
+- **Action** (frontend shell, feedback primitives, 404 route; zero Go/API changes; all existing `data-testid` values preserved):
+  - Added layout & overlay tokens (`--size-content-max`, `--size-sidebar`, `--radius-lg`, `--z-drawer`, `--z-modal`, `--z-toast`, `--color-bg-overlay`, `--shadow-elevated`) to `web/src/styles/tokens.css`.
+  - Added queued toast system (`web/src/composables/useToast.ts` + `web/src/components/ui/ToastRegion.vue`, max 3 visible, auto-dismiss 5s, manual dismiss, `aria-live` polite/assertive).
+  - Added reusable `web/src/components/ui/ConfirmDialog.vue` modal (`role="dialog"`, `aria-modal="true"`, focus trap, Esc & backdrop dismiss, trigger focus restoration).
+  - Added presentational `AppSidebar.vue` (brand, `Account` + permission-gated `Administration` sections, `aria-current="page"`, user email/locale/sign-out footer, compact status line replacing legacy `.status-card`, zero router/store/API imports), `AuthenticatedShell.vue` (skip-to-content link, `@media (max-width: 56.25em)` mobile drawer with `nav-toggle`/`aria-expanded`/Esc focus return, route-change heading focus), and `CenteredAuthShell.vue` (no-sidebar layout for `/login` and `/login/2fa`).
+  - Added `web/src/views/NotFoundView.vue` for unknown authenticated routes and updated `web/src/router/index.ts` (`meta: { layout: 'auth' }` on login/2FA) and `web/src/App.vue` (preserving full-width `qa-banner`).
+  - Added matching `en`/`ja` keys in `web/src/i18n/{en,ja}.json` and 7 new tests in `web/src/__tests__/app-shell.spec.ts`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed, up from `4` / `25`).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-BysE7CEC.js`).
+  - `make qa-up && make test-e2e` → `10 passed (8.9s)` across 5 parallel workers on live rebuilt `ringi-qa`.
+- **Retried Commands**:
+  - `make lint`: first run flagged `max-width: 899px` in `AuthenticatedShell.vue` via `validate-tokens.cjs`; changed to `max-width: 56.25em`.
+  - `make lint`: next two runs failed `vue-tsc` in the new `app-shell.spec.ts` (`roles` is `string[]` and `passkey_count` is required on `AuthMeResponse`); fixed fixture typing and re-ran cleanly.

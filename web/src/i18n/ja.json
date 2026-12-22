@@ -16,8 +16,24 @@
     "navDepartments": "部署管理",
     "navUsers": "ユーザー管理",
     "navRoles": "ロール・権限",
+    "navAccountSection": "アカウント",
+    "navAdminSection": "管理",
+    "skipToContent": "メインコンテンツへ移動",
+    "openMenu": "ナビゲーションメニューを開く",
+    "closeMenu": "ナビゲーションメニューを閉じる",
+    "primaryNavLabel": "メインナビゲーション",
     "signOut": "サインアウト",
     "signingOut": "サインアウト中…"
+  },
+  "common": {
+    "confirm": "確定",
+    "cancel": "キャンセル",
+    "dismiss": "閉じる"
+  },
+  "notFound": {
+    "heading": "ページが見つかりません",
+    "description": "指定されたページは存在しないか、移動された可能性があります。",
+    "backLink": "アカウント・セキュリティに戻る"
   },
   "login": {
     "heading": "サインイン",

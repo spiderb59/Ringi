@@ -7,6 +7,7 @@ import AccountSecurityView from '../views/AccountSecurityView.vue'
 import DepartmentsView from '../views/admin/DepartmentsView.vue'
 import UsersView from '../views/admin/UsersView.vue'
 import RolesView from '../views/admin/RolesView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
 
 function hasAnyPermission(perms: readonly string[] | undefined, required: readonly string[]): boolean {
   if (!perms || required.length === 0) return false
@@ -26,11 +27,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         path: '/login',
         name: 'login',
         component: LoginView,
+        meta: { layout: 'auth' },
       },
       {
         path: '/login/2fa',
         name: 'two-factor',
         component: TwoFactorView,
+        meta: { layout: 'auth' },
       },
       {
         path: '/account/security',
@@ -58,7 +61,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
       {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
-        redirect: '/account/security',
+        component: NotFoundView,
       },
     ],
   })
