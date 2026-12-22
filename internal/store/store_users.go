@@ -28,11 +28,26 @@ type CreateUserInput = org.CreateUserInput
 // UpdateUserInput aliases org.UpdateUserInput so OrgStore satisfies consumer interfaces directly.
 type UpdateUserInput = org.UpdateUserInput
 
-// ListUserDirectory returns active users for safe directory pickers.
-func (s *OrgStore) ListUserDirectory(ctx context.Context) ([]UserDirectoryRecord, error) {
-	rows, err := s.q.ListUsersDirectory(ctx)
+// ListUserDirectory returns a paginated, safe active-user directory projection for pickers.
+func (s *OrgStore) ListUserDirectory(ctx context.Context, page org.ListParams) ([]UserDirectoryRecord, int, error) {
+	if page.Limit <= 0 {
+		page.Limit = org.DefaultListLimit
+	}
+	var searchPattern pgtype.Text
+	if pat := org.ILIKEPattern(page.Search); pat != nil {
+		searchPattern = pgtype.Text{String: *pat, Valid: true}
+	}
+	total, err := s.q.CountUsersDirectory(ctx, searchPattern)
 	if err != nil {
-		return nil, translateConstraintError(err, false)
+		return nil, 0, translateConstraintError(err, false)
+	}
+	rows, err := s.q.ListUsersDirectoryPage(ctx, dbgen.ListUsersDirectoryPageParams{
+		SearchPattern: searchPattern,
+		PageLimit:     int32(page.Limit),
+		PageOffset:    int32(page.Offset),
+	})
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
 	}
 	out := make([]UserDirectoryRecord, 0, len(rows))
 	for _, r := range rows {
@@ -44,7 +59,7 @@ func (s *OrgStore) ListUserDirectory(ctx context.Context) ([]UserDirectoryRecord
 			Tier:          org.Tier(r.DepartmentTier),
 		})
 	}
-	return out, nil
+	return out, int(total), nil
 }
 
 // ListAdminUsers returns filtered admin user records with role codes and passkey counts without N+1 queries.

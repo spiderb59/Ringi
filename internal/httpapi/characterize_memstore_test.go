@@ -513,7 +513,7 @@ func (h *characterizeMemStore) DeleteDepartment(_ context.Context, id, _ string)
 	return nil
 }
 
-func (h *characterizeMemStore) ListUserDirectory(_ context.Context) ([]org.UserDirectoryItem, error) {
+func (h *characterizeMemStore) ListUserDirectory(_ context.Context, page org.ListParams) ([]org.UserDirectoryItem, int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []org.UserDirectoryItem
@@ -522,7 +522,15 @@ func (h *characterizeMemStore) ListUserDirectory(_ context.Context) ([]org.UserD
 			out = append(out, org.UserDirectoryItem{ID: u.id, DisplayNameJA: u.displayNameJA, DisplayNameEN: u.displayNameEN, DepartmentID: u.departmentID, Tier: u.tier})
 		}
 	}
-	return out, nil
+	total := len(out)
+	if page.Limit <= 0 {
+		page.Limit = org.DefaultListLimit
+	}
+	if page.Offset >= total {
+		return []org.UserDirectoryItem{}, total, nil
+	}
+	end := min(page.Offset+page.Limit, total)
+	return out[page.Offset:end], total, nil
 }
 
 func (h *characterizeMemStore) toAdminUser(u *memUserState) org.AdminUser {

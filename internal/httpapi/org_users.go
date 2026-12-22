@@ -25,7 +25,7 @@ type UserRoleAssigner interface {
 
 // UserDirectoryLister lists active users for safe directory pickers.
 type UserDirectoryLister interface {
-	ListUserDirectory(ctx context.Context) ([]org.UserDirectoryItem, error)
+	ListUserDirectory(ctx context.Context, page org.ListParams) ([]org.UserDirectoryItem, int, error)
 }
 
 // AdminUserReader loads filtered and single administrative user records.
@@ -90,7 +90,18 @@ func (h *Handler) listUserDirectory(c *echo.Context) error {
 	if h.UserDirectory == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "user directory unavailable")
 	}
-	users, err := h.UserDirectory.ListUserDirectory(c.Request().Context())
+	params, err := org.ParseListParams(
+		c.QueryParam("limit"),
+		c.QueryParam("offset"),
+		c.QueryParam("search"),
+		"",
+		nil,
+		"",
+	)
+	if err != nil {
+		return err
+	}
+	users, total, err := h.UserDirectory.ListUserDirectory(c.Request().Context(), params)
 	if err != nil {
 		return err
 	}
@@ -98,7 +109,12 @@ func (h *Handler) listUserDirectory(c *echo.Context) error {
 	for _, u := range users {
 		items = append(items, toUserDirectoryResp(u))
 	}
-	return c.JSON(http.StatusOK, map[string]any{"users": items})
+	return c.JSON(http.StatusOK, map[string]any{
+		"users":  items,
+		"total":  total,
+		"limit":  params.Limit,
+		"offset": params.Offset,
+	})
 }
 
 func (h *Handler) listAdminUsers(c *echo.Context) error {

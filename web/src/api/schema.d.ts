@@ -460,7 +460,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List active user directory for Watcher/CC and Delegation pickers */
+        /** List active user directory for Watcher/CC and Delegation pickers (paginated) */
         get: operations["listUserDirectory"];
         put?: never;
         post?: never;
@@ -901,6 +901,9 @@ export interface components {
         };
         UserDirectoryListResponse: {
             users: components["schemas"]["UserDirectoryItem"][];
+            total: number;
+            limit: number;
+            offset: number;
         };
         AdminUserDetail: {
             /** Format: uuid */
@@ -1851,14 +1854,19 @@ export interface operations {
     };
     listUserDirectory: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive substring match against email, display_name_ja, or display_name_en (max 100 chars; % and _ matched literally) */
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Safe active user directory projection */
+            /** @description Safe active user directory projection (paginated) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1868,6 +1876,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     listAdminUsers: {

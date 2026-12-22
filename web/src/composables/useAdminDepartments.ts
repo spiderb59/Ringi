@@ -98,7 +98,7 @@ export function useAdminDepartments() {
       const client = getActiveApiClient()
       const [deptRes, dirRes] = await Promise.all([
         client.listAdminDepartments({ limit: OPTION_FETCH_LIMIT, offset: 0 }),
-        client.listUserDirectory(),
+        client.listUserDirectory({ limit: OPTION_FETCH_LIMIT }),
       ])
       directory.value = dirRes.users
       let found = targetId ? deptRes.departments.find((d) => d.id === targetId) : undefined

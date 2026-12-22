@@ -70,6 +70,25 @@ func (q *Queries) CountDirectReports(ctx context.Context, reportsToID pgtype.UUI
 	return count, err
 }
 
+const countUsersDirectory = `-- name: CountUsersDirectory :one
+SELECT count(*)
+FROM users
+WHERE is_active = true
+  AND (
+    $1::text IS NULL
+    OR email ILIKE $1::text ESCAPE '\'
+    OR display_name_ja ILIKE $1::text ESCAPE '\'
+    OR display_name_en ILIKE $1::text ESCAPE '\'
+  )
+`
+
+func (q *Queries) CountUsersDirectory(ctx context.Context, searchPattern pgtype.Text) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsersDirectory, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id,
@@ -525,7 +544,7 @@ const listUsersDirectory = `-- name: ListUsersDirectory :many
 SELECT id, display_name_ja, display_name_en, department_id, department_tier
 FROM users
 WHERE is_active = true
-ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC
+ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC
 `
 
 type ListUsersDirectoryRow struct {
@@ -545,6 +564,61 @@ func (q *Queries) ListUsersDirectory(ctx context.Context) ([]ListUsersDirectoryR
 	var items []ListUsersDirectoryRow
 	for rows.Next() {
 		var i ListUsersDirectoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayNameJa,
+			&i.DisplayNameEn,
+			&i.DepartmentID,
+			&i.DepartmentTier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsersDirectoryPage = `-- name: ListUsersDirectoryPage :many
+SELECT id, display_name_ja, display_name_en, department_id, department_tier
+FROM users
+WHERE is_active = true
+  AND (
+    $1::text IS NULL
+    OR email ILIKE $1::text ESCAPE '\'
+    OR display_name_ja ILIKE $1::text ESCAPE '\'
+    OR display_name_en ILIKE $1::text ESCAPE '\'
+  )
+ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC
+LIMIT $3
+OFFSET $2
+`
+
+type ListUsersDirectoryPageParams struct {
+	SearchPattern pgtype.Text
+	PageOffset    int32
+	PageLimit     int32
+}
+
+type ListUsersDirectoryPageRow struct {
+	ID             pgtype.UUID
+	DisplayNameJa  string
+	DisplayNameEn  string
+	DepartmentID   pgtype.UUID
+	DepartmentTier string
+}
+
+func (q *Queries) ListUsersDirectoryPage(ctx context.Context, arg ListUsersDirectoryPageParams) ([]ListUsersDirectoryPageRow, error) {
+	rows, err := q.db.Query(ctx, listUsersDirectoryPage, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersDirectoryPageRow
+	for rows.Next() {
+		var i ListUsersDirectoryPageRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.DisplayNameJa,

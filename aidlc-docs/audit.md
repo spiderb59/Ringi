@@ -420,3 +420,17 @@
   - `go test -race -count=1 -v ./...` → **`358` PASS** (`356` + `2`), **`0` FAIL**, **`0` SKIP**.
 - **Retried Commands**:
   - `make lint` / `go test -race`: fixed local stub type and method name (`svc.Login`) in the new `service_audit_test.go`.
+
+## 2026-12-22T23:13+09:00 — `H3`: Paginate User Directory (`GET /api/v1/users/directory`) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:10:16+09:00`).
+- **Action** (list standard compliance per Process Discipline Rule #9):
+  - `internal/store/queries/users.sql`: added `CountUsersDirectory` and `ListUsersDirectoryPage` (active users only, escaped `ILIKE ... ESCAPE '\'` on `email`/`display_name_ja`/`display_name_en`, safe picker projection, `id ASC` tiebreaker, `LIMIT`/`OFFSET`); regenerated `internal/store/dbgen/*` via `make sqlc`.
+  - Updated `internal/store/store_queries.go`, `store_users.go`, `store_fake_db_org_test.go`, `internal/httpapi/org_users.go` (`org.ParseListParams`), and test stubs (`org_rbac_test.go`, `characterize_memstore_test.go`).
+  - Updated `api/openapi.yaml` (`search`, `limit`, `offset`, `422`, required `total`/`limit`/`offset` on `UserDirectoryListResponse`) and regenerated `web/src/api/schema.d.ts` via `make gen-api`.
+  - Updated `web/src/api/client.ts` (`listUserDirectory(filter)`), `web/src/composables/useAdminDepartments.ts` (passes `limit: 100` for department leader pickers), and Vitest mocks (`auth-flow.spec.ts`, `admin-rbac.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/user_directory_postgres_test.go` (25 active users across 2 disjoint pages, safe projection check, offset beyond end, EN/JA + literal `%`/`_` search, `422` negatives).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`359` PASS** (`358` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: matched argument order of `org.ParseListParams` in `org_users.go` and `*string` return of `org.ILIKEPattern` in `store_users.go`.

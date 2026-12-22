@@ -280,8 +280,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
     updateTierLabels(payload: UpdateTierLabelsRequest): Promise<TierLabelsResponse> {
       return requestJson<TierLabelsResponse>('PUT', '/api/v1/admin/tier-labels', payload)
     },
-    listUserDirectory(): Promise<UserDirectoryListResponse> {
-      return requestJson<UserDirectoryListResponse>('GET', '/api/v1/users/directory')
+    listUserDirectory(filter: ListPageFilter = {}): Promise<UserDirectoryListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<UserDirectoryListResponse>(
+        'GET',
+        qs ? `/api/v1/users/directory?${qs}` : '/api/v1/users/directory',
+      )
     },
     listAdminUsers(filter: ListAdminUsersFilter = {}): Promise<AdminUserListResponse> {
       const params = new URLSearchParams()

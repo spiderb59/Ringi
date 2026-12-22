@@ -158,7 +158,7 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     updateTierLabels: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')
     }),
-    listUserDirectory: vi.fn(async () => ({ users: [] })),
+    listUserDirectory: vi.fn(async () => ({ users: [], total: 0, limit: 20, offset: 0 })),
     listAdminUsers: vi.fn(async () => ({ users: [], total: 0, limit: 20, offset: 0 })),
     createAdminUser: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')

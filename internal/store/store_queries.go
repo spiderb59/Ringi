@@ -33,6 +33,8 @@ type storeQueries interface {
 	ListUserRefsByDepartment(ctx context.Context, departmentID pgtype.UUID) ([]dbgen.ListUserRefsByDepartmentRow, error)
 	ListActiveDepartmentHeads(ctx context.Context) ([]dbgen.ListActiveDepartmentHeadsRow, error)
 	ListUsersDirectory(ctx context.Context) ([]dbgen.ListUsersDirectoryRow, error)
+	CountUsersDirectory(ctx context.Context, searchPattern pgtype.Text) (int64, error)
+	ListUsersDirectoryPage(ctx context.Context, arg dbgen.ListUsersDirectoryPageParams) ([]dbgen.ListUsersDirectoryPageRow, error)
 	ListUsersFiltered(ctx context.Context, arg dbgen.ListUsersFilteredParams) ([]dbgen.ListUsersFilteredRow, error)
 	CountAdminUsers(ctx context.Context, arg dbgen.CountAdminUsersParams) (int64, error)
 	ListAdminUsersPage(ctx context.Context, arg dbgen.ListAdminUsersPageParams) ([]dbgen.ListAdminUsersPageRow, error)

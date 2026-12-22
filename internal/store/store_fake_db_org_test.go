@@ -227,6 +227,37 @@ func (db *fakeStoreDB) ListUsersDirectory(_ context.Context) ([]dbgen.ListUsersD
 	return out, nil
 }
 
+func (db *fakeStoreDB) CountUsersDirectory(_ context.Context, _ pgtype.Text) (int64, error) {
+	var n int64
+	for _, u := range db.users {
+		if u.IsActive {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (db *fakeStoreDB) ListUsersDirectoryPage(_ context.Context, arg dbgen.ListUsersDirectoryPageParams) ([]dbgen.ListUsersDirectoryPageRow, error) {
+	var out []dbgen.ListUsersDirectoryPageRow
+	for _, u := range db.users {
+		if u.IsActive {
+			out = append(out, dbgen.ListUsersDirectoryPageRow{
+				ID:             u.ID,
+				DisplayNameJa:  u.DisplayNameJa,
+				DisplayNameEn:  u.DisplayNameEn,
+				DepartmentID:   u.DepartmentID,
+				DepartmentTier: u.DepartmentTier,
+			})
+		}
+	}
+	start := int(arg.PageOffset)
+	if start >= len(out) {
+		return nil, nil
+	}
+	end := min(start+int(arg.PageLimit), len(out))
+	return out[start:end], nil
+}
+
 func (db *fakeStoreDB) ListUsersFiltered(_ context.Context, arg dbgen.ListUsersFilteredParams) ([]dbgen.ListUsersFilteredRow, error) {
 	var out []dbgen.ListUsersFilteredRow
 	for _, u := range db.users {

@@ -22,8 +22,8 @@ type stubUserDirectoryLister struct {
 	items []org.UserDirectoryItem
 }
 
-func (s *stubUserDirectoryLister) ListUserDirectory(context.Context) ([]org.UserDirectoryItem, error) {
-	return s.items, nil
+func (s *stubUserDirectoryLister) ListUserDirectory(context.Context, org.ListParams) ([]org.UserDirectoryItem, int, error) {
+	return s.items, len(s.items), nil
 }
 
 type stubAdminDeptReader struct {

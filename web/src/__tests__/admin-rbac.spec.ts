@@ -160,8 +160,8 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       if (url.startsWith('/api/v1/admin/departments') && method === 'GET') {
         return jsonResponse({ departments: [sampleDept], total: 1, limit: 20, offset: 0 })
       }
-      if (url === '/api/v1/users/directory') {
-        return jsonResponse({ users: [] })
+      if (url.startsWith('/api/v1/users/directory')) {
+        return jsonResponse({ users: [], total: 0, limit: 100, offset: 0 })
       }
       if (url === '/api/v1/tier-labels' && method === 'GET') {
         return jsonResponse({

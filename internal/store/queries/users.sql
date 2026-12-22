@@ -30,7 +30,32 @@ WHERE lower(email) = lower($1);
 SELECT id, display_name_ja, display_name_en, department_id, department_tier
 FROM users
 WHERE is_active = true
-ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC;
+ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC;
+
+-- name: CountUsersDirectory :one
+SELECT count(*)
+FROM users
+WHERE is_active = true
+  AND (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR email ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+  );
+
+-- name: ListUsersDirectoryPage :many
+SELECT id, display_name_ja, display_name_en, department_id, department_tier
+FROM users
+WHERE is_active = true
+  AND (
+    sqlc.narg(search_pattern)::text IS NULL
+    OR email ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_ja ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+    OR display_name_en ILIKE sqlc.narg(search_pattern)::text ESCAPE '\'
+  )
+ORDER BY department_id ASC, department_tier DESC, display_name_ja ASC, id ASC
+LIMIT sqlc.arg(page_limit)
+OFFSET sqlc.arg(page_offset);
 
 -- name: ListUsersFiltered :many
 SELECT id, email, display_name_ja, display_name_en, department_id, department_tier, reports_to_id, is_finance_approver, locale, is_active, created_at, updated_at

@@ -717,19 +717,41 @@ paths:
   /api/v1/users/directory:
     get:
       tags: [Users]
-      summary: List active user directory for Watcher/CC and Delegation pickers
+      summary: List active user directory for Watcher/CC and Delegation pickers (paginated)
       operationId: listUserDirectory
       security:
         - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring match against email, display_name_ja, or display_name_en (max 100 chars; % and _ matched literally)
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
       responses:
         "200":
-          description: Safe active user directory projection
+          description: Safe active user directory projection (paginated)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserDirectoryListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
   /api/v1/admin/users:
     get:
       tags: [Users]
@@ -1794,12 +1816,22 @@ components:
           $ref: "#/components/schemas/DepartmentTier"
     UserDirectoryListResponse:
       type: object
-      required: [users]
+      required: [users, total, limit, offset]
       properties:
         users:
           type: array
           items:
             $ref: "#/components/schemas/UserDirectoryItem"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
     AdminUserDetail:
       type: object
       required:
