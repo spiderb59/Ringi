@@ -485,3 +485,14 @@
   - `go test -race -count=1 -v ./...` → **`370` PASS** (`364` + `6`), **`0` FAIL**, **`0` SKIP**.
 - **Retried Commands**:
   - `make lint`: fixed `cfg.Environment` → `cfg.AppEnv` in `cmd/ringi/dev_admin.go`, `store.MigrateUp(ctx, pool)` signature (removed unused `migrations` import), and `store.NewAuthStore(st, time.Now)` in `cmd/ringi/dev_admin_postgres_test.go`; re-ran `make lint` → green.
+
+## 2026-12-22T23:28+09:00 — Reject Placeholder `SESSION_SECRET` in QA (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"One small commit, then STOP... Reject placeholder in qa too; QA compose sets its own explicit non-placeholder SESSION_SECRET so qa-up/E2E keep working; development default unchanged."* (`2026-12-22T23:26:34+09:00`).
+- **Action**:
+  - `internal/config/config.go`: extended placeholder `SESSION_SECRET` rejection in `Config.Validate()` from `production` only to both `production` and `qa`; `development` default unchanged.
+  - `compose.qa.yaml`: updated `SESSION_SECRET` default fallback to an explicit non-placeholder QA value (`ringi-qa-compose-only-static-session-key-2026-0001`).
+  - `internal/config/config_test.go`: updated existing QA test with a non-placeholder secret and added `placeholder session secret rejected in qa` and `real 64-char hex session secret accepted in qa` alongside `placeholder session secret rejected in production`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`internal/config` `1.229s`, `cmd/ringi` `15.124s`, `internal/endpoint` `23.868s`).
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (9.5s)`**.

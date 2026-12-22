@@ -42,6 +42,7 @@ func TestConfig_Validate(t *testing.T) {
 				c.AppEnv = "qa"
 				c.TestdataEnabled = true
 				c.DevCORSOrigin = "http://localhost:8081"
+				c.SessionSecret = config.Secret("4c1f7e8a9b2d3c4e5f60718293a4b5c6d7e8f901a2b3c4d5e6f708192a3b4c5d")
 			},
 			wantErr: false,
 		},
@@ -105,6 +106,22 @@ func TestConfig_Validate(t *testing.T) {
 			name:    "session secret shorter than 32 chars rejected",
 			mutate:  func(c *config.Config) { c.SessionSecret = config.Secret("too-short-secret") },
 			wantErr: true,
+		},
+		{
+			name: "placeholder session secret rejected in qa",
+			mutate: func(c *config.Config) {
+				c.AppEnv = "qa"
+				c.SessionSecret = config.Secret("qa-local-only-placeholder-secret-ringi-2026")
+			},
+			wantErr: true,
+		},
+		{
+			name: "real 64-char hex session secret accepted in qa",
+			mutate: func(c *config.Config) {
+				c.AppEnv = "qa"
+				c.SessionSecret = config.Secret("4c1f7e8a9b2d3c4e5f60718293a4b5c6d7e8f901a2b3c4d5e6f708192a3b4c5d")
+			},
+			wantErr: false,
 		},
 		{
 			name: "placeholder session secret rejected in production",

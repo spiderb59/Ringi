@@ -108,8 +108,8 @@ func (c Config) Validate() error {
 	if len(c.SessionSecret) < 32 {
 		return errors.New("session_secret must be at least 32 characters")
 	}
-	if c.AppEnv == "production" && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
-		return errors.New("session_secret must not use a placeholder value in production")
+	if (c.AppEnv == "production" || c.AppEnv == "qa") && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
+		return fmt.Errorf("session_secret must not use a placeholder value in %s", c.AppEnv)
 	}
 	if c.DBMaxConns <= 0 {
 		return errors.New("db_max_conns must be positive")
