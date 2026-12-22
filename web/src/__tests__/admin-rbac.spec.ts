@@ -323,6 +323,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     expect(wrapper.find(`[data-testid="user-row-${sampleUser.email}"]`).exists()).toBe(true)
     expect(wrapper.find('[data-testid="pagination-bar"]').exists()).toBe(true)
 
+    await wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`).trigger('click')
     await wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`).trigger('click')
     await wrapper
       .find(`[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`)
@@ -330,6 +331,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     await flushPromises()
     expect(calls).toContain(`DELETE /api/v1/admin/users/${sampleUser.id}/sessions`)
 
+    await wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`).trigger('click')
     await wrapper.find(`[data-testid="user-reset-passkeys-${sampleUser.email}"]`).trigger('click')
     await wrapper
       .find(`[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`)
@@ -337,6 +339,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     await flushPromises()
     expect(calls).toContain(`DELETE /api/v1/admin/users/${sampleUser.id}/passkeys`)
 
+    await wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`).trigger('click')
     await wrapper.find(`[data-testid="user-deactivate-${sampleUser.email}"]`).trigger('click')
     await wrapper
       .find(`[data-testid="user-confirm-deactivate-${sampleUser.email}"]`)

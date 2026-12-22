@@ -49,27 +49,32 @@ test.describe('Admin users management', () => {
     await page.getByTestId('users-filter-form').locator('button[type="submit"]').click()
     await expect(page.getByTestId(`user-row-${email}`)).toContainText('E2E ユーザー更新')
 
-    // Revoke sessions: cancel first, then confirm in modal.
+    // Revoke sessions: cancel first, then confirm in modal via overflow menu.
+    await page.getByTestId(`user-actions-${email}`).click()
     await page.getByTestId(`user-revoke-sessions-${email}`).click()
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     await page.getByTestId(`user-cancel-revoke-sessions-${email}`).click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
 
+    await page.getByTestId(`user-actions-${email}`).click()
     await page.getByTestId(`user-revoke-sessions-${email}`).click()
     await page.getByTestId(`user-confirm-revoke-sessions-${email}`).click()
     await expect(page.getByTestId('toast-success').last()).toBeVisible()
 
-    // Reset passkeys: cancel first, then confirm in modal.
+    // Reset passkeys: cancel first, then confirm in modal via overflow menu.
+    await page.getByTestId(`user-actions-${email}`).click()
     await page.getByTestId(`user-reset-passkeys-${email}`).click()
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     await page.getByTestId(`user-cancel-reset-passkeys-${email}`).click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
 
+    await page.getByTestId(`user-actions-${email}`).click()
     await page.getByTestId(`user-reset-passkeys-${email}`).click()
     await page.getByTestId(`user-confirm-reset-passkeys-${email}`).click()
     await expect(page.getByTestId('toast-success').last()).toBeVisible()
 
-    // Deactivate with modal confirm.
+    // Deactivate with modal confirm via overflow menu.
+    await page.getByTestId(`user-actions-${email}`).click()
     await page.getByTestId(`user-deactivate-${email}`).click()
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     await page.getByTestId(`user-confirm-deactivate-${email}`).click()

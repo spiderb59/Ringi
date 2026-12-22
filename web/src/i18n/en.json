@@ -268,7 +268,8 @@
       "nameJaRequired": "Enter the Japanese display name.",
       "nameEnRequired": "Enter the English display name.",
       "departmentRequired": "Select a department.",
-      "actionsColumn": "Actions"
+      "actionsColumn": "Actions",
+      "moreActionsAria": "More actions for {email}"
     },
     "roles": {
       "heading": "Roles & Permissions (RBAC)",

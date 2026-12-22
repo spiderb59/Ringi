@@ -250,17 +250,54 @@ describe('UsersView confirmations and autocomplete', () => {
     }
   })
 
+  it('supports keyboard navigation, Escape close, and focus return on row actions menu', async () => {
+    const mutatingCalls: string[] = []
+    const wrapper = await mountUsersView(mutatingCalls)
+    try {
+      await flushPromises()
+
+      const menuTrigger = wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`)
+      expect(menuTrigger.attributes('aria-haspopup')).toBe('menu')
+      expect(menuTrigger.attributes('aria-expanded')).toBe('false')
+
+      ;(menuTrigger.element as HTMLButtonElement).focus()
+      await menuTrigger.trigger('click')
+      await flushPromises()
+      expect(menuTrigger.attributes('aria-expanded')).toBe('true')
+
+      const revokeItem = wrapper.find(`[data-testid="user-revoke-sessions-${sampleUser.email}"]`)
+      const resetItem = wrapper.find(`[data-testid="user-reset-passkeys-${sampleUser.email}"]`)
+      expect(document.activeElement).toBe(revokeItem.element)
+
+      await revokeItem.trigger('keydown', { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(resetItem.element)
+
+      await resetItem.trigger('keydown', { key: 'ArrowUp' })
+      expect(document.activeElement).toBe(revokeItem.element)
+
+      await revokeItem.trigger('keydown', { key: 'Escape' })
+      await flushPromises()
+      expect(menuTrigger.attributes('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(menuTrigger.element)
+      expect(mutatingCalls).toHaveLength(0)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('requires confirmation and manages focus for revoke sessions', async () => {
     const mutatingCalls: string[] = []
     const wrapper = await mountUsersView(mutatingCalls)
     try {
       await flushPromises()
 
+      const menuTriggerSelector = `[data-testid="user-actions-${sampleUser.email}"]`
       const triggerSelector = `[data-testid="user-revoke-sessions-${sampleUser.email}"]`
       const confirmSelector = `[data-testid="user-confirm-revoke-sessions-${sampleUser.email}"]`
       const cancelSelector = `[data-testid="user-cancel-revoke-sessions-${sampleUser.email}"]`
 
-      ;(wrapper.find(triggerSelector).element as HTMLButtonElement).focus()
+      await wrapper.find(menuTriggerSelector).trigger('click')
+      await flushPromises()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
@@ -269,8 +306,10 @@ describe('UsersView confirmations and autocomplete', () => {
       await wrapper.find(cancelSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(triggerSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(menuTriggerSelector).element)
 
+      await wrapper.find(menuTriggerSelector).trigger('click')
+      await flushPromises()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
@@ -290,11 +329,13 @@ describe('UsersView confirmations and autocomplete', () => {
     try {
       await flushPromises()
 
+      const menuTriggerSelector = `[data-testid="user-actions-${sampleUser.email}"]`
       const triggerSelector = `[data-testid="user-reset-passkeys-${sampleUser.email}"]`
       const confirmSelector = `[data-testid="user-confirm-reset-passkeys-${sampleUser.email}"]`
       const cancelSelector = `[data-testid="user-cancel-reset-passkeys-${sampleUser.email}"]`
 
-      ;(wrapper.find(triggerSelector).element as HTMLButtonElement).focus()
+      await wrapper.find(menuTriggerSelector).trigger('click')
+      await flushPromises()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
@@ -303,8 +344,10 @@ describe('UsersView confirmations and autocomplete', () => {
       await wrapper.find(cancelSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)
-      expect(document.activeElement).toBe(wrapper.find(triggerSelector).element)
+      expect(document.activeElement).toBe(wrapper.find(menuTriggerSelector).element)
 
+      await wrapper.find(menuTriggerSelector).trigger('click')
+      await flushPromises()
       await wrapper.find(triggerSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toHaveLength(0)

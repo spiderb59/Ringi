@@ -268,7 +268,8 @@
       "nameJaRequired": "氏名（日本語）を入力してください。",
       "nameEnRequired": "氏名（英語）を入力してください。",
       "departmentRequired": "所属部署を選択してください。",
-      "actionsColumn": "操作"
+      "actionsColumn": "操作",
+      "moreActionsAria": "{email} のその他の操作"
     },
     "roles": {
       "heading": "ロール・権限管理 (RBAC)",

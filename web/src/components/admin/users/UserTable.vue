@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   AdminDepartmentDetail,
@@ -28,6 +29,134 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+
+const openMenuUserId = ref<string | null>(null)
+const menuPos = ref<{ top: number; right: number }>({ top: 0, right: 0 })
+const menuTriggerRefs = new Map<string, HTMLButtonElement>()
+const menuPanelRef = ref<HTMLElement | null>(null)
+
+function setTriggerRef(userId: string, el: Element | ComponentPublicInstance | null): void {
+  if (el instanceof HTMLButtonElement) {
+    menuTriggerRefs.set(userId, el)
+  } else {
+    menuTriggerRefs.delete(userId)
+  }
+}
+
+function setMenuPanelRef(el: Element | ComponentPublicInstance | null): void {
+  menuPanelRef.value = el instanceof HTMLElement ? el : null
+}
+
+function hasOverflowActions(user: AdminUserDetail): boolean {
+  return props.canManageUsers || props.canManage2FA || (props.canManageUsers && user.is_active)
+}
+
+function menuId(userId: string): string {
+  return `user-actions-menu-${userId}`
+}
+
+function getMenuItems(): HTMLButtonElement[] {
+  if (!menuPanelRef.value) return []
+  return Array.from(
+    menuPanelRef.value.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'),
+  )
+}
+
+function positionMenu(trigger: HTMLButtonElement): void {
+  const rect = trigger.getBoundingClientRect()
+  menuPos.value = {
+    top: rect.bottom + 4,
+    right: Math.max(8, window.innerWidth - rect.right),
+  }
+}
+
+async function toggleMenu(user: AdminUserDetail): Promise<void> {
+  if (openMenuUserId.value === user.id) {
+    closeMenu(true)
+    return
+  }
+  const trigger = menuTriggerRefs.get(user.id)
+  if (trigger) {
+    positionMenu(trigger)
+  }
+  openMenuUserId.value = user.id
+  document.addEventListener('pointerdown', onOutsidePointerDown)
+  window.addEventListener('resize', onWindowChange)
+  await nextTick()
+  getMenuItems()[0]?.focus()
+}
+
+function closeMenu(returnFocus: boolean): void {
+  const userId = openMenuUserId.value
+  if (!userId) return
+  openMenuUserId.value = null
+  document.removeEventListener('pointerdown', onOutsidePointerDown)
+  window.removeEventListener('resize', onWindowChange)
+  if (returnFocus) {
+    void nextTick(() => {
+      menuTriggerRefs.get(userId)?.focus()
+    })
+  }
+}
+
+function onOutsidePointerDown(event: PointerEvent): void {
+  const target = event.target as Node | null
+  if (!target) return
+  if (menuPanelRef.value?.contains(target)) return
+  const userId = openMenuUserId.value
+  if (userId && menuTriggerRefs.get(userId)?.contains(target)) return
+  closeMenu(false)
+}
+
+function onWindowChange(): void {
+  closeMenu(false)
+}
+
+function onMenuKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMenu(true)
+    return
+  }
+  if (event.key === 'Tab') {
+    closeMenu(false)
+    return
+  }
+  const items = getMenuItems()
+  if (items.length === 0) return
+  const activeIdx = items.findIndex((el) => el === document.activeElement)
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    items[(activeIdx + 1) % items.length].focus()
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    items[(activeIdx - 1 + items.length) % items.length].focus()
+  } else if (event.key === 'Home') {
+    event.preventDefault()
+    items[0].focus()
+  } else if (event.key === 'End') {
+    event.preventDefault()
+    items[items.length - 1].focus()
+  }
+}
+
+function selectAction(
+  action: 'revokeSessions' | 'resetPasskeys' | 'deactivate',
+  user: AdminUserDetail,
+): void {
+  // Keep focus on the menu trigger so ConfirmDialog restores focus cleanly to it.
+  const trigger = menuTriggerRefs.get(user.id)
+  closeMenu(false)
+  trigger?.focus()
+  if (action === 'revokeSessions') emit('revokeSessions', user)
+  else if (action === 'resetPasskeys') emit('resetPasskeys', user)
+  else emit('deactivate', user)
+}
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutsidePointerDown)
+  window.removeEventListener('resize', onWindowChange)
+})
 
 function deptName(deptId: string): string {
   const dept = props.departments.find((d) => d.id === deptId)
@@ -140,36 +269,66 @@ function toggleSort(column: 'email' | 'name'): void {
                 >
                   {{ t('admin.edit') }}
                 </button>
-                <button
-                  v-if="canManageUsers"
-                  type="button"
-                  class="btn btn-sm"
-                  :disabled="busyUserId === u.id"
-                  :data-testid="`user-revoke-sessions-${u.email}`"
-                  @click="emit('revokeSessions', u)"
-                >
-                  {{ t('admin.users.revokeSessionsButton') }}
-                </button>
-                <button
-                  v-if="canManage2FA"
-                  type="button"
-                  class="btn btn-sm"
-                  :disabled="busyUserId === u.id"
-                  :data-testid="`user-reset-passkeys-${u.email}`"
-                  @click="emit('resetPasskeys', u)"
-                >
-                  {{ t('admin.users.resetPasskeysButton') }}
-                </button>
-                <button
-                  v-if="canManageUsers && u.is_active"
-                  type="button"
-                  class="btn btn-sm btn-danger"
-                  :disabled="busyUserId === u.id"
-                  :data-testid="`user-deactivate-${u.email}`"
-                  @click="emit('deactivate', u)"
-                >
-                  {{ t('admin.users.deactivateButton') }}
-                </button>
+                <div v-if="hasOverflowActions(u)" class="menu-anchor">
+                  <button
+                    :ref="(el) => setTriggerRef(u.id, el)"
+                    type="button"
+                    class="btn btn-sm btn-icon"
+                    aria-haspopup="menu"
+                    :aria-expanded="openMenuUserId === u.id"
+                    :aria-controls="openMenuUserId === u.id ? menuId(u.id) : undefined"
+                    :aria-label="t('admin.users.moreActionsAria', { email: u.email })"
+                    :disabled="busyUserId === u.id"
+                    :data-testid="`user-actions-${u.email}`"
+                    @click="toggleMenu(u)"
+                    @keydown.down.prevent="toggleMenu(u)"
+                  >
+                    ⋯
+                  </button>
+                  <div
+                    v-if="openMenuUserId === u.id"
+                    :id="menuId(u.id)"
+                    :ref="setMenuPanelRef"
+                    class="action-menu"
+                    role="menu"
+                    :style="{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }"
+                    @keydown="onMenuKeydown"
+                  >
+                    <button
+                      v-if="canManageUsers"
+                      type="button"
+                      class="menu-item"
+                      role="menuitem"
+                      :disabled="busyUserId === u.id"
+                      :data-testid="`user-revoke-sessions-${u.email}`"
+                      @click="selectAction('revokeSessions', u)"
+                    >
+                      {{ t('admin.users.revokeSessionsButton') }}
+                    </button>
+                    <button
+                      v-if="canManage2FA"
+                      type="button"
+                      class="menu-item"
+                      role="menuitem"
+                      :disabled="busyUserId === u.id"
+                      :data-testid="`user-reset-passkeys-${u.email}`"
+                      @click="selectAction('resetPasskeys', u)"
+                    >
+                      {{ t('admin.users.resetPasskeysButton') }}
+                    </button>
+                    <button
+                      v-if="canManageUsers && u.is_active"
+                      type="button"
+                      class="menu-item menu-item-danger"
+                      role="menuitem"
+                      :disabled="busyUserId === u.id"
+                      :data-testid="`user-deactivate-${u.email}`"
+                      @click="selectAction('deactivate', u)"
+                    >
+                      {{ t('admin.users.deactivateButton') }}
+                    </button>
+                  </div>
+                </div>
               </div>
             </td>
           </tr>
@@ -224,7 +383,7 @@ function toggleSort(column: 'email' | 'name'): void {
 .data-table th,
 .data-table td {
   text-align: left;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   border-bottom: 1px solid var(--card-border);
   vertical-align: middle;
 }
@@ -256,8 +415,51 @@ function toggleSort(column: 'email' | 'name'): void {
 .row-actions {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
+}
+.menu-anchor {
+  position: relative;
+}
+.action-menu {
+  position: fixed;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  min-width: var(--size-menu-min);
+  padding: var(--space-1);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--color-bg-subtle);
+  outline: none;
+}
+.menu-item-danger {
+  color: var(--badge-alert-fg);
+}
+.menu-item:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 .status-pill {
   display: inline-block;
@@ -288,13 +490,14 @@ function toggleSort(column: 'email' | 'name'): void {
   color: var(--button-primary-fg);
   border-color: var(--button-primary-bg);
 }
-.btn-danger {
-  color: var(--badge-alert-fg);
-  border-color: var(--badge-alert-fg);
-}
 .btn-sm {
   padding: var(--space-1) var(--space-2);
   font-size: var(--font-size-xs);
+}
+.btn-icon {
+  min-width: var(--space-8);
+  padding: var(--space-1);
+  line-height: 1;
 }
 .btn:disabled {
   opacity: 0.6;

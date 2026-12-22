@@ -374,3 +374,20 @@
   - `make lint` → `0 issues.` (`docs/en` ↔ `docs/jp` exact parity diff, `0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
   - `make test-e2e` → **`10 passed (8.5s)`** across 5 parallel workers.
 - **Retried Commands**: none (first run green).
+
+## 2026-12-22T22:53+09:00 — Fix Users Table Actions Column Clipping (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — fix Users table Actions column clipping (one commit, then STOP)"* (`2026-12-22T22:49:02+09:00`).
+- **Root Cause**: At `1280×800` with the left sidebar, `.table-wrap` was `934px` wide while `.data-table` measured `1196px` (`262px` horizontal overflow) because 4 inline row buttons forced the `ACTIONS` column past the right edge.
+- **Action** (layout fix only; zero API, route, permission, or `ConfirmDialog` changes; all existing `user-*-<email>` `data-testid` values preserved):
+  - Updated `web/src/components/admin/users/UserTable.vue`: replaced the 4 inline row buttons with `Edit` + an accessible overflow menu (`⋯`, `data-testid="user-actions-<email>"`, `aria-haspopup="menu"`, `aria-expanded`, `role="menu"` / `role="menuitem"`, `position: fixed` to avoid card clipping, Esc close returning focus, `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation, outside-click/resize close) containing `Revoke sessions`, `Reset passkeys`, and `Deactivate`.
+  - Tightened `.data-table th, .data-table td` padding to `var(--space-2)` so English headers fit inside `934px` with **`0px` overflow**.
+  - Added `--size-menu-min` token (`web/src/styles/tokens.css`) and `admin.users.moreActionsAria` key (`web/src/i18n/{en,ja}.json`).
+  - Updated Vitest (`admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts` + new keyboard/Esc/focus-return test) and E2E (`admin-users.spec.ts`).
+  - Recaptured `docs/{en,jp}/screens/admin/images/users.png` on fresh `make qa-reset` seed (`1280×800`); both visually confirmed spotless with zero clipping (`en`: `934/934`, `ja`: `934/934`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (7.4s)`** across 5 parallel workers.
+- **Retried Commands**:
+  - `make lint`: first run flagged `min-width: 11rem` in `UserTable.vue` via `validate-tokens.cjs`; moved to `--size-menu-min` token.
+  - `make lint`: second run threw `menuPanelRef.value.querySelectorAll is not a function` because `ref="menuPanelRef"` inside `v-for` binds an array in Vue 3; switched to function ref `:ref="setMenuPanelRef"`.
+  - `make test-e2e`: first run timed out in `admin-users.spec.ts` (`element was detached from the DOM`) because `window.addEventListener('scroll', onWindowChange, true)` fired during Playwright auto-scroll, and EN still had `63px` overflow; removed the capture `scroll` listener and tightened cell padding to `var(--space-2)` → EN & JP `0px` overflow and `10 passed (7.4s)`.
