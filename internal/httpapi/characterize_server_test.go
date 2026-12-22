@@ -234,6 +234,7 @@ func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*cha
 			Permissions:    h,
 			AdminRoleRead:  h,
 			AdminRoleWrite: h,
+			TierLabels:     h,
 		}),
 	})
 	return h, mailer, e, &echoServerWrap{handler: e}

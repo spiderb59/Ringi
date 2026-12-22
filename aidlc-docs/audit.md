@@ -192,3 +192,11 @@
   - Updated `insertAuditEntry` (`internal/store/store_audit.go`) to fall back to `reqid.FromContext(ctx)` when `entry.RequestID == ""`, leaving non-HTTP seed/CLI writes `NULL`. (Known separate writer noted: `internal/store/testdata_store.go`'s `insertAudit` does not route through `insertAuditEntry`.)
   - Added TDD unit tests (`internal/reqid/reqid_test.go`, `internal/httpapi/request_id_test.go`) and updated `TestAuditEvents_AllReachableOperationsAndNoSecretLeakage` (`internal/endpoint/audit_deactivation_postgres_test.go`) to assert every HTTP-triggered audit row's `request_id` equals its response `X-Request-Id` header.
 - **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `320` `--- PASS` (`294` baseline + `26` new tests/subtests), `0` failures, `0` skipped.
+
+## 2026-12-22T19:01+09:00 — Admin Tier-Label Override Endpoints (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: Selected *"Add the missing tier-labels OpenAPI + HTTP endpoints first in a separate backend chunk, then build U2-C10"* (`2026-12-22T18:58:16+09:00`).
+- **Action**:
+  - Added `GET /api/v1/admin/tier-labels` and `PUT /api/v1/admin/tier-labels` (`departments:manage`, CSRF on `PUT`) with strict `TierLabelEntry`, `TierLabelsResponse`, and `UpdateTierLabelsRequest` schemas in `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts` via `make gen-api`.
+  - Added narrow 2-method `TierLabelStore` interface and handlers in `internal/httpapi/org_tier_labels.go`, wired `TierLabels` into `Handler` / `HandlerDeps` (`Validate()` check + `cmd/ringi/serve.go` + test harnesses) with zero store changes.
+  - Added both endpoints to `TestOpenAPIEndpointChecklistAndQAWorkflow` (`45/45` operations covered), updated the golden route dump in `internal/httpapi/characterize_test.go`, and asserted `admin.tier_labels_updated` with `request_id == X-Request-Id` in `internal/endpoint/audit_deactivation_postgres_test.go`.
+- **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `321` `--- PASS` (`320` + `1` new `TierLabels` `HandlerDeps.Validate` subtest), `0` failures, `0` skipped.

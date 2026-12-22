@@ -379,6 +379,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tier-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get resolved bilingual labels for department hierarchy tiers (departments:manage) */
+        get: operations["getTierLabels"];
+        /** Update bilingual display-label overrides for department hierarchy tiers (departments:manage) */
+        put: operations["updateTierLabels"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/departments": {
         parameters: {
             query?: never;
@@ -675,6 +693,20 @@ export interface components {
         Locale: "ja" | "en";
         /** @enum {string} */
         DepartmentTier: "employee" | "manager" | "department_head";
+        TierLabelEntry: {
+            ja: string;
+            en: string;
+        };
+        TierLabelsResponse: {
+            employee: components["schemas"]["TierLabelEntry"];
+            manager: components["schemas"]["TierLabelEntry"];
+            department_head: components["schemas"]["TierLabelEntry"];
+        };
+        UpdateTierLabelsRequest: {
+            employee?: components["schemas"]["TierLabelEntry"];
+            manager?: components["schemas"]["TierLabelEntry"];
+            department_head?: components["schemas"]["TierLabelEntry"];
+        };
         /** @enum {string} */
         AuthMethod: "email_otp" | "passkey";
         LoginRequest: {
@@ -1597,6 +1629,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTierLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved bilingual labels for every department tier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TierLabelsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateTierLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTierLabelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated resolved bilingual labels for every department tier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TierLabelsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     listAdminDepartments: {

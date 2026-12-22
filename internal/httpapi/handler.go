@@ -38,6 +38,7 @@ type Handler struct {
 	Permissions    PermissionLister
 	AdminRoleRead  AdminRoleReader
 	AdminRoleWrite AdminRoleWriter
+	TierLabels     TierLabelStore
 }
 
 // HandlerDeps carries consumer-sized dependencies (1-3 methods per field) for constructing a Handler.
@@ -70,6 +71,7 @@ type HandlerDeps struct {
 	Permissions    PermissionLister
 	AdminRoleRead  AdminRoleReader
 	AdminRoleWrite AdminRoleWriter
+	TierLabels     TierLabelStore
 }
 
 // Validate reports an error naming every nil dependency field on HandlerDeps (including
@@ -105,6 +107,7 @@ func (d HandlerDeps) Validate() error {
 	check("Permissions", d.Permissions)
 	check("AdminRoleRead", d.AdminRoleRead)
 	check("AdminRoleWrite", d.AdminRoleWrite)
+	check("TierLabels", d.TierLabels)
 
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required handler dependencies: %s", strings.Join(missing, ", "))
@@ -149,5 +152,6 @@ func NewHandler(deps HandlerDeps) *Handler {
 		Permissions:    deps.Permissions,
 		AdminRoleRead:  deps.AdminRoleRead,
 		AdminRoleWrite: deps.AdminRoleWrite,
+		TierLabels:     deps.TierLabels,
 	}
 }

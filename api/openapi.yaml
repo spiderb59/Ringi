@@ -522,6 +522,50 @@ paths:
                 $ref: "#/components/schemas/DepartmentListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/tier-labels:
+    get:
+      tags: [Departments]
+      summary: Get resolved bilingual labels for department hierarchy tiers (departments:manage)
+      operationId: getTierLabels
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Resolved bilingual labels for every department tier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TierLabelsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Departments]
+      summary: Update bilingual display-label overrides for department hierarchy tiers (departments:manage)
+      operationId: updateTierLabels
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTierLabelsRequest"
+      responses:
+        "200":
+          description: Updated resolved bilingual labels for every department tier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TierLabelsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
   /api/v1/admin/departments:
     get:
       tags: [Departments]
@@ -1262,6 +1306,36 @@ components:
     DepartmentTier:
       type: string
       enum: [employee, manager, department_head]
+    TierLabelEntry:
+      type: object
+      required: [ja, en]
+      additionalProperties: false
+      properties:
+        ja:
+          type: string
+        en:
+          type: string
+    TierLabelsResponse:
+      type: object
+      required: [employee, manager, department_head]
+      additionalProperties: false
+      properties:
+        employee:
+          $ref: "#/components/schemas/TierLabelEntry"
+        manager:
+          $ref: "#/components/schemas/TierLabelEntry"
+        department_head:
+          $ref: "#/components/schemas/TierLabelEntry"
+    UpdateTierLabelsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        employee:
+          $ref: "#/components/schemas/TierLabelEntry"
+        manager:
+          $ref: "#/components/schemas/TierLabelEntry"
+        department_head:
+          $ref: "#/components/schemas/TierLabelEntry"
     AuthMethod:
       type: string
       enum: [email_otp, passkey]

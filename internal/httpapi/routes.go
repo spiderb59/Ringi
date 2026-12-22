@@ -30,6 +30,7 @@ func (h *Handler) hasOrgRoutes() bool {
 		h.Permissions != nil ||
 		h.AdminRoleRead != nil ||
 		h.AdminRoleWrite != nil ||
+		h.TierLabels != nil ||
 		h.UserSecurity != nil
 }
 
@@ -68,6 +69,11 @@ func registerOrgRBACRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard e
 	deptAdmin.GET("/:departmentId", h.getAdminDepartment)
 	deptAdmin.PUT("/:departmentId", h.updateDepartment)
 	deptAdmin.DELETE("/:departmentId", h.deleteDepartment)
+
+	// Admin Tier Label Overrides (§2.3 — departments:manage).
+	tierLabels := v1.Group("/admin/tier-labels", sessionGuard, csrfGuard, requirePermissionMiddleware(org.PermDepartmentsManage))
+	tierLabels.GET("", h.getTierLabels)
+	tierLabels.PUT("", h.updateTierLabels)
 
 	// Admin Users (§2.4 — users:manage, rbac:manage, users:manage_2fa).
 	usersManage := requirePermissionMiddleware(org.PermUsersManage)

@@ -657,3 +657,11 @@ func (h *characterizeMemStore) DeleteRole(_ context.Context, id, _ string) error
 	delete(h.roles, id)
 	return nil
 }
+
+func (h *characterizeMemStore) GetResolvedTierLabels(_ context.Context) (map[org.Tier]org.TierLabel, error) {
+	return org.DefaultTierLabels(), nil
+}
+
+func (h *characterizeMemStore) SaveTierLabelOverrides(_ context.Context, overrides map[org.Tier]org.TierLabel, _ string) (map[org.Tier]org.TierLabel, error) {
+	return org.ResolveTierLabels(overrides), nil
+}

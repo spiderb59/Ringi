@@ -114,6 +114,7 @@ func runServe(cfg config.Config) error {
 		Permissions:    orgStore,
 		AdminRoleRead:  orgStore,
 		AdminRoleWrite: orgStore,
+		TierLabels:     orgStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		return fmt.Errorf("validate handler deps: %w", err)

@@ -8,7 +8,17 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/org"
 )
+
+type stubTierLabelStore struct{}
+
+func (stubTierLabelStore) GetResolvedTierLabels(context.Context) (map[org.Tier]org.TierLabel, error) {
+	return org.DefaultTierLabels(), nil
+}
+func (stubTierLabelStore) SaveTierLabelOverrides(_ context.Context, overrides map[org.Tier]org.TierLabel, _ string) (map[org.Tier]org.TierLabel, error) {
+	return org.ResolveTierLabels(overrides), nil
+}
 
 type stubPasskeyLister struct{}
 
@@ -40,6 +50,7 @@ func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 		Permissions:    &stubPermissionLister{},
 		AdminRoleRead:  &stubAdminRoleReader{},
 		AdminRoleWrite: &stubAdminRoleWriter{},
+		TierLabels:     stubTierLabelStore{},
 	}
 }
 
@@ -81,6 +92,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 			{field: "Permissions", clear: func(d *httpapi.HandlerDeps) { d.Permissions = nil }},
 			{field: "AdminRoleRead", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleRead = nil }},
 			{field: "AdminRoleWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleWrite = nil }},
+			{field: "TierLabels", clear: func(d *httpapi.HandlerDeps) { d.TierLabels = nil }},
 		}
 
 		numFields := reflect.TypeFor[httpapi.HandlerDeps]().NumField()
@@ -142,7 +154,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 		if allNilErr == nil {
 			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
 		}
-		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite"
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels"
 		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
 			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
 		}

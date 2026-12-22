@@ -79,6 +79,26 @@ func exerciseOrgAdminChecklist(
 	assertMatchesOpenAPISchema(t, doc, "AdminDepartmentListResponse", rec.Body.Bytes())
 	markCovered(http.MethodGet, "/api/v1/admin/departments")
 
+	// GET /api/v1/admin/tier-labels (defaults)
+	rec = call(http.MethodGet, "/api/v1/admin/tier-labels", nil)
+	requireStatus(t, rec, http.StatusOK, "GET /admin/tier-labels")
+	tierDefaults := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+	if emp, _ := tierDefaults["employee"].(map[string]any); emp["en"] == "" || emp["ja"] == "" {
+		t.Fatalf("expected non-empty default employee tier labels, got %+v", tierDefaults)
+	}
+	markCovered(http.MethodGet, "/api/v1/admin/tier-labels")
+
+	// PUT /api/v1/admin/tier-labels (override then verify round-trip)
+	rec = call(http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+		"manager": map[string]any{"ja": "チームリーダー", "en": "Team Lead"},
+	})
+	requireStatus(t, rec, http.StatusOK, "PUT /admin/tier-labels")
+	tierUpdated := assertMatchesOpenAPISchema(t, doc, "TierLabelsResponse", rec.Body.Bytes())
+	if mgr, _ := tierUpdated["manager"].(map[string]any); mgr["ja"] != "チームリーダー" || mgr["en"] != "Team Lead" {
+		t.Fatalf("unexpected updated manager tier labels: %+v", tierUpdated)
+	}
+	markCovered(http.MethodPut, "/api/v1/admin/tier-labels")
+
 	// POST /api/v1/admin/departments
 	rec = call(http.MethodPost, "/api/v1/admin/departments", map[string]any{
 		"code": "FIN", "name_ja": "経理部", "name_en": "Finance",

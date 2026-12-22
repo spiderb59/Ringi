@@ -169,6 +169,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		Permissions:    orgStore,
 		AdminRoleRead:  orgStore,
 		AdminRoleWrite: orgStore,
+		TierLabels:     orgStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		t.Fatalf("handlerDeps.Validate(): %v", err)

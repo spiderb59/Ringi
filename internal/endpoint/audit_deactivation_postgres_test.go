@@ -339,6 +339,14 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	requireStatus(t, uDeact, http.StatusNoContent, "admin deactivate user")
 	row := assertSingleAuditEvent(t, stack, "admin.user_deactivated", "user", admin.ID, "user", createdUID, secrets)
 	assertAuditRequestID(t, row, uDeact)
+
+	// Tier label overrides -> admin.tier_labels_updated.
+	tierRec := stack.doJSON(t, http.MethodPut, "/api/v1/admin/tier-labels", map[string]any{
+		"manager": map[string]any{"ja": "チーム長", "en": "Team Lead"},
+	}, []*http.Cookie{adminSessCk}, adminHdr)
+	requireStatus(t, tierRec, http.StatusOK, "admin update tier labels")
+	tierRow := assertSingleAuditEvent(t, stack, "admin.tier_labels_updated", "user", admin.ID, "system_config", "", secrets)
+	assertAuditRequestID(t, tierRow, tierRec)
 }
 
 func TestDeactivateUser_KillsLiveSessionWithoutPriorRevoke(t *testing.T) {
