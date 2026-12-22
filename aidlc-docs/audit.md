@@ -469,3 +469,19 @@
 - **Retried Commands**:
   - `make lint`: first run failed `go vet` on `stubMetaStore` in `security_headers_test.go` (changed to `package httpapi_test` using `fakeMetaStore{}`); second run failed `vue-tsc` on `createAppI18n` import in `pagination-bar.spec.ts` (used `createI18n` from `vue-i18n`) and `canManageRBAC` prop casing in `UserOrgRolesSection.vue` (renamed to `canManageRbac`); third run passed cleanly.
   - `make test-e2e`: first run after `make qa-up` (without reset) failed 2 tests (`admin-roles`, `admin-users`) because the persisted QA DB still had `admin@qa.local` toggled to `en` locale from the earlier screenshot run, showing English names instead of JA; re-ran with `make qa-reset && make test-e2e` → `10 passed (7.4s)`.
+
+## 2026-12-22T23:26+09:00 — `H6`: Dev-Only System Admin Seeder (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:23:31+09:00`).
+- **Action**:
+  - Added `cmd/ringi/dev_admin.go` implementing `ringi app:seed-dev-admin`:
+    - Strictly guards `cfg.AppEnv == "development"` (refuses `qa`, `production`, and any other value). Never auto-runs on startup.
+    - Reads `DEV_ADMIN_EMAIL` and `DEV_ADMIN_PASSWORD` from env only (no hardcoded passwords); enforces `auth.MinPasswordRunes` (`12`).
+    - Idempotent by email (`already_exists`, zero mutations); refuses with conflict error naming the existing user if another active user holds the `admin` role.
+    - Creates/finds `HQ` (`本社` / `Head Office`), provisions active `department_head` user with `admin` role via `org.Service.ProvisionUser` (same `auth.HashPassword` hasher), leaving `ActorID: ""` so `insertAuditEntry` records `actor_kind = "system"` in the same transaction.
+  - Wired `app:seed-dev-admin` in `cmd/ringi/main.go`, added `make dev-seed-admin` in `Makefile`, documented placeholder env var names in `.env.example`, and added the optional dev-seeder step (env names only) to `README.md` and `README.ja.md`.
+  - Added real-Postgres test `cmd/ringi/dev_admin_postgres_test.go` (`TestSeedDevAdmin_GuardsAndLifecycle`: `qa`/`production` refusal, missing/short env refusal, first run creates `HQ` + 1 admin + `actor_kind = "system"` audit row, auth + role/permission check, second run `already_exists`, conflicting second email refused).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `go test -race -count=1 -v ./...` → **`370` PASS** (`364` + `6`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint`: fixed `cfg.Environment` → `cfg.AppEnv` in `cmd/ringi/dev_admin.go`, `store.MigrateUp(ctx, pool)` signature (removed unused `migrations` import), and `store.NewAuthStore(st, time.Now)` in `cmd/ringi/dev_admin_postgres_test.go`; re-ran `make lint` → green.

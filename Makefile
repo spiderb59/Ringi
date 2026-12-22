@@ -1,6 +1,6 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: hooks env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
+.PHONY: hooks env-init up down dev-seed-admin qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
 	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills
 
 DEV_COMPOSE := docker compose --env-file .env.local
@@ -27,6 +27,10 @@ env-init:
 # Dev stack (:8080 app, :5434 postgres, :8025 mailpit, :8081 shared swagger-ui)
 up: env-init
 	$(DEV_COMPOSE) up -d --build
+
+# Seed exactly one system admin in development only (requires DEV_ADMIN_EMAIL & DEV_ADMIN_PASSWORD)
+dev-seed-admin:
+	$(DEV_COMPOSE) exec -T -e DEV_ADMIN_EMAIL -e DEV_ADMIN_PASSWORD app /ringi app:seed-dev-admin
 
 down:
 	@if [ -f .env.local ]; then $(DEV_COMPOSE) down; else docker compose down; fi

@@ -59,6 +59,9 @@ Full setup, port topology, test commands, and VPN/Docker troubleshooting are doc
 # 1. Initialize .env.local and .env.qa with 256-bit SESSION_SECRET keys and start Dev (:8080)
 make up
 
+# 1b. Optional (development only): seed a single system admin via env vars
+DEV_ADMIN_EMAIL=<email> DEV_ADMIN_PASSWORD=<12+-char-password> make dev-seed-admin
+
 # 2. Start the isolated QA environment (:8090, PostgreSQL :5435, Mailpit :8026) alongside Dev
 make qa-up
 make qa-seed

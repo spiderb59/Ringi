@@ -59,6 +59,9 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 # 1. .env.local / .env.qa を初期化（256-bit SESSION_SECRET 自動生成）し、Dev スタック（:8080）を起動
 make up
 
+# 1b. 任意（development 環境専用）：環境変数でシステム管理者を 1 名シード
+DEV_ADMIN_EMAIL=<email> DEV_ADMIN_PASSWORD=<12+-char-password> make dev-seed-admin
+
 # 2. Dev と並行して分離 QA 環境（:8090, PostgreSQL :5435, Mailpit :8026）を起動・シード投入
 make qa-up
 make qa-seed
