@@ -234,3 +234,12 @@
   - Set `autocomplete="new-password"` on the admin create-user password input and `autocomplete="off"` on admin text/email/code/description inputs.
   - Added focused Vitest suite `web/src/__tests__/tier-labels-and-confirms.spec.ts` (`4` tests) and updated `admin-rbac.spec.ts` for the new confirmation clicks and `TierLabelState` response shape.
 - **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `23` tests passed (up from `3` / `19`), production build clean; `make lint` → `0 issues.`.
+
+## 2026-12-22T19:19+09:00 — Extract Admin Composables & Presentational Child Components (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action** (behaviour-preserving frontend refactor; zero Go changes, zero test changes):
+  - Extracted API/state composables: `useAdminDepartments.ts`, `useAdminUsers.ts`, and `useAdminRoles.ts` (owning loading, error, notice, and all API calls).
+  - Extracted presentational child components (typed `defineProps`/`defineEmits`, zero API/router/store imports): `departments/{DepartmentTable,DepartmentForm}.vue` (keeping `TierLabelsForm.vue`), `users/{UserFilterBar,UserTable,UserForm}.vue`, and `roles/{RoleTable,RoleForm}.vue`.
+  - Slimmed route views: `DepartmentsView.vue` (`472` → `129`), `UsersView.vue` (`738` → `123`), `RolesView.vue` (`418` → `117`), total `1628` → `369` lines (`-77%`).
+  - Grep proof: zero `getActiveApiClient` calls under `web/src/views/admin/`; `8/8` child components under `web/src/components/admin/` declare typed `defineProps`.
+- **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `23` tests passed unchanged, production build clean; `make lint` → `0 issues.`.
