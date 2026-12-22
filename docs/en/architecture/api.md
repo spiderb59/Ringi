@@ -53,3 +53,8 @@ Only bounded, code-defined catalogs are exempt from pagination (explicitly docum
 
 - `GET /api/v1/tier-labels` (3 fixed hierarchy tiers: `employee`, `manager`, `department_head`).
 - `GET /api/v1/admin/rbac/permissions` (16 closed permission codes).
+
+## 4. Audit Integrity Policy
+
+- All store audit writes (including `testdata_store.go`) go through `insertAuditEntry`, propagating `request_id` from `context.Context` into `audit_events.request_id` and returning errors to the caller transaction.
+- Authentication ceremony/failure audit writes (`internal/auth/service_helpers.go`) stay **fail-open** only so a transient audit-ledger write outage cannot lock users out or turn invalid-credential responses into `500` errors. They never fail silently: every error emits a structured `slog` error record and increments `auth.Service.AuditFailureCount()`.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"strings"
 )
 
@@ -43,12 +44,23 @@ func (s *Service) loadActivePasskeyUser(ctx context.Context, userID string) (Aut
 	return profile, creds, nil
 }
 
+// recordAuditBestEffort emits auth ceremony/failure audit events.
+// Policy: auth paths stay fail-open so a transient audit-ledger write outage cannot
+// lock users out or turn login failures into 500s. Failures are never silent: every
+// error increments AuditFailureCount() and writes a structured error log.
 func (s *Service) recordAuditBestEffort(ctx context.Context, entry AuditEntry) {
 	if s.audit == nil {
 		return
 	}
-	// Best-effort audit write on auth ceremony/failure paths; primary domain outcome is still returned.
-	_ = s.audit.RecordAuditEvent(ctx, entry)
+	if err := s.audit.RecordAuditEvent(ctx, entry); err != nil {
+		s.auditFailures.Add(1)
+		s.logger.ErrorContext(ctx, "auth audit event write failed",
+			slog.String("event_type", entry.EventType),
+			slog.String("entity_type", entry.EntityType),
+			slog.String("entity_id", entry.EntityID),
+			slog.Any("error", err),
+		)
+	}
 }
 
 func (s *Service) getDummyPasswordHash() string {

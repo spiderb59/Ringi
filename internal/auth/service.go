@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -26,6 +28,7 @@ type ServiceConfig struct {
 	OTPPolicy         OTPPolicy
 	SessionTTL        time.Duration
 	CSRFSecret        []byte
+	Logger            *slog.Logger
 }
 
 // Service orchestrates multi-step login, Email OTP 2FA, WebAuthn Passkey ceremonies, session verification, and password changes.
@@ -49,6 +52,8 @@ type Service struct {
 	otpPolicy         OTPPolicy
 	sessionTTL        time.Duration
 	csrfSecret        []byte
+	logger            *slog.Logger
+	auditFailures     atomic.Int64
 
 	dummyOnce sync.Once
 	dummyPHC  string
@@ -77,6 +82,10 @@ func NewService(cfg ServiceConfig) *Service {
 	if sessTTL <= 0 {
 		sessTTL = DefaultSessionTTL
 	}
+	logger := cfg.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &Service{
 		audit:             cfg.Audit,
 		loginUsers:        cfg.LoginUsers,
@@ -97,7 +106,16 @@ func NewService(cfg ServiceConfig) *Service {
 		otpPolicy:         otpPol,
 		sessionTTL:        sessTTL,
 		csrfSecret:        append([]byte(nil), cfg.CSRFSecret...),
+		logger:            logger,
 	}
+}
+
+// AuditFailureCount returns the total number of best-effort auth audit writes that failed.
+func (s *Service) AuditFailureCount() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.auditFailures.Load()
 }
 
 // CSRFTokenForSession returns the deterministic CSRF token bound to sessionID using the configured HMAC secret.

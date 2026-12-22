@@ -406,3 +406,17 @@
   - `go test -race -count=1 -v ./...` → **`356` PASS** (`355` + `1`), **`0` FAIL**, **`0` SKIP**.
 - **Retried Commands**:
   - `make lint` / `go test -race`: fixed `gofmt` in 2 test files, matched `dbgen.CreateSessionRow` in `store_queries.go` / `store_session.go` / `store_fake_db_auth_test.go`, and updated `csrf_hash_postgres_test.go` to use `newEndpointStack` / `loginWithEmailOTP`.
+
+## 2026-12-22T23:09+09:00 — `H2`: Audit Integrity & Request-ID Propagation (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:06:54+09:00`).
+- **Action** (zero swallowed audit errors; unified `insertAuditEntry`; bilingual policy docs):
+  - `internal/auth/service.go` + `service_helpers.go`: replaced `_ = s.audit.RecordAuditEvent(ctx, entry)` with structured `slog` error logging (`ErrorContext`) and an atomic `AuditFailureCount()` counter (`Logger` optional in `ServiceConfig`, defaults to `slog.Default()`). Documented why auth ceremony/failure paths stay fail-open (avoiding permanent lockout / DoS during transient ledger outages) while never failing silently.
+  - `internal/store/testdata_store.go`: removed `insertAudit` and routed all 4 testdata audit writes (`generate_triggered`, `generate_completed`, `generate_failed`, `batch_cleaned`) through `insertAuditEntry` so `request_id` propagates from `context.Context`; returned errors from `FailTestdataBatch` and `insertAuditEntry` in `failJobAndBatch` instead of swallowing them; simplified `parseOptionalActor`.
+  - Documented the audit integrity policy in `docs/{en,jp}/architecture/api.md`.
+  - Added `internal/auth/service_audit_test.go` (failure injection verifying structured error log + `AuditFailureCount() == 1` + fail-open `ErrInvalidCredentials`) and `internal/endpoint/audit_integrity_postgres_test.go` (proving `testdata.generate_triggered` carries `request_id` from `context.Context`).
+- **Verification**:
+  - `grep -rn "_ =.*audit\|_ =.*Audit\|insertAudit\b" --include="*.go" .` → zero matches.
+  - `make lint` → `0 issues.` (`docs/en` ↔ `docs/jp` parity, `0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`358` PASS** (`356` + `2`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: fixed local stub type and method name (`svc.Login`) in the new `service_audit_test.go`.

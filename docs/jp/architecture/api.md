@@ -53,3 +53,8 @@
 
 - `GET /api/v1/tier-labels`（3つの固定役職階層：`employee`, `manager`, `department_head`）
 - `GET /api/v1/admin/rbac/permissions`（16個の固定権限コード）
+
+## 4. 監査ログ整合性ポリシー
+
+- ストア層のすべての監査ログ書き込み（`testdata_store.go` を含む）は `insertAuditEntry` に統一され、`context.Context` から `audit_events.request_id` を伝播し、エラーを呼び出し元トランザクションへ返します。
+- 認証セレモニーおよび認証失敗時の監査書き込み（`internal/auth/service_helpers.go`）は、一時的な監査台帳障害によるユーザーロックアウトや誤パスワード時の `500` 化を防ぐため **フェイルオープン** としますが、サイレント失敗は禁止します。すべてのエラーは構造化 `slog` エラーログを出力し、`auth.Service.AuditFailureCount()` を加算します。

@@ -153,7 +153,7 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in testgen.G
 	if err != nil {
 		return testgen.GenerateTestdataOutput{}, err
 	}
-	actorUUID, actorKind, err := parseOptionalActor(in.ActorID)
+	actorUUID, err := parseOptionalActor(in.ActorID)
 	if err != nil {
 		return testgen.GenerateTestdataOutput{}, err
 	}
@@ -191,12 +191,18 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in testgen.G
 		}); err != nil {
 			return fmt.Errorf("insert testdata batch: %w", err)
 		}
-		return insertAudit(ctx, q, actorKind, actorUUID, "testdata.generate_triggered", "testdata_batch", batchUUID, map[string]any{
-			"job_id":  jobUUID.String(),
-			"pattern": in.Pattern,
-			"count":   in.Count,
-			"seed":    in.Seed,
-			"clean":   in.Clean,
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:    optionalPGUUIDString(actorUUID),
+			EventType:  "testdata.generate_triggered",
+			EntityType: "testdata_batch",
+			EntityID:   batchUUID.String(),
+			Metadata: map[string]any{
+				"job_id":  jobUUID.String(),
+				"pattern": in.Pattern,
+				"count":   in.Count,
+				"seed":    in.Seed,
+				"clean":   in.Clean,
+			},
 		})
 	})
 	if err != nil {
@@ -261,10 +267,6 @@ func (tc *TestdataCoordinator) ProcessNext(ctx context.Context) (bool, error) {
 
 	progressBytes, _ := json.Marshal(runRes)
 	countsBytes, _ := json.Marshal(runRes.CountsByPattern)
-	actorKind := "system"
-	if job.CreatedBy.Valid {
-		actorKind = "user"
-	}
 
 	err = tc.store.WithTx(ctx, func(q *dbgen.Queries) error {
 		if err := q.CompleteJob(ctx, dbgen.CompleteJobParams{
@@ -279,22 +281,24 @@ func (tc *TestdataCoordinator) ProcessNext(ctx context.Context) (bool, error) {
 		}); err != nil {
 			return err
 		}
-		return insertAudit(ctx, q, actorKind, job.CreatedBy, "testdata.generate_completed", "testdata_batch", batchUUID, map[string]any{
-			"job_id":              job.ID.String(),
-			"registered_patterns": runRes.RegisteredPatterns,
-			"executed_patterns":   runRes.ExecutedPatterns,
-			"generated_records":   runRes.GeneratedRecords,
-			"counts_by_pattern":   runRes.CountsByPattern,
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:    optionalPGUUIDString(job.CreatedBy),
+			EventType:  "testdata.generate_completed",
+			EntityType: "testdata_batch",
+			EntityID:   batchUUID.String(),
+			Metadata: map[string]any{
+				"job_id":              job.ID.String(),
+				"registered_patterns": runRes.RegisteredPatterns,
+				"executed_patterns":   runRes.ExecutedPatterns,
+				"generated_records":   runRes.GeneratedRecords,
+				"counts_by_pattern":   runRes.CountsByPattern,
+			},
 		})
 	})
 	return true, err
 }
 
 func (tc *TestdataCoordinator) failJobAndBatch(ctx context.Context, job dbgen.Job, batchUUID pgtype.UUID, cause error) error {
-	actorKind := "system"
-	if job.CreatedBy.Valid {
-		actorKind = "user"
-	}
 	return tc.store.WithTx(ctx, func(q *dbgen.Queries) error {
 		if err := q.FailJob(ctx, dbgen.FailJobParams{
 			ID:    job.ID,
@@ -303,11 +307,21 @@ func (tc *TestdataCoordinator) failJobAndBatch(ctx context.Context, job dbgen.Jo
 			return err
 		}
 		if batchUUID.Valid {
-			_ = q.FailTestdataBatch(ctx, batchUUID)
-			_ = insertAudit(ctx, q, actorKind, job.CreatedBy, "testdata.generate_failed", "testdata_batch", batchUUID, map[string]any{
-				"job_id": job.ID.String(),
-				"error":  cause.Error(),
-			})
+			if err := q.FailTestdataBatch(ctx, batchUUID); err != nil {
+				return err
+			}
+			if err := insertAuditEntry(ctx, q, AuditEntry{
+				ActorID:    optionalPGUUIDString(job.CreatedBy),
+				EventType:  "testdata.generate_failed",
+				EntityType: "testdata_batch",
+				EntityID:   batchUUID.String(),
+				Metadata: map[string]any{
+					"job_id": job.ID.String(),
+					"error":  cause.Error(),
+				},
+			}); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -382,7 +396,7 @@ func (tc *TestdataCoordinator) DeleteBatch(ctx context.Context, batchID, actorID
 	if err != nil {
 		return 0, auth.ErrNotFound
 	}
-	actorUUID, actorKind, err := parseOptionalActor(actorID)
+	actorUUID, err := parseOptionalActor(actorID)
 	if err != nil {
 		return 0, err
 	}
@@ -436,10 +450,16 @@ func (tc *TestdataCoordinator) DeleteBatch(ctx context.Context, batchID, actorID
 			return auth.ErrNotFound
 		}
 
-		return insertAudit(ctx, q, actorKind, actorUUID, "testdata.batch_cleaned", "testdata_batch", id, map[string]any{
-			"deleted_records": totalDeleted,
-			"deleted_by_type": deletedByType,
-			"ledger_entries":  len(recs),
+		return insertAuditEntry(ctx, q, AuditEntry{
+			ActorID:    optionalPGUUIDString(actorUUID),
+			EventType:  "testdata.batch_cleaned",
+			EntityType: "testdata_batch",
+			EntityID:   id.String(),
+			Metadata: map[string]any{
+				"deleted_records": totalDeleted,
+				"deleted_by_type": deletedByType,
+				"ledger_entries":  len(recs),
+			},
 		})
 	})
 	if err != nil {
@@ -471,45 +491,22 @@ func (s *Store) CountAuditEventsByType(ctx context.Context, eventType string) (i
 	return s.q.CountAuditEventsByType(ctx, eventType)
 }
 
-func insertAudit(
-	ctx context.Context,
-	q *dbgen.Queries,
-	actorKind string,
-	actorID pgtype.UUID,
-	eventType string,
-	entityType string,
-	entityID pgtype.UUID,
-	meta map[string]any,
-) error {
-	pubID, err := NewUUID()
-	if err != nil {
-		return err
+func optionalPGUUIDString(u pgtype.UUID) string {
+	if !u.Valid {
+		return ""
 	}
-	metaBytes, err := json.Marshal(meta)
-	if err != nil {
-		return fmt.Errorf("marshal audit metadata: %w", err)
-	}
-	_, err = q.InsertAuditEvent(ctx, dbgen.InsertAuditEventParams{
-		PublicID:   pubID,
-		ActorKind:  actorKind,
-		ActorID:    actorID,
-		EventType:  eventType,
-		EntityType: entityType,
-		EntityID:   entityID,
-		Metadata:   metaBytes,
-	})
-	return err
+	return u.String()
 }
 
-func parseOptionalActor(actorID string) (pgtype.UUID, string, error) {
+func parseOptionalActor(actorID string) (pgtype.UUID, error) {
 	if actorID == "" {
-		return pgtype.UUID{}, "system", nil
+		return pgtype.UUID{}, nil
 	}
 	u, err := ParseUUID(actorID)
 	if err != nil {
-		return pgtype.UUID{}, "", &testgen.ValidationError{Field: "actor_id", Message: "invalid uuid"}
+		return pgtype.UUID{}, &testgen.ValidationError{Field: "actor_id", Message: "invalid uuid"}
 	}
-	return u, "user", nil
+	return u, nil
 }
 
 func timestamptzPtr(ts pgtype.Timestamptz) *time.Time {
