@@ -5,7 +5,7 @@
 - **Current Phase**: **CONSTRUCTION — Unit 2 (`unit/2-auth-2fa-users-rbac`) Ready for `U2-C8` (`U2-C1`..`U2-C7`, Separation-of-Concerns Refactor `R1a`–`R2`, and 2026-12-20 AI-DLC Rule Amendments Complete)**
 - **Active Branch**: `unit/2-auth-2fa-users-rbac`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
-- **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`)
+- **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
 
 ## Branch & Gate Discipline
 - `main` was touched **only** during Bootstrap (`LICENSE`, `.gitignore`, planning `README.md` + `README.ja.md`).

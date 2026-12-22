@@ -210,3 +210,9 @@
   - Added matching `admin.*` namespaces to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
   - Added `web/src/__tests__/admin-rbac.spec.ts` covering route permission guards, department CRUD + tier labels + `409` delete conflict, user session/passkey/deactivate flows, and system-role protection + custom role CRUD (and updated the `auth-flow.spec.ts` API stub for the new client methods).
 - **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `3` files / `19` tests passed (up from `2` files / `14` tests), production bundle built cleanly.
+
+## 2026-12-22T19:13+09:00 — Add `vue-components` Skill (EN/JA) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action**:
+  - Added `.agents/skills/vue-components/SKILL.md` and `.agents/skills/vue-components/SKILL.ja.md` (mirroring `go-vue-spa-integration/SKILL.ja.md` frontmatter and structure). No `.agents/skills/` index file exists.
+- **Verification**: `make lint` → `0 issues.` (gate run on push).
