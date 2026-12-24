@@ -496,3 +496,18 @@
   - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
   - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`internal/config` `1.229s`, `cmd/ringi` `15.124s`, `internal/endpoint` `23.868s`).
   - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (9.5s)`**.
+
+## 2026-12-24T12:27+09:00 — `A1`: Atomic OTP Attempt Reservation & Lockout (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A1"* (`2026-12-24T12:22:50+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Pre-fix proof**:
+  - `TestEmailOTP_ConcurrentWrongCodesBoundAttempts` (50 parallel wrong codes): FAILED on iteration 1 (`attempts = 48 exceeds max_attempts = 5`).
+  - `TestEmailOTP_ExpiredAndLockedChallengeCannotConsume`: FAILED (`ConsumeChallengeAndCreateSession succeeded on expired challenge, want error`).
+- **Action**:
+  - `internal/store/queries/auth.sql` + regenerated `internal/store/dbgen/auth.sql.go` via `make sqlc`: added `AND expires_at > now() AND attempts < max_attempts` predicates to both `IncrementAuthChallengeAttempts` and `ConsumeAuthChallenge`.
+  - `internal/auth/service_ports.go`, `internal/store/store_otp.go`: replaced `RecordFailedOTPAttempt` with `ReserveOTPAttempt(ctx, challengeID) (int, int, error)` executing the bounded atomic `UPDATE` without emitting a bogus `auth.2fa_failed` event on successful logins.
+  - `internal/auth/service_otp.go`: validated `Kind`, `ConsumedAt`, and `ExpiresAt`, then reserved an attempt slot atomically **before** comparing the OTP code; any DB/store error fails closed (removed discarded error); used fresh atomic counts for `VerifyEmailOTP` and `auth.2fa_failed` audit metadata.
+  - Updated test doubles (`internal/auth/service_stubs_test.go`, `internal/httpapi/characterize_memstore_test.go`, `internal/store/store_fake_db_auth_test.go`) to enforce the same predicates.
+  - Added tests: `internal/endpoint/otp_lockout_postgres_test.go` (3 iterations × 50 parallel wrong codes + valid code after lockout `429` + expired/locked SQL consume guards) and `TestService_VerifyEmailOTP_ReserveErrorFailsClosed` in `internal/auth/service_otp_test.go`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `17.910s`, `internal/auth` `4.397s`, `internal/endpoint` `54.717s`, `internal/httpapi` `2.419s`, `internal/store` `1.435s`).

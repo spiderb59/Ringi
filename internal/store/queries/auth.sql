@@ -105,6 +105,8 @@ UPDATE auth_challenges
 SET attempts = attempts + 1
 WHERE id = $1
   AND consumed_at IS NULL
+  AND expires_at > now()
+  AND attempts < max_attempts
 RETURNING attempts, max_attempts;
 
 -- name: RotateEmailOTPChallenge :one
@@ -123,7 +125,9 @@ RETURNING id, user_id, kind, resend_count, last_sent_at, expires_at;
 UPDATE auth_challenges
 SET consumed_at = now()
 WHERE id = $1
-  AND consumed_at IS NULL;
+  AND consumed_at IS NULL
+  AND expires_at > now()
+  AND attempts < max_attempts;
 
 -- name: ConsumeActiveAuthChallengesForUser :execrows
 UPDATE auth_challenges

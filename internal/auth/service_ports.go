@@ -19,9 +19,9 @@ type OTPChallengeStore interface {
 	SaveRotatedEmailOTPChallenge(ctx context.Context, ch Challenge) error
 }
 
-// OTPAttemptStore increments failed Email OTP attempt counters atomically with failure auditing.
+// OTPAttemptStore atomically reserves an Email OTP verification attempt slot before comparing the code.
 type OTPAttemptStore interface {
-	RecordFailedOTPAttempt(ctx context.Context, challengeID, actorID string, meta map[string]any) (int, int, error)
+	ReserveOTPAttempt(ctx context.Context, challengeID string) (int, int, error)
 }
 
 // PasskeyChallengeStore persists and loads WebAuthn registration and login ceremony challenges.

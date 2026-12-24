@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -30,16 +29,41 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, in VerifyEmailOTPInput) (S
 	}
 
 	now := s.clock()
-	verifiedCh, vErr := VerifyEmailOTP(ch, in.Code, now)
-	if vErr != nil {
-		if (errors.Is(vErr, ErrInvalidOTP) || errors.Is(vErr, ErrChallengeLockedOut)) && ch.Attempts < ch.MaxAttempts {
-			if s.otpAttempts != nil {
-				// Best-effort attempt increment and auth.2fa_failed audit; primary verification error is returned.
-				_, _, _ = s.otpAttempts.RecordFailedOTPAttempt(ctx, ch.ID, ch.UserID, map[string]any{
-					"method": string(MethodEmailOTP),
-				})
-			}
-		} else {
+	if ch.Kind != ChallengeKindEmailOTP {
+		return SessionIssued{}, ErrInvalidChallengeKind
+	}
+	if ch.ConsumedAt != nil {
+		s.recordAuditBestEffort(ctx, AuditEntry{
+			ActorID:    ch.UserID,
+			EventType:  "auth.2fa_failed",
+			EntityType: "auth_challenge",
+			EntityID:   ch.ID,
+			Metadata: map[string]any{
+				"method": string(MethodEmailOTP),
+				"reason": ErrChallengeConsumed.Error(),
+			},
+		})
+		return SessionIssued{}, ErrChallengeConsumed
+	}
+	if !now.Before(ch.ExpiresAt) {
+		s.recordAuditBestEffort(ctx, AuditEntry{
+			ActorID:    ch.UserID,
+			EventType:  "auth.2fa_failed",
+			EntityType: "auth_challenge",
+			EntityID:   ch.ID,
+			Metadata: map[string]any{
+				"method": string(MethodEmailOTP),
+				"reason": ErrChallengeExpired.Error(),
+			},
+		})
+		return SessionIssued{}, ErrChallengeExpired
+	}
+
+	// Reserve an attempt slot atomically BEFORE comparing the code so parallel guesses cannot
+	// race past MaxAttempts. Any store error fails closed.
+	if s.otpAttempts != nil {
+		attempts, maxAttempts, rErr := s.otpAttempts.ReserveOTPAttempt(ctx, ch.ID)
+		if rErr != nil {
 			s.recordAuditBestEffort(ctx, AuditEntry{
 				ActorID:    ch.UserID,
 				EventType:  "auth.2fa_failed",
@@ -47,10 +71,29 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, in VerifyEmailOTPInput) (S
 				EntityID:   ch.ID,
 				Metadata: map[string]any{
 					"method": string(MethodEmailOTP),
-					"reason": vErr.Error(),
+					"reason": rErr.Error(),
 				},
 			})
+			return SessionIssued{}, rErr
 		}
+		ch.Attempts = attempts - 1
+		ch.MaxAttempts = maxAttempts
+	}
+
+	verifiedCh, vErr := VerifyEmailOTP(ch, in.Code, now)
+	if vErr != nil {
+		s.recordAuditBestEffort(ctx, AuditEntry{
+			ActorID:    ch.UserID,
+			EventType:  "auth.2fa_failed",
+			EntityType: "auth_challenge",
+			EntityID:   ch.ID,
+			Metadata: map[string]any{
+				"method":       string(MethodEmailOTP),
+				"attempts":     verifiedCh.Attempts,
+				"max_attempts": verifiedCh.MaxAttempts,
+				"reason":       vErr.Error(),
+			},
+		})
 		return SessionIssued{}, vErr
 	}
 

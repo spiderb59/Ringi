@@ -99,3 +99,52 @@ func TestService_VerifyAndResendEmailOTP(t *testing.T) {
 		t.Fatalf("unexpected SessionIssued: %+v", issued)
 	}
 }
+
+type failingOTPAttemptStore struct {
+	err error
+}
+
+func (f failingOTPAttemptStore) ReserveOTPAttempt(context.Context, string) (int, int, error) {
+	return 0, 0, f.err
+}
+
+func TestService_VerifyEmailOTP_ReserveErrorFailsClosed(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	pwHash, err := auth.HashPasswordWithParams("CorrectHorseBatteryStaple!1", fastTestArgon)
+	if err != nil {
+		t.Fatalf("HashPasswordWithParams: %v", err)
+	}
+	dbErr := errors.New("db unavailable")
+	audits := &stubAuditRecorder{}
+	otpStore := &stubOTPStore{audits: audits}
+	sessions := &stubSessionStore{active: map[string]bool{"u-alice": true}}
+	mailer := &stubMailer{}
+	seq := 0
+	svc := auth.NewService(auth.ServiceConfig{
+		Audit:         audits,
+		LoginUsers:    &stubLoginUserStore{users: map[string]auth.UserRecord{"alice@ringi.local": {ID: "u-alice", Email: "alice@ringi.local", PasswordHash: pwHash, DisplayNameJA: "アリス", IsActive: true}}},
+		OTPChallenges: otpStore,
+		OTPAttempts:   failingOTPAttemptStore{err: dbErr},
+		SessionIssuer: sessions,
+		Mailer:        mailer,
+		Clock:         func() time.Time { return now },
+		NewID:         func() (string, error) { seq++; return fmt.Sprintf("id-%d", seq), nil },
+	})
+
+	loginRes, err := svc.Login(context.Background(), "alice@ringi.local", "CorrectHorseBatteryStaple!1")
+	if err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	validCode := mailer.sent[len(mailer.sent)-1].Code
+	if _, err := svc.VerifyEmailOTP(context.Background(), auth.VerifyEmailOTPInput{
+		PreAuthToken: loginRes.PreAuthToken,
+		Code:         validCode,
+	}); !errors.Is(err, dbErr) {
+		t.Fatalf("VerifyEmailOTP with failing reserve error = %v, want %v", err, dbErr)
+	}
+	if len(sessions.sessions) != 0 {
+		t.Fatalf("expected 0 sessions created when attempt reservation fails, got %d", len(sessions.sessions))
+	}
+}

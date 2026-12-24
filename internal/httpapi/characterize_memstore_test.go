@@ -187,22 +187,18 @@ func (h *characterizeMemStore) GetEmailOTPChallengeByToken(_ context.Context, to
 	return auth.Challenge{}, auth.ErrInvalidChallenge
 }
 
-func (h *characterizeMemStore) RecordFailedOTPAttempt(_ context.Context, challengeID, actorID string, meta map[string]any) (int, int, error) {
+func (h *characterizeMemStore) ReserveOTPAttempt(_ context.Context, challengeID string) (int, int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ch, ok := h.emailChs[challengeID]
 	if !ok || ch.ConsumedAt != nil {
 		return 0, 0, auth.ErrChallengeConsumed
 	}
+	if ch.Attempts >= ch.MaxAttempts {
+		return 0, 0, auth.ErrChallengeLockedOut
+	}
 	ch.Attempts++
 	h.emailChs[challengeID] = ch
-	h.audits = append(h.audits, auth.AuditEntry{
-		ActorID:    actorID,
-		EventType:  "auth.2fa_failed",
-		EntityType: "auth_challenge",
-		EntityID:   challengeID,
-		Metadata:   meta,
-	})
 	return ch.Attempts, ch.MaxAttempts, nil
 }
 

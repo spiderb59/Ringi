@@ -65,43 +65,21 @@ func (s *AuthStore) GetEmailOTPChallengeByToken(ctx context.Context, token auth.
 	return toDomainEmailChallenge(row), nil
 }
 
-// RecordFailedOTPAttempt increments the challenge attempt counter and appends auth.2fa_failed atomically.
-func (s *AuthStore) RecordFailedOTPAttempt(ctx context.Context, challengeID, actorID string, meta map[string]any) (int, int, error) {
+// ReserveOTPAttempt atomically increments the challenge attempt counter when unconsumed,
+// unexpired, and below max_attempts. Returns auth.ErrChallengeLockedOut when no slot can be reserved.
+func (s *AuthStore) ReserveOTPAttempt(ctx context.Context, challengeID string) (int, int, error) {
 	chID, err := ParseUUID(challengeID)
 	if err != nil {
 		return 0, 0, auth.ErrInvalidChallenge
 	}
-	var attempts, maxAttempts int
-	err = s.withTx(ctx, func(q storeQueries) error {
-		row, err := q.IncrementAuthChallengeAttempts(ctx, chID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return auth.ErrChallengeConsumed
-		}
-		if err != nil {
-			return err
-		}
-		attempts = int(row.Attempts)
-		maxAttempts = int(row.MaxAttempts)
-
-		auditMeta := make(map[string]any, len(meta)+2)
-		for k, v := range meta {
-			auditMeta[k] = v
-		}
-		auditMeta["attempts"] = attempts
-		auditMeta["max_attempts"] = maxAttempts
-
-		return insertAuditEntry(ctx, q, AuditEntry{
-			ActorID:    actorID,
-			EventType:  "auth.2fa_failed",
-			EntityType: "auth_challenge",
-			EntityID:   challengeID,
-			Metadata:   auditMeta,
-		})
-	})
+	row, err := s.q.IncrementAuthChallengeAttempts(ctx, chID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, 0, auth.ErrChallengeLockedOut
+	}
 	if err != nil {
 		return 0, 0, translateConstraintError(err, false)
 	}
-	return attempts, maxAttempts, nil
+	return int(row.Attempts), int(row.MaxAttempts), nil
 }
 
 // SaveRotatedEmailOTPChallenge persists a rotated OTP hash, reset attempt counter, incremented resend count, and extended expiry.

@@ -70,19 +70,16 @@ func (s *stubOTPStore) SaveRotatedEmailOTPChallenge(_ context.Context, ch auth.C
 	return nil
 }
 
-func (s *stubOTPStore) RecordFailedOTPAttempt(_ context.Context, challengeID, actorID string, meta map[string]any) (int, int, error) {
-	ch := s.challenges[challengeID]
+func (s *stubOTPStore) ReserveOTPAttempt(_ context.Context, challengeID string) (int, int, error) {
+	ch, ok := s.challenges[challengeID]
+	if !ok || ch.ConsumedAt != nil {
+		return 0, 0, auth.ErrChallengeConsumed
+	}
+	if ch.Attempts >= ch.MaxAttempts {
+		return 0, 0, auth.ErrChallengeLockedOut
+	}
 	ch.Attempts++
 	s.challenges[challengeID] = ch
-	if s.audits != nil {
-		s.audits.entries = append(s.audits.entries, auth.AuditEntry{
-			ActorID:    actorID,
-			EventType:  "auth.2fa_failed",
-			EntityType: "auth_challenge",
-			EntityID:   challengeID,
-			Metadata:   meta,
-		})
-	}
 	return ch.Attempts, ch.MaxAttempts, nil
 }
 
