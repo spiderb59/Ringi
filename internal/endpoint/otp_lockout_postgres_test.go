@@ -145,11 +145,11 @@ func TestEmailOTP_ExpiredAndLockedChallengeCannotConsume(t *testing.T) {
 		t.Fatalf("expired challenge was consumed at %v", consumedAt)
 	}
 
-	// 2. Locked challenge (attempts >= max_attempts) must be refused directly by store ConsumeChallengeAndCreateSession.
+	// 2. Over-limit challenge (attempts > max_attempts) must be refused directly by store ConsumeChallengeAndCreateSession.
 	_, _ = s.startEmailOTPLogin(t, user.Email, "ValidPassphrase-2026!")
 	var lockedChID string
 	if err := s.pool.QueryRow(ctx,
-		`UPDATE auth_challenges SET attempts = max_attempts WHERE user_id = $1::uuid AND consumed_at IS NULL RETURNING id`,
+		`UPDATE auth_challenges SET attempts = max_attempts + 1 WHERE user_id = $1::uuid AND consumed_at IS NULL RETURNING id`,
 		user.ID,
 	).Scan(&lockedChID); err != nil {
 		t.Fatalf("lock challenge: %v", err)
@@ -160,6 +160,61 @@ func TestEmailOTP_ExpiredAndLockedChallengeCannotConsume(t *testing.T) {
 	}
 	sess2.CSRFTokenHash = auth.HashCSRFToken("dummy-csrf-token-for-lock-test")
 	if _, err := s.authStore.ConsumeChallengeAndCreateSession(ctx, lockedChID, sess2, dept.ID); err == nil {
-		t.Fatal("ConsumeChallengeAndCreateSession succeeded on locked challenge, want error")
+		t.Fatal("ConsumeChallengeAndCreateSession succeeded on over-limit challenge, want error")
 	}
+}
+
+func TestEmailOTP_FifthReservedAttemptAllowedSixthRejected(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real-Postgres OTP final-attempt test in -short mode")
+	}
+
+	s := newEndpointStack(t)
+	dept := s.seedDepartment(t, "FIN", "最終試行", "FinalAttempt")
+
+	t.Run("4 wrong then correct on 5th succeeds", func(t *testing.T) {
+		user := s.seedUser(t, "otp-5th-ok@ringi.local", "ValidPassphrase-2026!", "テスト", "Test", dept.ID, org.TierEmployee, "applicant")
+		preCookie, correctCode := s.startEmailOTPLogin(t, user.Email, "ValidPassphrase-2026!")
+		wrongCode := "000000"
+		if correctCode == wrongCode {
+			wrongCode = "999999"
+		}
+
+		for i := 1; i <= 4; i++ {
+			rec := s.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{"code": wrongCode}, []*http.Cookie{preCookie}, nil)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("attempt %d status = %d, want 401", i, rec.Code)
+			}
+		}
+
+		rec := s.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{"code": correctCode}, []*http.Cookie{preCookie}, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("5th attempt with correct code status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("5 wrong then correct on 6th fails", func(t *testing.T) {
+		user := s.seedUser(t, "otp-6th-fail@ringi.local", "ValidPassphrase-2026!", "テスト", "Test", dept.ID, org.TierEmployee, "applicant")
+		preCookie, correctCode := s.startEmailOTPLogin(t, user.Email, "ValidPassphrase-2026!")
+		wrongCode := "000000"
+		if correctCode == wrongCode {
+			wrongCode = "999999"
+		}
+
+		for i := 1; i <= 4; i++ {
+			rec := s.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{"code": wrongCode}, []*http.Cookie{preCookie}, nil)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("attempt %d status = %d, want 401", i, rec.Code)
+			}
+		}
+		fifth := s.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{"code": wrongCode}, []*http.Cookie{preCookie}, nil)
+		if fifth.Code != http.StatusTooManyRequests {
+			t.Fatalf("5th wrong attempt status = %d, want 429", fifth.Code)
+		}
+
+		sixth := s.doJSON(t, http.MethodPost, "/api/v1/auth/2fa/email/verify", map[string]string{"code": correctCode}, []*http.Cookie{preCookie}, nil)
+		if sixth.Code != http.StatusTooManyRequests {
+			t.Fatalf("6th attempt with correct code status = %d, want 429 (body=%s)", sixth.Code, sixth.Body.String())
+		}
+	})
 }

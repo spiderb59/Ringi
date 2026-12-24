@@ -127,7 +127,7 @@ SET consumed_at = now()
 WHERE id = $1
   AND consumed_at IS NULL
   AND expires_at > now()
-  AND attempts < max_attempts;
+  AND attempts <= max_attempts;
 
 -- name: ConsumeActiveAuthChallengesForUser :execrows
 UPDATE auth_challenges

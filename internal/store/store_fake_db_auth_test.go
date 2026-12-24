@@ -220,7 +220,7 @@ func (db *fakeStoreDB) ConsumeAuthChallenge(_ context.Context, id pgtype.UUID) (
 		return 0, err
 	}
 	ch, ok := db.challenges[id]
-	if !ok || ch.ConsumedAt.Valid || !db.now.Before(ch.ExpiresAt.Time) || ch.Attempts >= ch.MaxAttempts {
+	if !ok || ch.ConsumedAt.Valid || !db.now.Before(ch.ExpiresAt.Time) || ch.Attempts > ch.MaxAttempts {
 		return 0, nil
 	}
 	ch.ConsumedAt = db.ts(db.now)

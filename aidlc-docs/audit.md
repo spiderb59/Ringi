@@ -511,3 +511,14 @@
 - **Verification**:
   - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
   - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `17.910s`, `internal/auth` `4.397s`, `internal/endpoint` `54.717s`, `internal/httpapi` `2.419s`, `internal/store` `1.435s`).
+
+## 2026-12-24T12:30+09:00 — `A1.1`: Allow Correct OTP on Final Reserved Attempt (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A1.1 — fix(auth): allow correct OTP on final reserved attempt"* (`2026-12-24T12:29:08+09:00`).
+- **Action**:
+  - `internal/store/queries/auth.sql` + regenerated `internal/store/dbgen/auth.sql.go`: relaxed `ConsumeAuthChallenge` predicate from `attempts < max_attempts` to `attempts <= max_attempts` while keeping `IncrementAuthChallengeAttempts` strictly `attempts < max_attempts` so a 6th guess still cannot reserve.
+  - `internal/store/store_fake_db_auth_test.go`: mirrored `ch.Attempts > ch.MaxAttempts` in `ConsumeAuthChallenge`.
+  - `internal/endpoint/otp_lockout_postgres_test.go`: updated direct store-level over-limit check to `max_attempts + 1` and added `TestEmailOTP_FifthReservedAttemptAllowedSixthRejected` (`4 wrong + correct on 5th -> 200`; `5 wrong + correct on 6th -> 429`). Concurrency test unchanged.
+- **Verification**:
+  - `make sqlc` → exit `0`.
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.214s`, `internal/endpoint` `57.961s`, `internal/store` `1.514s`).
