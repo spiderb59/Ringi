@@ -58,3 +58,11 @@ Only bounded, code-defined catalogs are exempt from pagination (explicitly docum
 
 - All store audit writes (including `testdata_store.go`) go through `insertAuditEntry`, propagating `request_id` from `context.Context` into `audit_events.request_id` and returning errors to the caller transaction.
 - Authentication ceremony/failure audit writes (`internal/auth/service_helpers.go`) stay **fail-open** only so a transient audit-ledger write outage cannot lock users out or turn invalid-credential responses into `500` errors. They never fail silently: every error emits a structured `slog` error record and increments `auth.Service.AuditFailureCount()`.
+
+## 5. Per-Account Authentication Throttling & Password Change CAS
+
+- `auth_throttles(scope, key_hash, failures, window_start, locked_until)` persists cross-instance throttling in PostgreSQL as the multi-instance backstop for the in-process HTTP rate limiter.
+- Scopes: `login_email` (SHA-256 of lowercased trimmed email; unknown emails behave identically) and `password_change_user` (SHA-256 of user ID). Default policy: 10 failures within a 15-minute window trigger a 15-minute lockout (`AUTH_THROTTLE_MAX_FAILURES`, `AUTH_THROTTLE_WINDOW`, `AUTH_THROTTLE_LOCK_DURATION`).
+- Locks are checked **before** password verification and return the same `429` `rate_limited` response shape. Failures count wrong passwords and inactive accounts; successes reset the row; lockouts emit `auth.login_throttled` with **no email or secrets**.
+- **Lock-DoS trade-off**: an attacker who knows a user's email can trigger a temporary 15-minute lockout; abuse is bounded by the per-IP `auth` rate limiter (`A2`) and automatic expiry.
+- Password changes use compare-and-swap (`UPDATE users SET password_hash = $2 ... WHERE id = $1 AND password_hash = $3`). Concurrent changes return `409 Conflict` without revoking sessions.

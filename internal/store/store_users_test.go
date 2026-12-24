@@ -188,7 +188,7 @@ func TestDeactivateUser_AtomicallyRevokesSessionsAndProtectsLastAdmin(t *testing
 	mSess2, mTok2, _ := auth.NewSession(mSessUUID2.String(), member.ID, auth.MethodEmailOTP, "ua2", "127.0.0.1", func() time.Time { return db.now }, auth.DefaultSessionTTL)
 	_, _ = authSt.ConsumeChallengeAndCreateSession(ctx, mCh2.ID, mSess2, dept.ID)
 
-	otherRevoked, err := authSt.ChangeUserPassword(ctx, member.ID, mSess1.ID, "new-argon2id-hash")
+	otherRevoked, err := authSt.ChangeUserPassword(ctx, member.ID, mSess1.ID, "hash", "new-argon2id-hash")
 	if err != nil || otherRevoked != 1 {
 		t.Fatalf("ChangeUserPassword() otherRevoked=%d err=%v, want 1", otherRevoked, err)
 	}

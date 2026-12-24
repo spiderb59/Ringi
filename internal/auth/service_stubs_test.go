@@ -140,7 +140,7 @@ func (s *stubAccountStore) GetAuthenticatedProfile(_ context.Context, userID str
 	return p, nil
 }
 
-func (s *stubAccountStore) ChangeUserPassword(_ context.Context, userID, currentSessionID, newPasswordHash string) (int, error) {
+func (s *stubAccountStore) ChangeUserPassword(_ context.Context, userID, currentSessionID, _, newPasswordHash string) (int, error) {
 	s.changedUserID = userID
 	s.changedKeepSID = currentSessionID
 	s.changedHash = newPasswordHash

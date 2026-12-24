@@ -38,6 +38,9 @@ type Config struct {
 	RateLimitAuthBurst     int
 	Argon2MaxConcurrent    int
 	TrustedProxies         []netip.Prefix
+	ThrottleMaxFailures    int
+	ThrottleWindow         time.Duration
+	ThrottleLockDuration   time.Duration
 	Version                string
 }
 
@@ -121,6 +124,33 @@ func Load(defaultVersion string) (Config, error) {
 		return Config{}, fmt.Errorf("parse TRUSTED_PROXIES: %w", err)
 	}
 
+	throttleMaxFailures := 10
+	if raw := strings.TrimSpace(os.Getenv("AUTH_THROTTLE_MAX_FAILURES")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse AUTH_THROTTLE_MAX_FAILURES: %w", err)
+		}
+		throttleMaxFailures = n
+	}
+
+	throttleWindow := 15 * time.Minute
+	if raw := strings.TrimSpace(os.Getenv("AUTH_THROTTLE_WINDOW")); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse AUTH_THROTTLE_WINDOW: %w", err)
+		}
+		throttleWindow = d
+	}
+
+	throttleLock := 15 * time.Minute
+	if raw := strings.TrimSpace(os.Getenv("AUTH_THROTTLE_LOCK_DURATION")); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse AUTH_THROTTLE_LOCK_DURATION: %w", err)
+		}
+		throttleLock = d
+	}
+
 	ver := os.Getenv("APP_VERSION")
 	if ver == "" {
 		ver = defaultVersion
@@ -144,6 +174,9 @@ func Load(defaultVersion string) (Config, error) {
 		RateLimitAuthBurst:     rateLimitAuthBurst,
 		Argon2MaxConcurrent:    argon2Max,
 		TrustedProxies:         trustedProxies,
+		ThrottleMaxFailures:    throttleMaxFailures,
+		ThrottleWindow:         throttleWindow,
+		ThrottleLockDuration:   throttleLock,
 		Version:                ver,
 	}, nil
 }
@@ -196,6 +229,15 @@ func (c Config) Validate() error {
 	}
 	if c.Argon2MaxConcurrent <= 0 {
 		return errors.New("argon2_max_concurrent must be positive")
+	}
+	if c.ThrottleMaxFailures <= 0 {
+		return errors.New("auth_throttle_max_failures must be positive")
+	}
+	if c.ThrottleWindow <= 0 {
+		return errors.New("auth_throttle_window must be positive")
+	}
+	if c.ThrottleLockDuration <= 0 {
+		return errors.New("auth_throttle_lock_duration must be positive")
 	}
 	return nil
 }

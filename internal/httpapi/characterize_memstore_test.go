@@ -357,12 +357,15 @@ func (h *characterizeMemStore) RevokeSession(_ context.Context, sessionID, actor
 	return nil
 }
 
-func (h *characterizeMemStore) ChangeUserPassword(_ context.Context, userID, currentSessionID, newPasswordHash string) (int, error) {
+func (h *characterizeMemStore) ChangeUserPassword(_ context.Context, userID, currentSessionID, expectedOldHash, newPasswordHash string) (int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	u, ok := h.users[userID]
 	if !ok {
 		return 0, auth.ErrNotFound
+	}
+	if u.passwordHash != expectedOldHash {
+		return 0, auth.ErrPasswordConflict
 	}
 	u.passwordHash = newPasswordHash
 	revoked := 0

@@ -538,3 +538,18 @@
   - `npm --prefix web run build` → succeeded (`2.22s`).
 - **Retried Commands**:
   - `make lint`: (1) `gofmt -w cmd/ringi/serve.go internal/auth/service.go`; (2) fixed `PrincipalFromContext` → `principalFromContext(c.Request().Context())` in `internal/httpapi/ratelimit.go`; (3) fixed CSRF header in `TestRateLimiter_PerUserIsolationAndExemptRoutes` and attached dev-tools rate limiters per-route (giving `generate` & `DELETE batches` the `mutation` tier and preserving Echo's route table snapshot in `TestCharacterize_RouteDumpAndMiddlewareProbes`).
+
+## 2026-12-24T12:51+09:00 — `A3`: Per-Account Throttle & Password-Change CAS (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3"* (`2026-12-24T12:41:01+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Action**:
+  - **Migration & SQL**: added `migrations/00005_auth_throttles.sql` (`auth_throttles(scope, key_hash, failures, window_start, locked_until)` with `login_email` / `password_change_user` CHECK and 32-byte digest CHECK). Added `GetAuthThrottle`, atomic upsert `RecordAuthThrottleFailure`, and `ResetAuthThrottle` in `internal/store/queries/auth.sql`. Updated `UpdateUserPasswordHash` in `internal/store/queries/users.sql` to CAS (`AND password_hash = $3`). Regenerated `dbgen` via `make sqlc`.
+  - **Config** (`internal/config/config.go`, `config_test.go`): added `AUTH_THROTTLE_MAX_FAILURES=10`, `AUTH_THROTTLE_WINDOW=15m`, `AUTH_THROTTLE_LOCK_DURATION=15m` with positive-value validation.
+  - **Domain & Store** (`internal/auth/throttle.go`, `service_ports.go`, `service.go`, `service_login.go`, `service_account.go`, `internal/store/store_throttle.go`, `store_account.go`, `store_queries.go`): checked lock **before** password verify returning `ErrAccountThrottled` (`429 rate_limited`, identical for known/unknown emails); counted wrong password and inactive account; reset on success; audited `auth.login_throttled` with **no email or secrets**; CAS mismatch returns `ErrPasswordConflict` (`409`) without revoking sessions.
+  - **HTTP, OpenAPI & Docs**: mapped `ErrAccountThrottled` (`429`) and `ErrPasswordConflict` (`409`) in `internal/httpapi/server.go`; added `409` on `PUT /api/v1/auth/me/password` in `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts`; documented throttling and the **lock-DoS trade-off** (bounded by `A2`'s per-IP limiter + 15m auto-expiry) in `docs/{en,jp}/architecture/api.md`.
+  - **Tests**: added `internal/endpoint/auth_throttle_postgres_test.go` (locked correct password still `429`, unknown email parity, zero PII/secret in `auth.login_throttled`, reset on success + expiry, concurrent password-change CAS → 1× `204` + 1× `409`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.301s`, `internal/endpoint` `88.960s`).
+- **Retried Commands**:
+  - `make lint`: fixed `loadOpenAPI` → `loadOpenAPIDoc` in `internal/endpoint/auth_throttle_postgres_test.go`.
+  - `make test-endpoint`: removed duplicate `Throttles`/`ThrottlePolicy` struct fields in `cmd/ringi/serve.go`, ran `gofmt`, and re-ran cleanly.

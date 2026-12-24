@@ -392,6 +392,31 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash []b
 	return i, err
 }
 
+const getAuthThrottle = `-- name: GetAuthThrottle :one
+SELECT scope, key_hash, failures, window_start, locked_until
+FROM auth_throttles
+WHERE scope = $1
+  AND key_hash = $2
+`
+
+type GetAuthThrottleParams struct {
+	Scope   string
+	KeyHash []byte
+}
+
+func (q *Queries) GetAuthThrottle(ctx context.Context, arg GetAuthThrottleParams) (AuthThrottle, error) {
+	row := q.db.QueryRow(ctx, getAuthThrottle, arg.Scope, arg.KeyHash)
+	var i AuthThrottle
+	err := row.Scan(
+		&i.Scope,
+		&i.KeyHash,
+		&i.Failures,
+		&i.WindowStart,
+		&i.LockedUntil,
+	)
+	return i, err
+}
+
 const getLatestActiveAuthChallengeForUser = `-- name: GetLatestActiveAuthChallengeForUser :one
 SELECT id, user_id, kind, token_hash, otp_hash, ceremony_data, attempts, max_attempts, resend_count, last_sent_at, expires_at, consumed_at, created_at
 FROM auth_challenges
@@ -594,6 +619,77 @@ func (q *Queries) ListWebAuthnCredentialsByUser(ctx context.Context, userID pgty
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordAuthThrottleFailure = `-- name: RecordAuthThrottleFailure :one
+INSERT INTO auth_throttles (scope, key_hash, failures, window_start, locked_until)
+VALUES (
+    $1,
+    $2,
+    1,
+    $3,
+    CASE WHEN 1 >= $4::int THEN $5::timestamptz ELSE NULL END
+)
+ON CONFLICT (scope, key_hash) DO UPDATE
+SET failures = CASE
+        WHEN auth_throttles.window_start <= $6::timestamptz THEN 1
+        ELSE auth_throttles.failures + 1
+    END,
+    window_start = CASE
+        WHEN auth_throttles.window_start <= $6::timestamptz THEN $3
+        ELSE auth_throttles.window_start
+    END,
+    locked_until = CASE
+        WHEN auth_throttles.window_start <= $6::timestamptz THEN
+            CASE WHEN 1 >= $4::int THEN $5::timestamptz ELSE NULL END
+        WHEN auth_throttles.failures + 1 >= $4::int THEN $5::timestamptz
+        ELSE NULL
+    END
+RETURNING failures, locked_until
+`
+
+type RecordAuthThrottleFailureParams struct {
+	Scope        string
+	KeyHash      []byte
+	WindowStart  pgtype.Timestamptz
+	MaxFailures  int32
+	LockUntil    pgtype.Timestamptz
+	WindowCutoff pgtype.Timestamptz
+}
+
+type RecordAuthThrottleFailureRow struct {
+	Failures    int32
+	LockedUntil pgtype.Timestamptz
+}
+
+func (q *Queries) RecordAuthThrottleFailure(ctx context.Context, arg RecordAuthThrottleFailureParams) (RecordAuthThrottleFailureRow, error) {
+	row := q.db.QueryRow(ctx, recordAuthThrottleFailure,
+		arg.Scope,
+		arg.KeyHash,
+		arg.WindowStart,
+		arg.MaxFailures,
+		arg.LockUntil,
+		arg.WindowCutoff,
+	)
+	var i RecordAuthThrottleFailureRow
+	err := row.Scan(&i.Failures, &i.LockedUntil)
+	return i, err
+}
+
+const resetAuthThrottle = `-- name: ResetAuthThrottle :exec
+DELETE FROM auth_throttles
+WHERE scope = $1
+  AND key_hash = $2
+`
+
+type ResetAuthThrottleParams struct {
+	Scope   string
+	KeyHash []byte
+}
+
+func (q *Queries) ResetAuthThrottle(ctx context.Context, arg ResetAuthThrottleParams) error {
+	_, err := q.db.Exec(ctx, resetAuthThrottle, arg.Scope, arg.KeyHash)
+	return err
 }
 
 const revokeAllUserSessions = `-- name: RevokeAllUserSessions :execrows

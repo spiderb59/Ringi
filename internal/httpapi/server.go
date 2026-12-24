@@ -448,6 +448,8 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusTooManyRequests, "rate_limited", "maximum verification attempts exceeded", nil, false
 	case errors.Is(err, auth.ErrResendCooldown), errors.Is(err, auth.ErrResendRateLimited):
 		return http.StatusTooManyRequests, "rate_limited", "verification code resend rate limit active", nil, false
+	case errors.Is(err, auth.ErrAccountThrottled):
+		return http.StatusTooManyRequests, "rate_limited", "too many requests", nil, false
 
 	// --- 409 Conflict (uniqueness, in-use RESTRICT, system role, last active admin, zero passkeys) ---
 	case errors.Is(err, auth.ErrDuplicateEmail):
@@ -468,6 +470,8 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 		return http.StatusConflict, "conflict", "cannot remove or deactivate the last active rbac administrator", nil, false
 	case errors.Is(err, auth.ErrNoPasskeysEnrolled):
 		return http.StatusConflict, "conflict", "no passkeys enrolled for user", nil, false
+	case errors.Is(err, auth.ErrPasswordConflict):
+		return http.StatusConflict, "conflict", "password was changed concurrently", nil, false
 	case errors.Is(err, org.ErrConflict):
 		return http.StatusConflict, "conflict", "resource conflict", nil, false
 

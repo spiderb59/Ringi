@@ -20,6 +20,8 @@ type ServiceConfig struct {
 	Sessions            SessionReader
 	SessionIssuer       SessionIssuer
 	Accounts            AccountStore
+	Throttles           ThrottleStore
+	ThrottlePolicy      ThrottlePolicy
 	Mailer              OTPMailer
 	Passkeys            *PasskeyService
 	Clock               Clock
@@ -46,6 +48,8 @@ type Service struct {
 	sessions          SessionReader
 	sessionIssuer     SessionIssuer
 	accounts          AccountStore
+	throttles         ThrottleStore
+	throttlePolicy    ThrottlePolicy
 	mailer            OTPMailer
 	passkeys          *PasskeyService
 	clock             Clock
@@ -97,6 +101,10 @@ func NewService(cfg ServiceConfig) *Service {
 			argon2Max = 1
 		}
 	}
+	throttlePol := cfg.ThrottlePolicy
+	if throttlePol.MaxFailures <= 0 {
+		throttlePol = DefaultThrottlePolicy()
+	}
 	return &Service{
 		audit:             cfg.Audit,
 		loginUsers:        cfg.LoginUsers,
@@ -108,6 +116,8 @@ func NewService(cfg ServiceConfig) *Service {
 		sessions:          cfg.Sessions,
 		sessionIssuer:     cfg.SessionIssuer,
 		accounts:          cfg.Accounts,
+		throttles:         cfg.Throttles,
+		throttlePolicy:    throttlePol,
 		mailer:            cfg.Mailer,
 		passkeys:          cfg.Passkeys,
 		clock:             clock,

@@ -92,6 +92,9 @@ type storeQueries interface {
 	RevokeSession(ctx context.Context, id pgtype.UUID) (int64, error)
 	RevokeAllUserSessions(ctx context.Context, userID pgtype.UUID) (int64, error)
 	RevokeOtherUserSessions(ctx context.Context, arg dbgen.RevokeOtherUserSessionsParams) (int64, error)
+	GetAuthThrottle(ctx context.Context, arg dbgen.GetAuthThrottleParams) (dbgen.AuthThrottle, error)
+	RecordAuthThrottleFailure(ctx context.Context, arg dbgen.RecordAuthThrottleFailureParams) (dbgen.RecordAuthThrottleFailureRow, error)
+	ResetAuthThrottle(ctx context.Context, arg dbgen.ResetAuthThrottleParams) error
 }
 
 var _ storeQueries = (*dbgen.Queries)(nil)

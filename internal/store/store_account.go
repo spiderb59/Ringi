@@ -76,8 +76,9 @@ func (s *AuthStore) GetAuthenticatedProfile(ctx context.Context, userID string) 
 	}, nil
 }
 
-// ChangeUserPassword updates password_hash, revokes other active sessions, and logs auth.password_changed atomically.
-func (s *AuthStore) ChangeUserPassword(ctx context.Context, userID, currentSessionID, newPasswordHash string) (int, error) {
+// ChangeUserPassword updates password_hash with CAS protection against expectedOldHash, revokes other active sessions,
+// and logs auth.password_changed atomically. Returns auth.ErrPasswordConflict without revoking sessions on mismatch.
+func (s *AuthStore) ChangeUserPassword(ctx context.Context, userID, currentSessionID, expectedOldHash, newPasswordHash string) (int, error) {
 	uid, err := ParseUUID(userID)
 	if err != nil {
 		return 0, ErrNotFound
@@ -99,14 +100,15 @@ func (s *AuthStore) ChangeUserPassword(ctx context.Context, userID, currentSessi
 	var revoked int
 	err = s.withTx(ctx, func(q storeQueries) error {
 		affected, err := q.UpdateUserPasswordHash(ctx, dbgen.UpdateUserPasswordHashParams{
-			ID:           uid,
-			PasswordHash: newPasswordHash,
+			ID:             uid,
+			PasswordHash:   newPasswordHash,
+			PasswordHash_2: expectedOldHash,
 		})
 		if err != nil {
 			return err
 		}
 		if affected == 0 {
-			return ErrNotFound
+			return auth.ErrPasswordConflict
 		}
 
 		var count int64

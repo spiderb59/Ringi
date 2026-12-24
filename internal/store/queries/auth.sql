@@ -190,3 +190,40 @@ SET revoked_at = now()
 WHERE user_id = $1
   AND id <> $2
   AND revoked_at IS NULL;
+
+-- name: GetAuthThrottle :one
+SELECT scope, key_hash, failures, window_start, locked_until
+FROM auth_throttles
+WHERE scope = $1
+  AND key_hash = $2;
+
+-- name: RecordAuthThrottleFailure :one
+INSERT INTO auth_throttles (scope, key_hash, failures, window_start, locked_until)
+VALUES (
+    $1,
+    $2,
+    1,
+    $3,
+    CASE WHEN 1 >= sqlc.arg(max_failures)::int THEN sqlc.arg(lock_until)::timestamptz ELSE NULL END
+)
+ON CONFLICT (scope, key_hash) DO UPDATE
+SET failures = CASE
+        WHEN auth_throttles.window_start <= sqlc.arg(window_cutoff)::timestamptz THEN 1
+        ELSE auth_throttles.failures + 1
+    END,
+    window_start = CASE
+        WHEN auth_throttles.window_start <= sqlc.arg(window_cutoff)::timestamptz THEN $3
+        ELSE auth_throttles.window_start
+    END,
+    locked_until = CASE
+        WHEN auth_throttles.window_start <= sqlc.arg(window_cutoff)::timestamptz THEN
+            CASE WHEN 1 >= sqlc.arg(max_failures)::int THEN sqlc.arg(lock_until)::timestamptz ELSE NULL END
+        WHEN auth_throttles.failures + 1 >= sqlc.arg(max_failures)::int THEN sqlc.arg(lock_until)::timestamptz
+        ELSE NULL
+    END
+RETURNING failures, locked_until;
+
+-- name: ResetAuthThrottle :exec
+DELETE FROM auth_throttles
+WHERE scope = $1
+  AND key_hash = $2;

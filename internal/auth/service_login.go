@@ -21,6 +21,43 @@ type LoginResult struct {
 // delivers the verification email, and records audit events.
 func (s *Service) Login(ctx context.Context, email, password string) (LoginResult, error) {
 	trimmedEmail := strings.TrimSpace(email)
+	now := s.clock()
+	throttleKey := HashThrottleKey(ThrottleScopeLoginEmail, trimmedEmail)
+	if s.throttles != nil {
+		locked, _, err := s.throttles.IsThrottled(ctx, ThrottleScopeLoginEmail, throttleKey, now)
+		if err != nil {
+			return LoginResult{}, err
+		}
+		if locked {
+			s.recordAuditBestEffort(ctx, AuditEntry{
+				EventType:  "auth.login_throttled",
+				EntityType: "user",
+				EntityID:   NilAuditEntityID,
+				Metadata:   map[string]any{"scope": string(ThrottleScopeLoginEmail)},
+			})
+			return LoginResult{}, ErrAccountThrottled
+		}
+	}
+
+	recordFailure := func() {
+		if s.throttles == nil {
+			return
+		}
+		_, lockedUntil, tErr := s.throttles.RecordThrottleFailure(ctx, ThrottleScopeLoginEmail, throttleKey, now, s.throttlePolicy)
+		if tErr != nil {
+			s.logger.ErrorContext(ctx, "failed to record login throttle failure", "error", tErr)
+			return
+		}
+		if lockedUntil != nil {
+			s.recordAuditBestEffort(ctx, AuditEntry{
+				EventType:  "auth.login_throttled",
+				EntityType: "user",
+				EntityID:   NilAuditEntityID,
+				Metadata:   map[string]any{"scope": string(ThrottleScopeLoginEmail)},
+			})
+		}
+	}
+
 	user, err := s.loginUsers.GetAuthUserByEmail(ctx, trimmedEmail)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -33,6 +70,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 				_, _ = VerifyPassword(password, dummy)
 				release()
 			}
+			recordFailure()
 			s.recordAuditBestEffort(ctx, AuditEntry{
 				EventType:  "auth.login_failed",
 				EntityType: "user",
@@ -55,6 +93,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 		if !user.IsActive {
 			reason = "user_inactive"
 		}
+		recordFailure()
 		s.recordAuditBestEffort(ctx, AuditEntry{
 			ActorID:      user.ID,
 			DepartmentID: user.DepartmentID,
@@ -64,6 +103,12 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 			Metadata:     map[string]any{"reason": reason},
 		})
 		return LoginResult{}, ErrInvalidCredentials
+	}
+
+	if s.throttles != nil {
+		if err := s.throttles.ResetThrottle(ctx, ThrottleScopeLoginEmail, throttleKey); err != nil {
+			s.logger.ErrorContext(ctx, "failed to reset login throttle", "error", err)
+		}
 	}
 
 	chID, err := s.newID()

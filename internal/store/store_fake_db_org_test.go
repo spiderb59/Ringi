@@ -338,7 +338,7 @@ func (db *fakeStoreDB) UpdateUserLocale(_ context.Context, arg dbgen.UpdateUserL
 
 func (db *fakeStoreDB) UpdateUserPasswordHash(_ context.Context, arg dbgen.UpdateUserPasswordHashParams) (int64, error) {
 	u, ok := db.users[arg.ID]
-	if !ok {
+	if !ok || u.PasswordHash != arg.PasswordHash_2 {
 		return 0, nil
 	}
 	u.PasswordHash = arg.PasswordHash

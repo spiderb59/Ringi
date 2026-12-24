@@ -128,6 +128,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		Sessions:          authStore,
 		SessionIssuer:     authStore,
 		Accounts:          authStore,
+		Throttles:         authStore,
 		Mailer:            mailer,
 		Passkeys:          passkeySvc,
 		Clock:             clock.Now,

@@ -39,6 +39,14 @@ type AuthChallenge struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type AuthThrottle struct {
+	Scope       string
+	KeyHash     []byte
+	Failures    int32
+	WindowStart pgtype.Timestamptz
+	LockedUntil pgtype.Timestamptz
+}
+
 type Department struct {
 	ID                      pgtype.UUID
 	Code                    string

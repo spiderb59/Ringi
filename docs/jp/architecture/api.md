@@ -58,3 +58,11 @@
 
 - ストア層のすべての監査ログ書き込み（`testdata_store.go` を含む）は `insertAuditEntry` に統一され、`context.Context` から `audit_events.request_id` を伝播し、エラーを呼び出し元トランザクションへ返します。
 - 認証セレモニーおよび認証失敗時の監査書き込み（`internal/auth/service_helpers.go`）は、一時的な監査台帳障害によるユーザーロックアウトや誤パスワード時の `500` 化を防ぐため **フェイルオープン** としますが、サイレント失敗は禁止します。すべてのエラーは構造化 `slog` エラーログを出力し、`auth.Service.AuditFailureCount()` を加算します。
+
+## 5. アカウント単位スロットリングとパスワード変更 CAS
+
+- `auth_throttles(scope, key_hash, failures, window_start, locked_until)` は、インプロセス HTTP レートリミッター（`A2`）のマルチインスタンス向けバックストップとして PostgreSQL 上にスロットル状態を保持します。
+- スコープは `login_email`（小文字化・トリム済みメールアドレスの SHA-256。未登録メールも同一挙動）と `password_change_user`（ユーザー ID の SHA-256）。既定値は 15 分間で 10 回失敗すると 15 分間ロック（`AUTH_THROTTLE_MAX_FAILURES` / `AUTH_THROTTLE_WINDOW` / `AUTH_THROTTLE_LOCK_DURATION`）。
+- ロック状態はパスワード検証の **前** に検査し、同一形式の `429` `rate_limited` 応答を返します。誤パスワードおよび無効アカウントで失敗を加算し、成功時にリセットします。ロック時はメールアドレスや秘密情報を含めない `auth.login_throttled` 監査イベントを記録します。
+- **ロック DoS のトレードオフ**: メールアドレスを知る攻撃者が一時的な 15 分ロックを誘発し得るため、IP 単位の `auth` レート制限（`A2`）と自動解除で影響を制限します。
+- パスワード変更は CAS（`UPDATE users SET password_hash = $2 ... WHERE id = $1 AND password_hash = $3`）を使用し、同時変更時はセッションを失効させずに `409 Conflict` を返します。

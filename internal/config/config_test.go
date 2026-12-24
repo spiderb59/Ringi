@@ -23,6 +23,9 @@ func validConfig() config.Config {
 		RateLimitAuthPerMinute: 10,
 		RateLimitAuthBurst:     20,
 		Argon2MaxConcurrent:    2,
+		ThrottleMaxFailures:    10,
+		ThrottleWindow:         15 * time.Minute,
+		ThrottleLockDuration:   15 * time.Minute,
 		Version:                "0.1.0",
 	}
 }
@@ -182,6 +185,21 @@ func TestConfig_Validate(t *testing.T) {
 		{
 			name:    "non-positive argon2_max_concurrent rejected",
 			mutate:  func(c *config.Config) { c.Argon2MaxConcurrent = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive auth_throttle_max_failures rejected",
+			mutate:  func(c *config.Config) { c.ThrottleMaxFailures = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive auth_throttle_window rejected",
+			mutate:  func(c *config.Config) { c.ThrottleWindow = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive auth_throttle_lock_duration rejected",
+			mutate:  func(c *config.Config) { c.ThrottleLockDuration = 0 },
 			wantErr: true,
 		},
 	}

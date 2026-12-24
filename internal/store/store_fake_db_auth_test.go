@@ -348,3 +348,15 @@ func (db *fakeStoreDB) RevokeOtherUserSessions(_ context.Context, arg dbgen.Revo
 	}
 	return n, nil
 }
+
+func (db *fakeStoreDB) GetAuthThrottle(_ context.Context, _ dbgen.GetAuthThrottleParams) (dbgen.AuthThrottle, error) {
+	return dbgen.AuthThrottle{}, pgx.ErrNoRows
+}
+
+func (db *fakeStoreDB) RecordAuthThrottleFailure(_ context.Context, _ dbgen.RecordAuthThrottleFailureParams) (dbgen.RecordAuthThrottleFailureRow, error) {
+	return dbgen.RecordAuthThrottleFailureRow{Failures: 1}, nil
+}
+
+func (db *fakeStoreDB) ResetAuthThrottle(_ context.Context, _ dbgen.ResetAuthThrottleParams) error {
+	return nil
+}

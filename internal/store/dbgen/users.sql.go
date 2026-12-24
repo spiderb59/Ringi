@@ -760,15 +760,17 @@ UPDATE users
 SET password_hash = $2,
     updated_at = now()
 WHERE id = $1
+  AND password_hash = $3
 `
 
 type UpdateUserPasswordHashParams struct {
-	ID           pgtype.UUID
-	PasswordHash string
+	ID             pgtype.UUID
+	PasswordHash   string
+	PasswordHash_2 string
 }
 
 func (q *Queries) UpdateUserPasswordHash(ctx context.Context, arg UpdateUserPasswordHashParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateUserPasswordHash, arg.ID, arg.PasswordHash)
+	result, err := q.db.Exec(ctx, updateUserPasswordHash, arg.ID, arg.PasswordHash, arg.PasswordHash_2)
 	if err != nil {
 		return 0, err
 	}

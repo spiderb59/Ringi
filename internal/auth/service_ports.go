@@ -1,6 +1,9 @@
 package auth
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // AuditRecorder appends immutable security and authentication audit events.
 type AuditRecorder interface {
@@ -53,10 +56,17 @@ type SessionIssuer interface {
 	ConsumeChallengeAndCreateSession(ctx context.Context, challengeID string, sess Session, departmentID string) (Session, error)
 }
 
-// AccountStore loads authenticated profiles and commits self-service password changes.
+// ThrottleStore persists cross-instance per-account authentication throttle state.
+type ThrottleStore interface {
+	IsThrottled(ctx context.Context, scope ThrottleScope, keyHash []byte, now time.Time) (bool, *time.Time, error)
+	RecordThrottleFailure(ctx context.Context, scope ThrottleScope, keyHash []byte, now time.Time, policy ThrottlePolicy) (int, *time.Time, error)
+	ResetThrottle(ctx context.Context, scope ThrottleScope, keyHash []byte) error
+}
+
+// AccountStore loads authenticated profiles and commits self-service password changes with CAS protection.
 type AccountStore interface {
 	GetAuthenticatedProfile(ctx context.Context, userID string) (AuthenticatedProfile, error)
-	ChangeUserPassword(ctx context.Context, userID, currentSessionID, newPasswordHash string) (int, error)
+	ChangeUserPassword(ctx context.Context, userID, currentSessionID, expectedOldHash, newPasswordHash string) (int, error)
 }
 
 // IDGenerator produces opaque RFC 4122 v4 UUID strings for challenges and sessions.
