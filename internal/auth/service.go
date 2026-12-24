@@ -2,6 +2,7 @@ package auth
 
 import (
 	"log/slog"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -9,26 +10,28 @@ import (
 
 // ServiceConfig wires concern-split persistence interfaces and collaborators into Service.
 type ServiceConfig struct {
-	Audit             AuditRecorder
-	LoginUsers        LoginUserStore
-	OTPChallenges     OTPChallengeStore
-	OTPAttempts       OTPAttemptStore
-	PasskeyChallenges PasskeyChallengeStore
-	PasskeyReader     PasskeyCredentialReader
-	PasskeyCommitter  PasskeyCeremonyCommitter
-	Sessions          SessionReader
-	SessionIssuer     SessionIssuer
-	Accounts          AccountStore
-	Mailer            OTPMailer
-	Passkeys          *PasskeyService
-	Clock             Clock
-	NewID             IDGenerator
-	HashPassword      PasswordHasherFunc
-	Argon2DummyParams *Argon2Params
-	OTPPolicy         OTPPolicy
-	SessionTTL        time.Duration
-	CSRFSecret        []byte
-	Logger            *slog.Logger
+	Audit               AuditRecorder
+	LoginUsers          LoginUserStore
+	OTPChallenges       OTPChallengeStore
+	OTPAttempts         OTPAttemptStore
+	PasskeyChallenges   PasskeyChallengeStore
+	PasskeyReader       PasskeyCredentialReader
+	PasskeyCommitter    PasskeyCeremonyCommitter
+	Sessions            SessionReader
+	SessionIssuer       SessionIssuer
+	Accounts            AccountStore
+	Mailer              OTPMailer
+	Passkeys            *PasskeyService
+	Clock               Clock
+	NewID               IDGenerator
+	HashPassword        PasswordHasherFunc
+	Argon2DummyParams   *Argon2Params
+	Argon2MaxConcurrent int
+	Argon2WaitTimeout   time.Duration
+	OTPPolicy           OTPPolicy
+	SessionTTL          time.Duration
+	CSRFSecret          []byte
+	Logger              *slog.Logger
 }
 
 // Service orchestrates multi-step login, Email OTP 2FA, WebAuthn Passkey ceremonies, session verification, and password changes.
@@ -49,6 +52,7 @@ type Service struct {
 	newID             IDGenerator
 	hashPassword      PasswordHasherFunc
 	dummyParams       Argon2Params
+	argon2Limiter     *Argon2Limiter
 	otpPolicy         OTPPolicy
 	sessionTTL        time.Duration
 	csrfSecret        []byte
@@ -86,6 +90,13 @@ func NewService(cfg ServiceConfig) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	argon2Max := cfg.Argon2MaxConcurrent
+	if argon2Max <= 0 {
+		argon2Max = runtime.NumCPU()
+		if argon2Max < 1 {
+			argon2Max = 1
+		}
+	}
 	return &Service{
 		audit:             cfg.Audit,
 		loginUsers:        cfg.LoginUsers,
@@ -103,6 +114,7 @@ func NewService(cfg ServiceConfig) *Service {
 		newID:             newID,
 		hashPassword:      hashPw,
 		dummyParams:       dummyParams,
+		argon2Limiter:     NewArgon2Limiter(argon2Max, cfg.Argon2WaitTimeout),
 		otpPolicy:         otpPol,
 		sessionTTL:        sessTTL,
 		csrfSecret:        append([]byte(nil), cfg.CSRFSecret...),

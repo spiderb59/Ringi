@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -22,16 +24,21 @@ func (Secret) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
 
 // Config holds validated runtime configuration loaded from environment variables.
 type Config struct {
-	AppEnv          string
-	HTTPAddr        string
-	DatabaseURL     Secret
-	SessionSecret   Secret
-	DBMaxConns      int32
-	ShutdownTimeout time.Duration
-	RequestTimeout  time.Duration
-	DevCORSOrigin   string
-	TestdataEnabled bool
-	Version         string
+	AppEnv                 string
+	HTTPAddr               string
+	DatabaseURL            Secret
+	SessionSecret          Secret
+	DBMaxConns             int32
+	ShutdownTimeout        time.Duration
+	RequestTimeout         time.Duration
+	DevCORSOrigin          string
+	TestdataEnabled        bool
+	RateLimitEnabled       bool
+	RateLimitAuthPerMinute int
+	RateLimitAuthBurst     int
+	Argon2MaxConcurrent    int
+	TrustedProxies         []netip.Prefix
+	Version                string
 }
 
 // Load reads configuration from environment variables with explicit defaults in one place.
@@ -70,6 +77,50 @@ func Load(defaultVersion string) (Config, error) {
 
 	testdataEnabled := strings.EqualFold(strings.TrimSpace(os.Getenv("TESTDATA_ENABLED")), "on")
 
+	rateLimitEnabled := true
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_ENABLED")); raw != "" {
+		b, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_ENABLED: %w", err)
+		}
+		rateLimitEnabled = b
+	}
+
+	rateLimitAuthPerMin := 10
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_AUTH_PER_MINUTE")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_AUTH_PER_MINUTE: %w", err)
+		}
+		rateLimitAuthPerMin = n
+	}
+
+	rateLimitAuthBurst := 20
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_AUTH_BURST")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_AUTH_BURST: %w", err)
+		}
+		rateLimitAuthBurst = n
+	}
+
+	argon2Max := runtime.NumCPU()
+	if argon2Max < 1 {
+		argon2Max = 1
+	}
+	if raw := strings.TrimSpace(os.Getenv("ARGON2_MAX_CONCURRENT")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse ARGON2_MAX_CONCURRENT: %w", err)
+		}
+		argon2Max = n
+	}
+
+	trustedProxies, err := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse TRUSTED_PROXIES: %w", err)
+	}
+
 	ver := os.Getenv("APP_VERSION")
 	if ver == "" {
 		ver = defaultVersion
@@ -79,16 +130,21 @@ func Load(defaultVersion string) (Config, error) {
 	}
 
 	return Config{
-		AppEnv:          appEnv,
-		HTTPAddr:        addr,
-		DatabaseURL:     Secret(dbURL),
-		SessionSecret:   Secret(sessionSecret),
-		DBMaxConns:      maxConns,
-		ShutdownTimeout: shutdown,
-		RequestTimeout:  reqTimeout,
-		DevCORSOrigin:   os.Getenv("DEV_CORS_ORIGIN"),
-		TestdataEnabled: testdataEnabled,
-		Version:         ver,
+		AppEnv:                 appEnv,
+		HTTPAddr:               addr,
+		DatabaseURL:            Secret(dbURL),
+		SessionSecret:          Secret(sessionSecret),
+		DBMaxConns:             maxConns,
+		ShutdownTimeout:        shutdown,
+		RequestTimeout:         reqTimeout,
+		DevCORSOrigin:          os.Getenv("DEV_CORS_ORIGIN"),
+		TestdataEnabled:        testdataEnabled,
+		RateLimitEnabled:       rateLimitEnabled,
+		RateLimitAuthPerMinute: rateLimitAuthPerMin,
+		RateLimitAuthBurst:     rateLimitAuthBurst,
+		Argon2MaxConcurrent:    argon2Max,
+		TrustedProxies:         trustedProxies,
+		Version:                ver,
 	}, nil
 }
 
@@ -129,7 +185,48 @@ func (c Config) Validate() error {
 	if c.AppEnv == "production" && c.TestdataEnabled {
 		return errors.New("testdata_enabled must be off in production")
 	}
+	if c.AppEnv == "production" && !c.RateLimitEnabled {
+		return errors.New("rate_limit_enabled must be true in production")
+	}
+	if c.RateLimitAuthPerMinute <= 0 {
+		return errors.New("rate_limit_auth_per_minute must be positive")
+	}
+	if c.RateLimitAuthBurst <= 0 {
+		return errors.New("rate_limit_auth_burst must be positive")
+	}
+	if c.Argon2MaxConcurrent <= 0 {
+		return errors.New("argon2_max_concurrent must be positive")
+	}
 	return nil
+}
+
+func parseTrustedProxies(raw string) ([]netip.Prefix, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	out := make([]netip.Prefix, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" {
+			continue
+		}
+		if strings.Contains(item, "/") {
+			pfx, err := netip.ParsePrefix(item)
+			if err != nil {
+				return nil, fmt.Errorf("invalid CIDR %q: %w", item, err)
+			}
+			out = append(out, pfx.Masked())
+			continue
+		}
+		addr, err := netip.ParseAddr(item)
+		if err != nil {
+			return nil, fmt.Errorf("invalid IP %q: %w", item, err)
+		}
+		out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+	}
+	return out, nil
 }
 
 func getEnvDefault(key, fallback string) string {

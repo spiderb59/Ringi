@@ -13,6 +13,7 @@ const auth = useAuthStore()
 const email = ref('')
 const password = ref('')
 const submitting = ref(false)
+const rateLimited = ref(false)
 const errorKey = ref<string | null>(null)
 
 const emailInputRef = ref<HTMLInputElement | null>(null)
@@ -35,7 +36,10 @@ async function handleSubmit(): Promise<void> {
     password.value = ''
     await router.push({ name: 'two-factor' })
   } catch (err) {
-    if (err instanceof ApiClientError && (err.status === 401 || err.status === 422)) {
+    if (err instanceof ApiClientError && err.status === 429) {
+      errorKey.value = 'login.rateLimited'
+      rateLimited.value = true
+    } else if (err instanceof ApiClientError && (err.status === 401 || err.status === 422)) {
       errorKey.value = 'login.invalidCredentials'
     } else {
       errorKey.value = 'login.genericError'
@@ -88,6 +92,7 @@ async function handleSubmit(): Promise<void> {
           type="password"
           name="password"
           autocomplete="current-password"
+          maxlength="256"
           :disabled="submitting"
           required
           class="field-input"
@@ -98,7 +103,7 @@ async function handleSubmit(): Promise<void> {
         <button
           type="submit"
           class="primary-btn"
-          :disabled="submitting"
+          :disabled="submitting || rateLimited"
           data-testid="login-submit"
         >
           {{ submitting ? t('login.submittingButton') : t('login.submitButton') }}

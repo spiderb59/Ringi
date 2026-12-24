@@ -69,6 +69,7 @@ type Config struct {
 	Authenticator   Authenticator
 	SessionVerifier SessionVerifier
 	Handler         *Handler
+	RateLimiter     *RateLimiter
 }
 
 type metaResp struct {
@@ -212,7 +213,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 			DefaultLocale: locale,
 			Environment:   cfg.Environment,
 		})
-	})
+	}, cfg.RateLimiter.Middleware(RateLimitTierRead))
 
 	sessionGuard := requireSessionMiddleware(cfg.Authenticator)
 	csrfGuard := requireCSRFMiddleware()
@@ -221,24 +222,26 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		h := *cfg.Handler
 		h.env = cfg.Environment
 		if h.hasAuthRoutes() {
-			registerAuthRoutes(v1, &h, sessionGuard, csrfGuard)
+			registerAuthRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
 		}
 		if h.hasOrgRoutes() {
-			registerOrgRBACRoutes(v1, &h, sessionGuard, csrfGuard)
+			registerOrgRBACRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
 		}
 	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
 	if cfg.TestdataEnabled && cfg.DevTools != nil {
-		registerDevToolsRoutes(v1, cfg.DevTools, cfg.Authenticator)
+		registerDevToolsRoutes(v1, cfg.DevTools, cfg.Authenticator, cfg.RateLimiter)
 	}
 
 	registerSPA(e, spaFS)
 	return e
 }
 
-func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator) {
+func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator, rl *RateLimiter) {
 	devGroup := v1.Group("/admin/dev-tools/testdata")
+	mutLimit := rl.Middleware(RateLimitTierMutation)
+	readLimit := rl.Middleware(RateLimitTierRead)
 
 	requireAdmin := func(c *echo.Context, checkCSRF bool) (auth.Principal, error) {
 		if authn == nil {
@@ -298,7 +301,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			BatchID: out.BatchID,
 			Status:  out.Status,
 		})
-	})
+	}, mutLimit)
 
 	devGroup.GET("/jobs/:jobId", func(c *echo.Context) error {
 		ctx := c.Request().Context()
@@ -319,7 +322,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			StartedAt:   job.StartedAt,
 			CompletedAt: job.CompletedAt,
 		})
-	})
+	}, readLimit)
 
 	devGroup.GET("/batches", func(c *echo.Context) error {
 		ctx := c.Request().Context()
@@ -345,7 +348,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			})
 		}
 		return c.JSON(http.StatusOK, map[string]any{"batches": items})
-	})
+	}, readLimit)
 
 	devGroup.DELETE("/batches/:batchId", func(c *echo.Context) error {
 		ctx := c.Request().Context()
@@ -361,7 +364,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			"batch_id":        c.Param("batchId"),
 			"deleted_records": deleted,
 		})
-	})
+	}, mutLimit)
 }
 
 func readCookieValue(r *http.Request, name string) (string, bool) {
@@ -501,6 +504,8 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 	// --- 503 Service Unavailable ---
 	case errors.Is(err, auth.ErrPasskeysUnavailable):
 		return http.StatusServiceUnavailable, "unready", "service unavailable", nil, false
+	case errors.Is(err, auth.ErrPasswordHashBusy):
+		return http.StatusServiceUnavailable, "service_busy", "authentication service busy", nil, false
 	}
 
 	if sc := echo.StatusCode(err); sc != 0 {
@@ -509,6 +514,8 @@ func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
 			return sc, "bad_request", "invalid request body", nil, false
 		case http.StatusNotFound:
 			return sc, "not_found", "resource not found", nil, false
+		case http.StatusTooManyRequests:
+			return sc, "rate_limited", "too many requests", nil, false
 		case http.StatusRequestEntityTooLarge:
 			return sc, "payload_too_large", "request body exceeds maximum allowed size", nil, false
 		case http.StatusServiceUnavailable:

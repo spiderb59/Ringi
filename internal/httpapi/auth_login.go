@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/labstack/echo/v5"
 
@@ -33,6 +34,9 @@ func (r loginReq) Validate() error {
 	}
 	if r.Password == "" {
 		return &ValidationError{Field: "password", Message: "password is required"}
+	}
+	if utf8.RuneCountInString(r.Password) > auth.MaxPasswordRunes {
+		return &ValidationError{Field: "password", Message: "password must be at most 256 characters"}
 	}
 	return nil
 }

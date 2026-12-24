@@ -62,6 +62,7 @@
     "submittingButton": "認証中…",
     "validationRequired": "メールアドレスとパスワードを入力してください。",
     "invalidCredentials": "メールアドレスまたはパスワードが正しくないか、現在サインインできません。",
+    "rateLimited": "サインイン試行回数が上限に達しました。しばらく待ってから再度お試しください。",
     "genericError": "サインイン処理を完了できませんでした。時間をおいて再度お試しください。"
   },
   "twoFactor": {

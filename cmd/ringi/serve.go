@@ -56,20 +56,21 @@ func runServe(cfg config.Config) error {
 	}
 
 	authSvc := auth.NewService(auth.ServiceConfig{
-		Audit:             authStore,
-		LoginUsers:        authStore,
-		OTPChallenges:     authStore,
-		OTPAttempts:       authStore,
-		PasskeyChallenges: authStore,
-		PasskeyReader:     authStore,
-		PasskeyCommitter:  authStore,
-		Sessions:          authStore,
-		SessionIssuer:     authStore,
-		Accounts:          authStore,
-		Mailer:            otpMailer,
-		Passkeys:          passkeySvc,
-		Clock:             time.Now,
-		CSRFSecret:        []byte(cfg.SessionSecret),
+		Audit:               authStore,
+		LoginUsers:          authStore,
+		OTPChallenges:       authStore,
+		OTPAttempts:         authStore,
+		PasskeyChallenges:   authStore,
+		PasskeyReader:       authStore,
+		PasskeyCommitter:    authStore,
+		Sessions:            authStore,
+		SessionIssuer:       authStore,
+		Accounts:            authStore,
+		Mailer:              otpMailer,
+		Passkeys:            passkeySvc,
+		Clock:               time.Now,
+		CSRFSecret:          []byte(cfg.SessionSecret),
+		Argon2MaxConcurrent: cfg.Argon2MaxConcurrent,
 	})
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 
@@ -121,6 +122,14 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("validate handler deps: %w", err)
 	}
 
+	rl := httpapi.NewRateLimiter(httpapi.RateLimitConfig{
+		Enabled:        cfg.RateLimitEnabled,
+		AuthPerMinute:  cfg.RateLimitAuthPerMinute,
+		AuthBurst:      cfg.RateLimitAuthBurst,
+		TrustedProxies: cfg.TrustedProxies,
+	})
+	rl.StartCleanup(sigCtx)
+
 	e := httpapi.NewServer(st, spaFS, httpapi.Config{
 		Environment:     cfg.AppEnv,
 		Version:         cfg.Version,
@@ -130,6 +139,7 @@ func runServe(cfg config.Config) error {
 		DevTools:        coord,
 		SessionVerifier: authSvc,
 		Handler:         httpapi.NewHandler(handlerDeps),
+		RateLimiter:     rl,
 	})
 
 	sc := echo.StartConfig{

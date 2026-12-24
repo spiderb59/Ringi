@@ -35,7 +35,12 @@ func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) er
 	if err != nil {
 		return err
 	}
+	releaseVerify, lErr := s.argon2Limiter.Acquire(ctx)
+	if lErr != nil {
+		return lErr
+	}
 	ok, vErr := VerifyPassword(in.CurrentPassword, userCreds.PasswordHash)
+	releaseVerify()
 	if vErr != nil || !ok {
 		s.recordAuditBestEffort(ctx, AuditEntry{
 			ActorID:      in.UserID,
@@ -47,7 +52,12 @@ func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) er
 		return ErrInvalidCredentials
 	}
 
+	releaseHash, lErr := s.argon2Limiter.Acquire(ctx)
+	if lErr != nil {
+		return lErr
+	}
 	newHash, err := s.hashPassword(in.NewPassword)
+	releaseHash()
 	if err != nil {
 		return err
 	}

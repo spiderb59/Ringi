@@ -25,8 +25,13 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			if dummy := s.getDummyPasswordHash(); dummy != "" {
-				// Deliberate dummy argon2id check so unknown-email timing matches known accounts.
+				// Deliberate dummy argon2id check (bounded by semaphore) so unknown-email timing matches known accounts.
+				release, lErr := s.argon2Limiter.Acquire(ctx)
+				if lErr != nil {
+					return LoginResult{}, lErr
+				}
 				_, _ = VerifyPassword(password, dummy)
+				release()
 			}
 			s.recordAuditBestEffort(ctx, AuditEntry{
 				EventType:  "auth.login_failed",
@@ -39,7 +44,12 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 		return LoginResult{}, err
 	}
 
+	release, lErr := s.argon2Limiter.Acquire(ctx)
+	if lErr != nil {
+		return LoginResult{}, lErr
+	}
 	ok, vErr := VerifyPassword(password, user.PasswordHash)
+	release()
 	if vErr != nil || !ok || !user.IsActive {
 		reason := "bad_password"
 		if !user.IsActive {

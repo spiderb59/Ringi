@@ -11,15 +11,19 @@ import (
 
 func validConfig() config.Config {
 	return config.Config{
-		AppEnv:          "development",
-		HTTPAddr:        ":8080",
-		DatabaseURL:     config.Secret("postgres://ringi:ringi@localhost:5434/ringi"),
-		SessionSecret:   config.Secret("dev-local-only-placeholder-secret-ringi-2026"),
-		DBMaxConns:      16,
-		ShutdownTimeout: 10 * time.Second,
-		RequestTimeout:  15 * time.Second,
-		TestdataEnabled: false,
-		Version:         "0.1.0",
+		AppEnv:                 "development",
+		HTTPAddr:               ":8080",
+		DatabaseURL:            config.Secret("postgres://ringi:ringi@localhost:5434/ringi"),
+		SessionSecret:          config.Secret("dev-local-only-placeholder-secret-ringi-2026"),
+		DBMaxConns:             16,
+		ShutdownTimeout:        10 * time.Second,
+		RequestTimeout:         15 * time.Second,
+		TestdataEnabled:        false,
+		RateLimitEnabled:       true,
+		RateLimitAuthPerMinute: 10,
+		RateLimitAuthBurst:     20,
+		Argon2MaxConcurrent:    2,
+		Version:                "0.1.0",
 	}
 }
 
@@ -139,6 +143,47 @@ func TestConfig_Validate(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "rate_limit_enabled false allowed in development",
+			mutate: func(c *config.Config) {
+				c.AppEnv = "development"
+				c.RateLimitEnabled = false
+			},
+			wantErr: false,
+		},
+		{
+			name: "rate_limit_enabled false allowed in qa",
+			mutate: func(c *config.Config) {
+				c.AppEnv = "qa"
+				c.SessionSecret = config.Secret("4c1f7e8a9b2d3c4e5f60718293a4b5c6d7e8f901a2b3c4d5e6f708192a3b4c5d")
+				c.RateLimitEnabled = false
+			},
+			wantErr: false,
+		},
+		{
+			name: "rate_limit_enabled false refused in production",
+			mutate: func(c *config.Config) {
+				c.AppEnv = "production"
+				c.SessionSecret = config.Secret("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
+				c.RateLimitEnabled = false
+			},
+			wantErr: true,
+		},
+		{
+			name:    "non-positive rate_limit_auth_per_minute rejected",
+			mutate:  func(c *config.Config) { c.RateLimitAuthPerMinute = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive rate_limit_auth_burst rejected",
+			mutate:  func(c *config.Config) { c.RateLimitAuthBurst = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive argon2_max_concurrent rejected",
+			mutate:  func(c *config.Config) { c.Argon2MaxConcurrent = 0 },
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -170,6 +215,21 @@ func TestConfig_LoadInvalidDurationFailsFast(t *testing.T) {
 	t.Setenv("SHUTDOWN_TIMEOUT", "not-a-duration")
 	if _, err := config.Load("dev"); err == nil {
 		t.Fatal("Load() succeeded on malformed SHUTDOWN_TIMEOUT, want error")
+	}
+}
+
+func TestConfig_LoadTrustedProxies(t *testing.T) {
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.0/8, 192.168.1.5")
+	cfg, err := config.Load("dev")
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(cfg.TrustedProxies) != 2 {
+		t.Fatalf("got %d trusted proxies, want 2: %v", len(cfg.TrustedProxies), cfg.TrustedProxies)
+	}
+	t.Setenv("TRUSTED_PROXIES", "not-an-ip")
+	if _, err := config.Load("dev"); err == nil {
+		t.Fatal("Load() succeeded on malformed TRUSTED_PROXIES, want error")
 	}
 }
 

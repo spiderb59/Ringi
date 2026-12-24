@@ -54,6 +54,7 @@ function update<K extends keyof UserCredentialsValue>(key: K, value: UserCredent
         :type="showPassword ? 'text' : 'password'"
         required
         minlength="12"
+        maxlength="256"
         autocomplete="new-password"
         :aria-invalid="Boolean(fieldErrors.password)"
         data-testid="user-input-password"

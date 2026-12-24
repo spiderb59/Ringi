@@ -522,3 +522,19 @@
   - `make sqlc` → exit `0`.
   - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
   - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.214s`, `internal/endpoint` `57.961s`, `internal/store` `1.514s`).
+
+## 2026-12-24T12:39+09:00 — `A2`: Tiered Rate Limiting, Argon2 Cap & Password Max Length (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A2"* (`2026-12-24T12:33:35+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Dependency**: Promoted existing indirect dependency `golang.org/x/time@v0.15.0` to direct in `go.mod` (only approved dependency in the sequence).
+- **Action**:
+  - **Config** (`internal/config/config.go`, `config_test.go`, `compose.qa.yaml`): added `RATE_LIMIT_ENABLED` (default `true`; `false` allowed in `development`/`qa` only, refused in `production`), `RATE_LIMIT_AUTH_PER_MINUTE=10`, `RATE_LIMIT_AUTH_BURST=20`, `ARGON2_MAX_CONCURRENT` (default `runtime.NumCPU()`), and `TRUSTED_PROXIES` (CIDR/IP parser failing fast on invalid entries). Set high QA compose defaults (`600`/`600`) so E2E never trips.
+  - **Password max length & Argon2 semaphore** (`internal/auth/password.go`, `service.go`, `service_login.go`, `service_account.go`, `password_limits_test.go`): added `MaxPasswordRunes = 256` in `ValidateNewPassword` and `loginReq.Validate()`; added context-aware `Argon2Limiter` (`DefaultArgon2WaitTimeout = 2s`, returning `ErrPasswordHashBusy` → `503 service_busy`) wrapping **every** `VerifyPassword` (including unknown-email dummy hash) and `hashPassword` call.
+  - **Tiered rate limiter** (`internal/httpapi/ratelimit.go`, `ratelimit_test.go`, `routes.go`, `server.go`, `cmd/ringi/serve.go`): own token-bucket middleware (`auth` 10/min burst 20 by IP; `mutation` 60/min burst 30 by user ID; `read` 300/min burst 100 by user ID or IP; `/healthz`, `/readyz`, `/api/openapi.yaml` exempt). Bounded map (`100k` entries with shared overflow limiter), idle eviction (`>30m`, cleanup every `10m` bounded by `ctx`), `Retry-After` header, standard `429` `ErrorResponse` identical for known/unknown emails, trusted-proxy-only `X-Forwarded-For` walking (never trusts raw XFF).
+  - **OpenAPI & Frontend** (`api/openapi.yaml`, `web/src/api/schema.d.ts`, `LoginView.vue`, `AccountSecurityView.vue`, `UserCredentialsSection.vue`, `web/src/i18n/{en,ja}.json`, `auth-flow.spec.ts`): added `maxLength: 256` / `maxlength="256"` on password fields, `429` responses on `/api/v1/auth/login` and `/api/v1/auth/me/password`, localized `login.rateLimited` message + disabled submit button on `429`, and Vitest `429` test.
+- **Trade-off**: in-process limiter is per-instance; `A3`'s PostgreSQL throttle provides the multi-instance backstop for authentication endpoints.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.405s`, `internal/auth` `4.129s`, `internal/config` `1.144s`, `internal/endpoint` `60.359s`, `internal/httpapi` `2.223s`, `internal/store` `1.353s`).
+  - `npm --prefix web run build` → succeeded (`2.22s`).
+- **Retried Commands**:
+  - `make lint`: (1) `gofmt -w cmd/ringi/serve.go internal/auth/service.go`; (2) fixed `PrincipalFromContext` → `principalFromContext(c.Request().Context())` in `internal/httpapi/ratelimit.go`; (3) fixed CSRF header in `TestRateLimiter_PerUserIsolationAndExemptRoutes` and attached dev-tools rate limiters per-route (giving `generate` & `DELETE batches` the `mutation` tier and preserving Echo's route table snapshot in `TestCharacterize_RouteDumpAndMiddlewareProbes`).

@@ -357,6 +357,7 @@ async function onUpdatePassword(): Promise<void> {
             v-model="sec.currentPassword.value"
             type="password"
             autocomplete="current-password"
+            maxlength="256"
             :disabled="sec.updatingPassword.value"
             required
             class="field-input"
@@ -373,6 +374,7 @@ async function onUpdatePassword(): Promise<void> {
             type="password"
             autocomplete="new-password"
             minlength="12"
+            maxlength="256"
             :disabled="sec.updatingPassword.value"
             required
             class="field-input"
@@ -389,6 +391,7 @@ async function onUpdatePassword(): Promise<void> {
             type="password"
             autocomplete="new-password"
             minlength="12"
+            maxlength="256"
             :disabled="sec.updatingPassword.value"
             required
             class="field-input"

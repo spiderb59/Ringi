@@ -778,4 +778,34 @@ describe('LoginView, TwoFactorView, AccountSecurityView, and App QA shell', () =
     expect(wrapper.find('[data-testid="account-security-view"]').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('shows localized 429 message and disables submit when login is rate limited', async () => {
+    const mockFetch = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({ error: { code: 'rate_limited', message: 'too many requests' } }),
+        { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '10' } },
+      )
+    })
+
+    setActivePinia(createPinia())
+    configureAuthStoreApiClient(createApiClient({ fetchImpl: mockFetch }))
+    i18n.global.locale.value = 'en'
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/login')
+    await router.isReady()
+
+    const wrapper = mount(LoginView, {
+      global: { plugins: [i18n, router] },
+    })
+
+    await wrapper.get('#login-email').setValue('user@ringi.local')
+    await wrapper.get('#login-password').setValue('SomePassword123!')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="login-error"]').text()).toContain('Too many sign-in attempts')
+    expect((wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(wrapper.get('#login-password').attributes('maxlength')).toBe('256')
+    wrapper.unmount()
+  })
 })

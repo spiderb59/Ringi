@@ -62,6 +62,7 @@
     "submittingButton": "Verifying…",
     "validationRequired": "Enter both your email address and password.",
     "invalidCredentials": "The email address or password is incorrect, or sign-in is unavailable for this account.",
+    "rateLimited": "Too many sign-in attempts. Please wait a moment before trying again.",
     "genericError": "Unable to complete sign-in right now. Please try again."
   },
   "twoFactor": {
