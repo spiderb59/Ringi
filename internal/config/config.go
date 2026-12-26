@@ -48,16 +48,16 @@ const (
 )
 
 const (
-	defaultDevDatabaseURL      = "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable"
-	defaultReadHeaderTimeout   = 5 * time.Second
-	defaultReadTimeout         = 15 * time.Second
-	defaultWriteTimeout        = 30 * time.Second
-	defaultIdleTimeout         = 60 * time.Second
-	defaultDBMaxConnLifetime   = 30 * time.Minute
-	defaultDBMaxConnIdleTime   = 5 * time.Minute
-	defaultDevWebAuthnRPID     = "localhost"
-	defaultShutdownTimeout     = 10 * time.Second
-	defaultDBMaxConns          = int32(16)
+	defaultDevDatabaseURL    = "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable"
+	defaultReadHeaderTimeout = 5 * time.Second
+	defaultReadTimeout       = 15 * time.Second
+	defaultWriteTimeout      = 30 * time.Second
+	defaultIdleTimeout       = 60 * time.Second
+	defaultDBMaxConnLifetime = 30 * time.Minute
+	defaultDBMaxConnIdleTime = 5 * time.Minute
+	defaultDevWebAuthnRPID   = "localhost"
+	defaultShutdownTimeout   = 10 * time.Second
+	defaultDBMaxConns        = int32(16)
 )
 
 var defaultDevWebAuthnOrigins = []string{
