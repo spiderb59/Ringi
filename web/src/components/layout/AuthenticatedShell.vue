@@ -1,0 +1,314 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import type { MetaResponse } from '../../api/client'
+import { useAuthStore } from '../../stores/auth'
+import AppSidebar, { type SidebarNavItem } from './AppSidebar.vue'
+
+const props = defineProps<{
+  meta: MetaResponse | null
+  status: 'loading' | 'ready' | 'error'
+  signingOut: boolean
+}>()
+
+const emit = defineEmits<{
+  toggleLocale: []
+  signOut: []
+}>()
+
+const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const menuOpen = ref(false)
+const menuToggleRef = ref<HTMLButtonElement | null>(null)
+const mainRef = ref<HTMLElement | null>(null)
+
+const canManageDepartments = computed(
+  () => auth.user?.permissions.includes('departments:manage') ?? false,
+)
+const canManageUsers = computed(() => {
+  const perms = auth.user?.permissions ?? []
+  return (
+    perms.includes('users:manage') ||
+    perms.includes('rbac:manage') ||
+    perms.includes('users:manage_2fa')
+  )
+})
+const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
+
+const accountItems = computed<SidebarNavItem[]>(() => [
+  {
+    id: 'account-security',
+    label: t('app.navSecurity'),
+    href: '/account/security',
+    testId: 'nav-account-security',
+    active: route.path.startsWith('/account/security'),
+  },
+])
+
+const adminItems = computed<SidebarNavItem[]>(() => {
+  const items: SidebarNavItem[] = []
+  if (canManageDepartments.value) {
+    items.push({
+      id: 'admin-departments',
+      label: t('app.navDepartments'),
+      href: '/admin/departments',
+      testId: 'nav-admin-departments',
+      active:
+        route.path.startsWith('/admin/departments') &&
+        !route.path.startsWith('/admin/departments/tier-labels'),
+    })
+  }
+  if (canManageUsers.value) {
+    items.push({
+      id: 'admin-users',
+      label: t('app.navUsers'),
+      href: '/admin/users',
+      testId: 'nav-admin-users',
+      active: route.path.startsWith('/admin/users'),
+    })
+  }
+  if (canManageRoles.value) {
+    items.push({
+      id: 'admin-roles',
+      label: t('app.navRoles'),
+      href: '/admin/roles',
+      testId: 'nav-admin-roles',
+      active: route.path.startsWith('/admin/roles'),
+    })
+  }
+  if (canManageDepartments.value) {
+    items.push({
+      id: 'admin-tier-labels',
+      label: t('app.navTierLabels'),
+      href: '/admin/departments/tier-labels',
+      testId: 'nav-admin-tier-labels',
+      active: route.path.startsWith('/admin/departments/tier-labels'),
+    })
+  }
+  return items
+})
+
+const statusText = computed(() => {
+  if (props.status === 'ready') return t('app.skeletonReady')
+  if (props.status === 'error') return t('app.skeletonOffline')
+  return t('app.skeletonLoading')
+})
+
+const statusDetail = computed(() => {
+  if (!props.meta) return ''
+  return `${props.meta.environment} · v${props.meta.version}`
+})
+
+async function handleNavigate(href: string): Promise<void> {
+  menuOpen.value = false
+  if (route.path !== href) {
+    await router.push(href)
+  }
+}
+
+function toggleMenu(): void {
+  menuOpen.value = !menuOpen.value
+}
+
+function closeMenuAndReturnFocus(): void {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  void nextTick(() => {
+    menuToggleRef.value?.focus()
+  })
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && menuOpen.value) {
+    event.preventDefault()
+    closeMenuAndReturnFocus()
+  }
+}
+
+watch(menuOpen, (isOpen) => {
+  if (isOpen) {
+    document.addEventListener('keydown', onKeydown)
+  } else {
+    document.removeEventListener('keydown', onKeydown)
+  }
+})
+
+watch(
+  () => route.path,
+  async () => {
+    menuOpen.value = false
+    await nextTick()
+    const heading = mainRef.value?.querySelector('h1')
+    if (heading instanceof HTMLElement) {
+      heading.setAttribute('tabindex', '-1')
+      heading.focus()
+    }
+  },
+)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+})
+</script>
+
+<template>
+  <div class="app-layout" data-testid="authenticated-shell">
+    <a href="#main-content" class="skip-link">{{ t('app.skipToContent') }}</a>
+
+    <header class="mobile-topbar">
+      <span class="mobile-brand">{{ t('app.name') }}</span>
+      <button
+        ref="menuToggleRef"
+        type="button"
+        class="menu-toggle"
+        :aria-expanded="menuOpen"
+        aria-controls="app-sidebar"
+        :aria-label="menuOpen ? t('app.closeMenu') : t('app.openMenu')"
+        data-testid="nav-toggle"
+        @click="toggleMenu"
+      >
+        <span aria-hidden="true">{{ menuOpen ? '✕' : '☰' }}</span>
+      </button>
+    </header>
+
+    <div
+      v-if="menuOpen"
+      class="mobile-backdrop"
+      data-testid="nav-backdrop"
+      @click="closeMenuAndReturnFocus"
+    />
+
+    <div class="sidebar-slot" :class="{ 'sidebar-slot-open': menuOpen }">
+      <AppSidebar
+        :account-items="accountItems"
+        :admin-items="adminItems"
+        :user-email="auth.user?.email ?? ''"
+        :locale-code="locale.toUpperCase()"
+        :signing-out="signingOut"
+        :status-text="statusText"
+        :status-alert="status === 'error'"
+        :status-detail="statusDetail"
+        @navigate="handleNavigate"
+        @toggle-locale="emit('toggleLocale')"
+        @sign-out="emit('signOut')"
+      />
+    </div>
+
+    <main id="main-content" ref="mainRef" class="content-area">
+      <slot />
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: var(--space-2);
+  z-index: var(--z-toast);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: var(--space-2);
+}
+
+.mobile-topbar {
+  display: none;
+}
+
+.mobile-backdrop {
+  display: none;
+}
+
+.sidebar-slot {
+  flex-shrink: 0;
+  width: var(--size-sidebar);
+}
+
+.content-area {
+  flex: 1;
+  min-width: 0;
+  max-width: var(--size-content-max);
+  padding: var(--space-8) var(--space-6);
+}
+
+.content-area :deep(h1:focus) {
+  outline: none;
+}
+
+@media (max-width: 56.25em) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-bg-surface);
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .mobile-brand {
+    font-family: var(--font-display);
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+    color: var(--color-text-accent);
+  }
+
+  .menu-toggle {
+    min-width: var(--size-control-min-h);
+    min-height: var(--size-control-min-h);
+    border: 1px solid var(--button-border);
+    border-radius: var(--button-radius);
+    background: var(--button-bg);
+    color: var(--button-fg);
+    font-size: var(--font-size-lg);
+    cursor: pointer;
+  }
+
+  .mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-drawer);
+    background: var(--color-bg-overlay);
+  }
+
+  .sidebar-slot {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: var(--z-modal);
+    overflow-y: auto;
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .sidebar-slot-open {
+    display: block;
+  }
+
+  .content-area {
+    padding: var(--space-4);
+  }
+}
+</style>

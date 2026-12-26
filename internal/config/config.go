@@ -5,11 +5,40 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
+	"net/url"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 )
+
+const (
+	// DefaultProductName is the default product display name when PRODUCT_NAME is unset.
+	DefaultProductName = "Ringi"
+	// DefaultRequestTimeout is the single source of truth for the HTTP request timeout default.
+	DefaultRequestTimeout = 15 * time.Second
+)
+
+const (
+	defaultDevDatabaseURL    = "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable"
+	defaultReadHeaderTimeout = 5 * time.Second
+	defaultReadTimeout       = 15 * time.Second
+	defaultWriteTimeout      = 30 * time.Second
+	defaultIdleTimeout       = 60 * time.Second
+	defaultDBMaxConnLifetime = 30 * time.Minute
+	defaultDBMaxConnIdleTime = 5 * time.Minute
+	defaultDevWebAuthnRPID   = "localhost"
+	defaultShutdownTimeout   = 10 * time.Second
+	defaultDBMaxConns        = int32(16)
+)
+
+var defaultDevWebAuthnOrigins = []string{
+	"http://localhost:8080",
+	"http://localhost:8090",
+	"http://localhost:5173",
+}
 
 // Secret wraps sensitive configuration values so they are never printed to logs.
 type Secret string
@@ -20,28 +49,65 @@ func (Secret) String() string { return "[REDACTED]" }
 // LogValue redacts the secret value in structured slog output.
 func (Secret) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
 
+// WebAuthnConfig holds Relying Party identity settings for WebAuthn passkeys.
+type WebAuthnConfig struct {
+	RPID          string
+	RPDisplayName string
+	RPOrigins     []string
+}
+
+// HTTPServerConfig holds net/http server timeout settings.
+type HTTPServerConfig struct {
+	ReadHeaderTimeout time.Duration
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
+}
+
+// DBPoolConfig holds PostgreSQL connection pool lifetime settings.
+type DBPoolConfig struct {
+	MaxConnLifetime time.Duration
+	MaxConnIdleTime time.Duration
+}
+
 // Config holds validated runtime configuration loaded from environment variables.
 type Config struct {
-	AppEnv          string
-	HTTPAddr        string
-	DatabaseURL     Secret
-	SessionSecret   Secret
-	DBMaxConns      int32
-	ShutdownTimeout time.Duration
-	RequestTimeout  time.Duration
-	DevCORSOrigin   string
-	TestdataEnabled bool
-	Version         string
+	AppEnv                 string
+	ProductName            string
+	HTTPAddr               string
+	HTTPServer             HTTPServerConfig
+	DatabaseURL            Secret
+	DBPool                 DBPoolConfig
+	SessionSecret          Secret
+	DBMaxConns             int32
+	ShutdownTimeout        time.Duration
+	RequestTimeout         time.Duration
+	DevCORSOrigin          string
+	TestdataEnabled        bool
+	RateLimitEnabled       bool
+	RateLimitAuthPerMinute int
+	RateLimitAuthBurst     int
+	Argon2MaxConcurrent    int
+	TrustedProxies         []netip.Prefix
+	ThrottleMaxFailures    int
+	ThrottleWindow         time.Duration
+	ThrottleLockDuration   time.Duration
+	WebAuthn               WebAuthnConfig
+	Version                string
 }
 
 // Load reads configuration from environment variables with explicit defaults in one place.
 func Load(defaultVersion string) (Config, error) {
 	appEnv := getEnvDefault("APP_ENV", "development")
+	productName := strings.TrimSpace(getEnvDefault("PRODUCT_NAME", DefaultProductName))
 	addr := getEnvDefault("HTTP_ADDR", ":8080")
-	dbURL := getEnvDefault("DATABASE_URL", "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable")
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" && appEnv == "development" {
+		dbURL = defaultDevDatabaseURL
+	}
 	sessionSecret := getEnvDefault("SESSION_SECRET", "dev-only-local-placeholder-session-secret")
 
-	maxConns := int32(16)
+	maxConns := defaultDBMaxConns
 	if raw := os.Getenv("DB_MAX_CONNS"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
@@ -50,25 +116,108 @@ func Load(defaultVersion string) (Config, error) {
 		maxConns = int32(n)
 	}
 
-	shutdown := 10 * time.Second
-	if raw := os.Getenv("SHUTDOWN_TIMEOUT"); raw != "" {
-		d, err := time.ParseDuration(raw)
-		if err != nil {
-			return Config{}, fmt.Errorf("parse SHUTDOWN_TIMEOUT: %w", err)
-		}
-		shutdown = d
+	dbMaxConnLifetime, err := parseDurationEnv("DB_MAX_CONN_LIFETIME", defaultDBMaxConnLifetime)
+	if err != nil {
+		return Config{}, err
+	}
+	dbMaxConnIdleTime, err := parseDurationEnv("DB_MAX_CONN_IDLE_TIME", defaultDBMaxConnIdleTime)
+	if err != nil {
+		return Config{}, err
 	}
 
-	reqTimeout := 15 * time.Second
-	if raw := os.Getenv("REQUEST_TIMEOUT"); raw != "" {
-		d, err := time.ParseDuration(raw)
-		if err != nil {
-			return Config{}, fmt.Errorf("parse REQUEST_TIMEOUT: %w", err)
-		}
-		reqTimeout = d
+	shutdown, err := parseDurationEnv("SHUTDOWN_TIMEOUT", defaultShutdownTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+
+	reqTimeout, err := parseDurationEnv("REQUEST_TIMEOUT", DefaultRequestTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+
+	readHeaderTimeout, err := parseDurationEnv("HTTP_READ_HEADER_TIMEOUT", defaultReadHeaderTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	readTimeout, err := parseDurationEnv("HTTP_READ_TIMEOUT", defaultReadTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	writeTimeout, err := parseDurationEnv("HTTP_WRITE_TIMEOUT", defaultWriteTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	idleTimeout, err := parseDurationEnv("HTTP_IDLE_TIMEOUT", defaultIdleTimeout)
+	if err != nil {
+		return Config{}, err
 	}
 
 	testdataEnabled := strings.EqualFold(strings.TrimSpace(os.Getenv("TESTDATA_ENABLED")), "on")
+
+	rateLimitEnabled := true
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_ENABLED")); raw != "" {
+		b, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_ENABLED: %w", err)
+		}
+		rateLimitEnabled = b
+	}
+
+	rateLimitAuthPerMin := 10
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_AUTH_PER_MINUTE")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_AUTH_PER_MINUTE: %w", err)
+		}
+		rateLimitAuthPerMin = n
+	}
+
+	rateLimitAuthBurst := 20
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_AUTH_BURST")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse RATE_LIMIT_AUTH_BURST: %w", err)
+		}
+		rateLimitAuthBurst = n
+	}
+
+	argon2Max := runtime.NumCPU()
+	if argon2Max < 1 {
+		argon2Max = 1
+	}
+	if raw := strings.TrimSpace(os.Getenv("ARGON2_MAX_CONCURRENT")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse ARGON2_MAX_CONCURRENT: %w", err)
+		}
+		argon2Max = n
+	}
+
+	trustedProxies, err := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse TRUSTED_PROXIES: %w", err)
+	}
+
+	throttleMaxFailures := 10
+	if raw := strings.TrimSpace(os.Getenv("AUTH_THROTTLE_MAX_FAILURES")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse AUTH_THROTTLE_MAX_FAILURES: %w", err)
+		}
+		throttleMaxFailures = n
+	}
+
+	throttleWindow, err := parseDurationEnv("AUTH_THROTTLE_WINDOW", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	throttleLock, err := parseDurationEnv("AUTH_THROTTLE_LOCK_DURATION", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	webAuthn := loadWebAuthnConfig(appEnv, productName)
 
 	ver := os.Getenv("APP_VERSION")
 	if ver == "" {
@@ -79,17 +228,78 @@ func Load(defaultVersion string) (Config, error) {
 	}
 
 	return Config{
-		AppEnv:          appEnv,
-		HTTPAddr:        addr,
-		DatabaseURL:     Secret(dbURL),
-		SessionSecret:   Secret(sessionSecret),
-		DBMaxConns:      maxConns,
-		ShutdownTimeout: shutdown,
-		RequestTimeout:  reqTimeout,
-		DevCORSOrigin:   os.Getenv("DEV_CORS_ORIGIN"),
-		TestdataEnabled: testdataEnabled,
-		Version:         ver,
+		AppEnv:      appEnv,
+		ProductName: productName,
+		HTTPAddr:    addr,
+		HTTPServer: HTTPServerConfig{
+			ReadHeaderTimeout: readHeaderTimeout,
+			ReadTimeout:       readTimeout,
+			WriteTimeout:      writeTimeout,
+			IdleTimeout:       idleTimeout,
+		},
+		DatabaseURL: Secret(dbURL),
+		DBPool: DBPoolConfig{
+			MaxConnLifetime: dbMaxConnLifetime,
+			MaxConnIdleTime: dbMaxConnIdleTime,
+		},
+		SessionSecret:          Secret(sessionSecret),
+		DBMaxConns:             maxConns,
+		ShutdownTimeout:        shutdown,
+		RequestTimeout:         reqTimeout,
+		DevCORSOrigin:          os.Getenv("DEV_CORS_ORIGIN"),
+		TestdataEnabled:        testdataEnabled,
+		RateLimitEnabled:       rateLimitEnabled,
+		RateLimitAuthPerMinute: rateLimitAuthPerMin,
+		RateLimitAuthBurst:     rateLimitAuthBurst,
+		Argon2MaxConcurrent:    argon2Max,
+		TrustedProxies:         trustedProxies,
+		ThrottleMaxFailures:    throttleMaxFailures,
+		ThrottleWindow:         throttleWindow,
+		ThrottleLockDuration:   throttleLock,
+		WebAuthn:               webAuthn,
+		Version:                ver,
 	}, nil
+}
+
+func loadWebAuthnConfig(appEnv, productName string) WebAuthnConfig {
+	rpID := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ID"))
+	if rpID == "" && (appEnv == "development" || appEnv == "qa") {
+		rpID = defaultDevWebAuthnRPID
+	}
+
+	rpDisplay := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_DISPLAY_NAME"))
+	if rpDisplay == "" {
+		rpDisplay = productName
+	}
+
+	var origins []string
+	if rawOrigins := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ORIGINS")); rawOrigins != "" {
+		for _, part := range strings.Split(rawOrigins, ",") {
+			if o := strings.TrimSpace(part); o != "" {
+				origins = append(origins, o)
+			}
+		}
+	} else if appEnv == "development" || appEnv == "qa" {
+		origins = append([]string(nil), defaultDevWebAuthnOrigins...)
+	}
+
+	return WebAuthnConfig{
+		RPID:          rpID,
+		RPDisplayName: rpDisplay,
+		RPOrigins:     origins,
+	}
+}
+
+func parseDurationEnv(key string, fallback time.Duration) (time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("parse %s: %w", key, err)
+	}
+	return d, nil
 }
 
 // Validate checks required configuration invariants fail-fast before opening pools or listeners.
@@ -99,17 +309,38 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("app_env must be development, qa, or production, got %q", c.AppEnv)
 	}
+	if strings.TrimSpace(c.ProductName) == "" {
+		return errors.New("product_name is required")
+	}
 	if c.HTTPAddr == "" {
 		return errors.New("http_addr is required")
+	}
+	if c.HTTPServer.ReadHeaderTimeout <= 0 {
+		return errors.New("http_read_header_timeout must be positive")
+	}
+	if c.HTTPServer.ReadTimeout <= 0 {
+		return errors.New("http_read_timeout must be positive")
+	}
+	if c.HTTPServer.WriteTimeout <= 0 {
+		return errors.New("http_write_timeout must be positive")
+	}
+	if c.HTTPServer.IdleTimeout <= 0 {
+		return errors.New("http_idle_timeout must be positive")
 	}
 	if c.DatabaseURL == "" {
 		return errors.New("database_url is required")
 	}
+	if c.DBPool.MaxConnLifetime <= 0 {
+		return errors.New("db_max_conn_lifetime must be positive")
+	}
+	if c.DBPool.MaxConnIdleTime <= 0 {
+		return errors.New("db_max_conn_idle_time must be positive")
+	}
 	if len(c.SessionSecret) < 32 {
 		return errors.New("session_secret must be at least 32 characters")
 	}
-	if c.AppEnv == "production" && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
-		return errors.New("session_secret must not use a placeholder value in production")
+	if (c.AppEnv == "production" || c.AppEnv == "qa") && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
+		return fmt.Errorf("session_secret must not use a placeholder value in %s", c.AppEnv)
 	}
 	if c.DBMaxConns <= 0 {
 		return errors.New("db_max_conns must be positive")
@@ -129,7 +360,84 @@ func (c Config) Validate() error {
 	if c.AppEnv == "production" && c.TestdataEnabled {
 		return errors.New("testdata_enabled must be off in production")
 	}
+	if c.AppEnv == "production" && !c.RateLimitEnabled {
+		return errors.New("rate_limit_enabled must be true in production")
+	}
+	if c.RateLimitAuthPerMinute <= 0 {
+		return errors.New("rate_limit_auth_per_minute must be positive")
+	}
+	if c.RateLimitAuthBurst <= 0 {
+		return errors.New("rate_limit_auth_burst must be positive")
+	}
+	if c.Argon2MaxConcurrent <= 0 {
+		return errors.New("argon2_max_concurrent must be positive")
+	}
+	if c.ThrottleMaxFailures <= 0 {
+		return errors.New("auth_throttle_max_failures must be positive")
+	}
+	if c.ThrottleWindow <= 0 {
+		return errors.New("auth_throttle_window must be positive")
+	}
+	if c.ThrottleLockDuration <= 0 {
+		return errors.New("auth_throttle_lock_duration must be positive")
+	}
+	if err := c.validateWebAuthn(); err != nil {
+		return err
+	}
 	return nil
+}
+
+func (c Config) validateWebAuthn() error {
+	if c.AppEnv == "production" {
+		if strings.TrimSpace(c.WebAuthn.RPID) == "" {
+			return errors.New("webauthn_rp_id is required in production")
+		}
+		if len(c.WebAuthn.RPOrigins) == 0 {
+			return errors.New("webauthn_rp_origins is required in production")
+		}
+	}
+	for _, origin := range c.WebAuthn.RPOrigins {
+		u, err := url.Parse(origin)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("invalid webauthn_rp_origins entry %q", origin)
+		}
+		if c.AppEnv == "production" && u.Scheme != "https" {
+			return fmt.Errorf("webauthn_rp_origins entry %q must use https in production", origin)
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return fmt.Errorf("invalid webauthn_rp_origins scheme in %q", origin)
+		}
+	}
+	return nil
+}
+
+func parseTrustedProxies(raw string) ([]netip.Prefix, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	out := make([]netip.Prefix, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" {
+			continue
+		}
+		if strings.Contains(item, "/") {
+			pfx, err := netip.ParsePrefix(item)
+			if err != nil {
+				return nil, fmt.Errorf("invalid CIDR %q: %w", item, err)
+			}
+			out = append(out, pfx.Masked())
+			continue
+		}
+		addr, err := netip.ParseAddr(item)
+		if err != nil {
+			return nil, fmt.Errorf("invalid IP %q: %w", item, err)
+		}
+		out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+	}
+	return out, nil
 }
 
 func getEnvDefault(key, fallback string) string {

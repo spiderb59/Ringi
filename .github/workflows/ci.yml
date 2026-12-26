@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  verify:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,15 +17,67 @@ jobs:
           go-version: "1.26.x"
           check-latest: true
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Run mechanical Go skill checks (gofmt, Go version sync, stored ctx)
         run: |
           test -z "$(gofmt -l .)"
           python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
           python3 .agents/skills/go-context/scripts/check_ctx.py .
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Check sqlc vet and generated code drift
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 vet
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+          git diff --exit-code internal/store/dbgen
+
+      - name: Check bilingual docs parity (docs/en vs docs/jp)
+        run: |
+          diff -u <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
+
+      # Keep golangci-lint version (v2.15.0) pinned in sync with Makefile `lint` target.
+      - name: golangci-lint (curated v2 ruleset)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.15.0
+          install-mode: goinstall
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+
+      # Vitest runs once in the `frontend` job; keep `test` focused on Go unit + testcontainers suites.
+      - name: Run Go unit and testcontainers endpoint suites
+        run: make test-endpoint
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Frontend token audit, typecheck, Vitest, OpenAPI drift, and build
         working-directory: web
@@ -38,27 +90,18 @@ jobs:
           npm test
           npm run build
 
-      - name: Check sqlc vet and generated code drift
-        run: |
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 vet
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
-          git diff --exit-code internal/store/dbgen
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Run unit tests, testcontainers endpoint suite, and govulncheck
-        run: |
-          go vet ./...
-          make test-unit
-          make test-endpoint
-          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-
-      - name: golangci-lint (curated v2 ruleset)
-        uses: golangci/golangci-lint-action@v7
+      - uses: actions/setup-node@v4
         with:
-          version: latest
+          node-version: "22"
 
-      - name: Check bilingual docs parity (docs/en vs docs/jp)
-        run: |
-          diff -u <(cd docs/en && find . -type f | sort) <(cd docs/jp && find . -type f | sort)
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
 
       - name: Install Playwright Chromium and run QA E2E smoke against ringi-qa stack
         run: |

@@ -1,0 +1,154 @@
+import { ref } from 'vue'
+import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import LoginView from '../views/LoginView.vue'
+import TwoFactorView from '../views/TwoFactorView.vue'
+import AccountSecurityView from '../views/AccountSecurityView.vue'
+import DepartmentsView from '../views/admin/DepartmentsView.vue'
+import DepartmentEditView from '../views/admin/DepartmentEditView.vue'
+import TierLabelsView from '../views/admin/TierLabelsView.vue'
+import UsersView from '../views/admin/UsersView.vue'
+import UserEditView from '../views/admin/UserEditView.vue'
+import RolesView from '../views/admin/RolesView.vue'
+import RoleEditView from '../views/admin/RoleEditView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
+
+function hasAnyPermission(perms: readonly string[] | undefined, required: readonly string[]): boolean {
+  if (!perms || required.length === 0) return false
+  return required.some((code) => perms.includes(code))
+}
+
+export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
+  const router = createRouter({
+    history,
+    routes: [
+      {
+        path: '/',
+        name: 'root',
+        redirect: '/account/security',
+      },
+      {
+        path: '/login',
+        name: 'login',
+        component: LoginView,
+        meta: { layout: 'auth' },
+      },
+      {
+        path: '/login/2fa',
+        name: 'two-factor',
+        component: TwoFactorView,
+        meta: { layout: 'auth' },
+      },
+      {
+        path: '/account/security',
+        name: 'account-security',
+        component: AccountSecurityView,
+      },
+      {
+        path: '/admin/departments',
+        name: 'admin-departments',
+        component: DepartmentsView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/departments/new',
+        name: 'admin-departments-new',
+        component: DepartmentEditView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/departments/tier-labels',
+        name: 'admin-departments-tier-labels',
+        component: TierLabelsView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/departments/:id/edit',
+        name: 'admin-departments-edit',
+        component: DepartmentEditView,
+        meta: { permissions: ['departments:manage'] },
+      },
+      {
+        path: '/admin/users',
+        name: 'admin-users',
+        component: UsersView,
+        meta: { permissions: ['users:manage', 'rbac:manage', 'users:manage_2fa'] },
+      },
+      {
+        path: '/admin/users/new',
+        name: 'admin-users-new',
+        component: UserEditView,
+        meta: { permissions: ['users:manage'] },
+      },
+      {
+        path: '/admin/users/:id/edit',
+        name: 'admin-users-edit',
+        component: UserEditView,
+        meta: { permissions: ['users:manage', 'rbac:manage', 'users:manage_2fa'] },
+      },
+      {
+        path: '/admin/roles',
+        name: 'admin-roles',
+        component: RolesView,
+        meta: { permissions: ['rbac:manage'] },
+      },
+      {
+        path: '/admin/roles/new',
+        name: 'admin-roles-new',
+        component: RoleEditView,
+        meta: { permissions: ['rbac:manage'] },
+      },
+      {
+        path: '/admin/roles/:id/edit',
+        name: 'admin-roles-edit',
+        component: RoleEditView,
+        meta: { permissions: ['rbac:manage'] },
+      },
+      {
+        path: '/:pathMatch(.*)*',
+        name: 'not-found',
+        component: NotFoundView,
+      },
+    ],
+  })
+
+  const routeTransitionCount = ref(0)
+
+  router.beforeEach(async (to) => {
+    const auth = useAuthStore()
+    if (!auth.initialized) {
+      await auth.bootstrap()
+    }
+
+    if (auth.phase === 'anonymous') {
+      if (to.name !== 'login') {
+        return { name: 'login' }
+      }
+      return true
+    }
+
+    if (auth.phase === 'preauth') {
+      if (to.name !== 'two-factor') {
+        return { name: 'two-factor' }
+      }
+      return true
+    }
+
+    // phase === 'authenticated': authenticated users never see login or 2FA screens.
+    if (to.name === 'login' || to.name === 'two-factor') {
+      return { name: 'account-security' }
+    }
+
+    const required = to.meta.permissions as readonly string[] | undefined
+    if (required && !hasAnyPermission(auth.user?.permissions, required)) {
+      return { name: 'account-security' }
+    }
+    return true
+  })
+
+  router.afterEach(() => {
+    routeTransitionCount.value += 1
+  })
+
+  return router
+}

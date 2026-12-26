@@ -35,8 +35,18 @@
 
   /* Layout & Radius */
   --size-container: 60rem;
+  --size-content-max: 80rem;
+  --size-sidebar: 15.5rem;
+  --size-menu-min: 11rem;
+  --size-form-max: 44rem;
+  --size-auth-card: 32rem;
+  --size-control-min-h: 2.75rem;
   --radius-sm: 4px;
   --radius-md: 6px;
+  --radius-lg: 8px;
+  --z-drawer: 40;
+  --z-modal: 60;
+  --z-toast: 80;
 }
 
 /* === LAYER 2: SEMANTIC TOKENS (Purpose Aliases) === */
@@ -44,6 +54,7 @@
   --color-bg-canvas: var(--primitive-paper);
   --color-bg-surface: var(--primitive-white);
   --color-bg-subtle: var(--primitive-sand);
+  --color-bg-overlay: rgba(28, 35, 33, 0.48);
 
   --color-text-primary: var(--primitive-ink);
   --color-text-accent: var(--primitive-pine);
@@ -51,9 +62,12 @@
   --color-text-on-accent: var(--primitive-white);
   --color-status-ok: var(--primitive-pine);
   --color-status-alert: var(--primitive-vermillion);
+  --color-border-alert: var(--primitive-vermillion);
 
   --color-border-default: var(--primitive-sand);
   --color-focus-ring: var(--primitive-pine);
+
+  --shadow-elevated: 0 10px 28px rgba(28, 35, 33, 0.16);
 
   --font-display: var(--primitive-font-display);
   --font-ui: var(--primitive-font-ui);

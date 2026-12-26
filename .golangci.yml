@@ -4,6 +4,7 @@ linters:
   enable:
     - bodyclose
     - contextcheck
+    - depguard
     - errcheck
     - errorlint
     - govet
@@ -13,3 +14,66 @@ linters:
     - sqlclosecheck
     - staticcheck
     - unused
+  settings:
+    depguard:
+      rules:
+        store_boundary:
+          files:
+            - "**/internal/store/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "store must not import httpapi; wire adapters only in cmd/ringi"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"
+        domain_boundary:
+          files:
+            - "**/internal/auth/**"
+            - "**/internal/org/**"
+          deny:
+            - pkg: "net/http"
+              desc: "domain packages (auth, org) must not import net/http"
+            - pkg: "net/http/**"
+              desc: "domain packages (auth, org) must not import net/http/*"
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "domain packages (auth, org) must not import httpapi"
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "domain packages (auth, org) must not import store"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "domain packages (auth, org) must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"
+        httpapi_boundary:
+          files:
+            - "**/internal/httpapi/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "httpapi must not import store; wire adapters only in cmd/ringi"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "httpapi must not import store/*; wire adapters only in cmd/ringi"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"
+        leaf_packages_boundary:
+          files:
+            - "**/internal/config/**"
+            - "**/internal/testgen/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "config and testgen must not import httpapi"
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "config and testgen must not import store"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "config and testgen must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"
+        reqid_boundary:
+          files:
+            - "**/internal/reqid/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "reqid must remain a stdlib-only leaf package and must not import httpapi"
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "reqid must remain a stdlib-only leaf package and must not import store"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "reqid must remain a stdlib-only leaf package and must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"

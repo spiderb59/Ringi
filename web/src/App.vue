@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import {
   BASE_DOCUMENT_TITLE,
   fetchSystemMeta,
   formatDocumentTitle,
   isQAEnvironment,
+  type Locale,
   type MetaResponse,
 } from './api/client'
+import AuthenticatedShell from './components/layout/AuthenticatedShell.vue'
+import CenteredAuthShell from './components/layout/CenteredAuthShell.vue'
+import ToastRegion from './components/ui/ToastRegion.vue'
+import { useAuthStore } from './stores/auth'
 
 const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 
 const meta = ref<MetaResponse | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+const signingOut = ref(false)
 
 const isQA = computed(() => isQAEnvironment(meta.value))
+const showAuthenticatedShell = computed(
+  () => auth.initialized && auth.isAuthenticated && route.meta.layout !== 'auth',
+)
 
 watchEffect(() => {
   if (typeof document !== 'undefined') {
@@ -22,8 +35,36 @@ watchEffect(() => {
   }
 })
 
-function toggleLocale() {
-  locale.value = locale.value === 'ja' ? 'en' : 'ja'
+watch(
+  () => auth.user?.locale,
+  (userLocale) => {
+    if (userLocale === 'ja' || userLocale === 'en') {
+      locale.value = userLocale
+    }
+  },
+  { immediate: true },
+)
+
+async function toggleLocale(): Promise<void> {
+  const nextLocale: Locale = locale.value === 'ja' ? 'en' : 'ja'
+  locale.value = nextLocale
+  if (auth.isAuthenticated) {
+    try {
+      await auth.updateLocale(nextLocale)
+    } catch {
+      // UI locale switches immediately even if preference persistence fails transiently.
+    }
+  }
+}
+
+async function handleSignOut(): Promise<void> {
+  signingOut.value = true
+  try {
+    await auth.signOut()
+    await router.push({ name: 'login' })
+  } finally {
+    signingOut.value = false
+  }
 }
 
 onMounted(async () => {
@@ -37,81 +78,42 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="isQA" class="qa-banner" role="region" aria-label="QA Environment" data-testid="qa-banner">
-    <span class="qa-banner-label">
-      <span aria-hidden="true">◆</span> QA ENVIRONMENT
-    </span>
+  <div
+    v-if="isQA"
+    class="qa-banner"
+    role="region"
+    aria-label="QA Environment"
+    data-testid="qa-banner"
+  >
+    <span class="qa-banner-label"> <span aria-hidden="true">◆</span> QA ENVIRONMENT </span>
     <span class="qa-banner-detail">{{ t('app.qaBannerNotice') }}</span>
   </div>
 
-  <main class="shell">
-    <header class="shell-header">
-      <div>
-        <h1 class="brand-title">{{ t('app.name') }}</h1>
-        <p class="brand-subtitle">{{ t('app.subtitle') }}</p>
-      </div>
-      <button type="button" class="locale-btn" @click="toggleLocale">
-        {{ t('app.localeLabel') }}: {{ locale.toUpperCase() }}
-      </button>
-    </header>
+  <AuthenticatedShell
+    v-if="showAuthenticatedShell"
+    :meta="meta"
+    :status="status"
+    :signing-out="signingOut"
+    @toggle-locale="toggleLocale"
+    @sign-out="handleSignOut"
+  >
+    <RouterView />
+  </AuthenticatedShell>
 
-    <section class="login-card" data-testid="login-shell">
-      <h2 class="login-heading">{{ t('login.heading') }}</h2>
-      <p class="login-desc">{{ t('login.description') }}</p>
-      <form class="login-form" @submit.prevent>
-        <label class="field-label">
-          <span>{{ t('login.emailLabel') }}</span>
-          <input type="email" name="email" autocomplete="username" class="field-input" disabled />
-        </label>
-        <label class="field-label">
-          <span>{{ t('login.passwordLabel') }}</span>
-          <input
-            type="password"
-            name="password"
-            autocomplete="current-password"
-            class="field-input"
-            disabled
-          />
-        </label>
-        <button type="submit" class="submit-btn" disabled>
-          {{ t('login.submitButton') }}
-        </button>
-      </form>
-    </section>
+  <CenteredAuthShell
+    v-else
+    :meta="meta"
+    :status="status"
+    :locale-code="locale.toUpperCase()"
+    @toggle-locale="toggleLocale"
+  >
+    <div v-if="!auth.initialized" class="boot-card" aria-live="polite" data-testid="auth-booting">
+      {{ t('app.bootLoading') }}
+    </div>
+    <RouterView v-else />
+  </CenteredAuthShell>
 
-    <section class="status-card" aria-live="polite">
-      <div class="status-row">
-        <span v-if="status === 'ready'" class="status-badge">
-          <span aria-hidden="true">●</span> {{ t('app.skeletonReady') }}
-        </span>
-        <span v-else-if="status === 'error'" class="status-badge status-badge-alert">
-          <span aria-hidden="true">▲</span> {{ t('app.skeletonOffline') }}
-        </span>
-        <span v-else class="status-badge">
-          <span aria-hidden="true">◌</span> {{ t('app.skeletonLoading') }}
-        </span>
-      </div>
-
-      <dl v-if="meta" class="meta-grid">
-        <div class="meta-item">
-          <dt>{{ t('app.productField') }}</dt>
-          <dd>{{ meta.product_name }}</dd>
-        </div>
-        <div class="meta-item">
-          <dt>{{ t('app.environmentField') }}</dt>
-          <dd>{{ meta.environment }}</dd>
-        </div>
-        <div class="meta-item">
-          <dt>{{ t('app.versionField') }}</dt>
-          <dd>{{ meta.version }}</dd>
-        </div>
-        <div class="meta-item">
-          <dt>{{ t('app.defaultLocaleField') }}</dt>
-          <dd>{{ meta.default_locale }}</dd>
-        </div>
-      </dl>
-    </section>
-  </main>
+  <ToastRegion />
 </template>
 
 <style scoped>
@@ -137,153 +139,12 @@ onMounted(async () => {
   font-family: var(--font-ui);
 }
 
-.shell {
-  max-width: var(--shell-max-width);
-  margin: 0 auto;
-  padding: var(--shell-padding-y) var(--shell-padding-x);
-}
-
-.shell-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--color-border-default);
-  padding-bottom: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.brand-title {
-  margin: 0;
-  font-family: var(--font-display);
-  color: var(--color-text-accent);
-  font-size: var(--font-size-2xl);
-}
-
-.brand-subtitle {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.locale-btn {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  background: var(--button-bg);
-  border: 1px solid var(--button-border);
-  color: var(--button-fg);
-  padding: var(--button-padding-y) var(--button-padding-x);
-  border-radius: var(--button-radius);
-  cursor: pointer;
-}
-
-.locale-btn:hover {
-  border-color: var(--button-hover-border);
-}
-
-.login-card {
+.boot-card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
-  margin-bottom: var(--space-6);
-}
-
-.login-heading {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--font-size-xl);
-  color: var(--color-text-primary);
-}
-
-.login-desc {
-  margin: 0 0 var(--space-4);
-  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-}
-
-.login-form {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.field-label {
-  display: grid;
-  gap: var(--space-1);
   font-size: var(--font-size-sm);
-  font-weight: 500;
-}
-
-.field-input {
-  font-family: var(--font-ui);
-  font-size: var(--font-size-base);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--input-radius);
-  padding: var(--input-padding-y) var(--input-padding-x);
-  color: var(--color-text-primary);
-}
-
-.submit-btn {
-  justify-self: start;
-  font-family: var(--font-ui);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  border: 1px solid var(--button-primary-bg);
-  padding: var(--button-padding-y) var(--button-padding-x);
-  border-radius: var(--button-radius);
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.status-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--card-radius);
-  padding: var(--card-padding);
-}
-
-.status-row {
-  display: flex;
-  align-items: center;
-}
-
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  background: var(--badge-bg);
-  color: var(--badge-fg);
-  padding: var(--badge-padding-y) var(--badge-padding-x);
-  border-radius: var(--badge-radius);
-  font-weight: 500;
-}
-
-.status-badge-alert {
-  color: var(--badge-alert-fg);
-}
-
-.meta-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--space-12), 1fr));
-  gap: var(--space-4);
-  margin: var(--space-6) 0 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-default);
-}
-
-.meta-item dt {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  margin-bottom: var(--space-1);
-}
-
-.meta-item dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-base);
 }
 </style>

@@ -13,18 +13,20 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 	"github.com/spiderb59/ringi/migrations"
 )
 
 var (
 	// ErrNotFound indicates a requested database record does not exist.
-	ErrNotFound = errors.New("not found")
+	ErrNotFound = auth.ErrNotFound
 	// ErrConflict indicates a unique constraint or concurrent state violation.
-	ErrConflict = errors.New("conflict")
+	ErrConflict = org.ErrConflict
 	// ErrInvalidReference indicates a foreign-key constraint violation.
-	ErrInvalidReference = errors.New("invalid reference")
+	ErrInvalidReference = org.ErrInvalidReference
 )
 
 // Store wraps a single pgxpool.Pool and sqlc Queries with domain error translation.
@@ -71,16 +73,19 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
 }
 
+// metaQueryTimeout bounds the system_meta lookup performed by GET /api/v1/meta.
+const metaQueryTimeout = 2 * time.Second
+
 // GetMeta reads the walking-skeleton product_name row from system_meta.
-func (s *Store) GetMeta(ctx context.Context) (httpapi.MetaInfo, error) {
-	qctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+func (s *Store) GetMeta(ctx context.Context) (config.MetaInfo, error) {
+	qctx, cancel := context.WithTimeout(ctx, metaQueryTimeout)
 	defer cancel()
 
 	productName, err := s.q.GetSystemMetaValue(qctx, "product_name")
 	if err != nil {
-		return httpapi.MetaInfo{}, fmt.Errorf("get system_meta product_name: %w", translateError(err))
+		return config.MetaInfo{}, fmt.Errorf("get system_meta product_name: %w", translateError(err))
 	}
-	return httpapi.MetaInfo{
+	return config.MetaInfo{
 		ProductName:   productName,
 		Version:       s.version,
 		DefaultLocale: "ja",

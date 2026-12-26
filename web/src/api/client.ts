@@ -1,9 +1,74 @@
-import type { paths } from './schema'
+import type { components, paths } from './schema'
 
 export type MetaResponse =
   paths['/api/v1/meta']['get']['responses']['200']['content']['application/json']
 
+export type AuthMethod = components['schemas']['AuthMethod']
+export type Locale = components['schemas']['Locale']
+export type DepartmentTier = components['schemas']['DepartmentTier']
+export type ErrorDetail = components['schemas']['ErrorDetail']
+export type ErrorResponse = components['schemas']['ErrorResponse']
+
+export type LoginRequest = components['schemas']['LoginRequest']
+export type LoginChallengeResponse = components['schemas']['LoginChallengeResponse']
+export type VerifyEmailOTPRequest = components['schemas']['VerifyEmailOTPRequest']
+export type ResendEmailOTPResponse = components['schemas']['ResendEmailOTPResponse']
+export type WebAuthnOptionsResponse = components['schemas']['WebAuthnOptionsResponse']
+export type WebAuthnAssertionRequest = components['schemas']['WebAuthnAssertionRequest']
+export type AuthCompleteResponse = components['schemas']['AuthCompleteResponse']
+export type AuthMeResponse = components['schemas']['AuthMeResponse']
+export type UpdatePreferencesRequest = components['schemas']['UpdatePreferencesRequest']
+export type UserPreferencesResponse = components['schemas']['UserPreferencesResponse']
+export type UpdatePasswordRequest = components['schemas']['UpdatePasswordRequest']
+export type PasskeyItem = components['schemas']['PasskeyItem']
+export type PasskeyListResponse = components['schemas']['PasskeyListResponse']
+export type PasskeyRegistrationFinishRequest =
+  components['schemas']['PasskeyRegistrationFinishRequest']
+export type UpdatePasskeyLabelRequest = components['schemas']['UpdatePasskeyLabelRequest']
+
+export type TierLabelEntry = components['schemas']['TierLabelEntry']
+export type TierLabelState = components['schemas']['TierLabelState']
+export type TierLabelsResponse = components['schemas']['TierLabelsResponse']
+export type UpdateTierLabelsRequest = components['schemas']['UpdateTierLabelsRequest']
+export type AdminDepartmentDetail = components['schemas']['AdminDepartmentDetail']
+export type AdminDepartmentListResponse = components['schemas']['AdminDepartmentListResponse']
+export type CreateDepartmentRequest = components['schemas']['CreateDepartmentRequest']
+export type UpdateDepartmentRequest = components['schemas']['UpdateDepartmentRequest']
+export type UserDirectoryItem = components['schemas']['UserDirectoryItem']
+export type UserDirectoryListResponse = components['schemas']['UserDirectoryListResponse']
+export type AdminUserDetail = components['schemas']['AdminUserDetail']
+export type AdminUserListResponse = components['schemas']['AdminUserListResponse']
+export type CreateUserRequest = components['schemas']['CreateUserRequest']
+export type UpdateUserRequest = components['schemas']['UpdateUserRequest']
+export type ReplaceUserRolesRequest = components['schemas']['ReplaceUserRolesRequest']
+export type RevokeCountResponse = components['schemas']['RevokeCountResponse']
+export type PermissionItem = components['schemas']['PermissionItem']
+export type PermissionListResponse = components['schemas']['PermissionListResponse']
+export type RoleDetail = components['schemas']['RoleDetail']
+export type RoleListResponse = components['schemas']['RoleListResponse']
+export type CreateRoleRequest = components['schemas']['CreateRoleRequest']
+export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest']
+
+export interface ListAdminUsersFilter {
+  department_id?: string
+  department_tier?: DepartmentTier
+  role?: string
+  is_active?: boolean
+  search?: string
+  sort?: 'email' | '-email' | 'name' | '-name'
+  limit?: number
+  offset?: number
+}
+
+export interface ListPageFilter {
+  search?: string
+  sort?: 'code' | '-code' | 'name' | '-name'
+  limit?: number
+  offset?: number
+}
+
 export const BASE_DOCUMENT_TITLE = 'Ringi — 稟議システム'
+export const CSRF_HEADER_NAME = 'X-CSRF-Token'
 
 export function isQAEnvironment(meta: MetaResponse | null | undefined): boolean {
   return meta?.environment === 'qa'
@@ -26,4 +91,333 @@ export async function fetchSystemMeta(fetchImpl: typeof fetch = fetch): Promise<
     throw new Error(`GET /api/v1/meta failed with status ${res.status}`)
   }
   return (await res.json()) as MetaResponse
+}
+
+export class ApiClientError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details: readonly ErrorDetail[]
+  readonly retryAfterSeconds: number | null
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: readonly ErrorDetail[] = [],
+    retryAfterSeconds: number | null = null,
+  ) {
+    super(message)
+    this.name = 'ApiClientError'
+    this.status = status
+    this.code = code
+    this.details = details
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+export interface ApiClientOptions {
+  fetchImpl?: typeof fetch
+  getCsrfToken?: () => string | null
+}
+
+function isMutatingMethod(method: string): boolean {
+  const upper = method.toUpperCase()
+  return upper === 'POST' || upper === 'PUT' || upper === 'PATCH' || upper === 'DELETE'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseRetryAfter(headerValue: string | null): number | null {
+  if (!headerValue) {
+    return null
+  }
+  const trimmed = headerValue.trim()
+  if (!/^\d+$/.test(trimmed)) {
+    return null
+  }
+  const parsed = Number.parseInt(trimmed, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+function parseErrorPayload(
+  status: number,
+  raw: unknown,
+  retryAfterSeconds: number | null = null,
+): ApiClientError {
+  if (isRecord(raw) && isRecord(raw.error)) {
+    const code = typeof raw.error.code === 'string' ? raw.error.code : `http_${status}`
+    const message =
+      typeof raw.error.message === 'string' ? raw.error.message : `Request failed (${status})`
+    const rawDetails = Array.isArray(raw.error.details) ? raw.error.details : []
+    const details: ErrorDetail[] = []
+    for (const item of rawDetails) {
+      if (isRecord(item) && typeof item.field === 'string' && typeof item.message === 'string') {
+        details.push({ field: item.field, message: item.message })
+      }
+    }
+    return new ApiClientError(status, code, message, details, retryAfterSeconds)
+  }
+  if (isRecord(raw) && typeof raw.detail === 'string') {
+    const code = typeof raw.type === 'string' ? raw.type : `http_${status}`
+    return new ApiClientError(status, code, raw.detail, [], retryAfterSeconds)
+  }
+  return new ApiClientError(
+    status,
+    `http_${status}`,
+    `Request failed with status ${status}`,
+    [],
+    retryAfterSeconds,
+  )
+}
+
+export function createApiClient(options: ApiClientOptions = {}) {
+  const getFetch = (): typeof fetch => options.fetchImpl ?? globalThis.fetch
+  const getCsrf = (): string | null => (options.getCsrfToken ? options.getCsrfToken() : null)
+
+  async function requestJson<TResponse>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<TResponse> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+    }
+    if (isMutatingMethod(method)) {
+      const token = getCsrf()
+      if (token && token.trim() !== '') {
+        headers[CSRF_HEADER_NAME] = token
+      }
+    }
+
+    const res = await getFetch()(path, {
+      method,
+      credentials: 'same-origin',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+
+    if (!res.ok) {
+      let parsed: unknown = null
+      try {
+        parsed = await res.json()
+      } catch {
+        parsed = null
+      }
+      throw parseErrorPayload(res.status, parsed, parseRetryAfter(res.headers.get('Retry-After')))
+    }
+
+    if (res.status === 204) {
+      return undefined as TResponse
+    }
+    return (await res.json()) as TResponse
+  }
+
+  return {
+    getMeta(): Promise<MetaResponse> {
+      return requestJson<MetaResponse>('GET', '/api/v1/meta')
+    },
+    login(payload: LoginRequest): Promise<LoginChallengeResponse> {
+      return requestJson<LoginChallengeResponse>('POST', '/api/v1/auth/login', payload)
+    },
+    verifyEmailOTP(payload: VerifyEmailOTPRequest): Promise<AuthCompleteResponse> {
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/email/verify', payload)
+    },
+    resendEmailOTP(): Promise<ResendEmailOTPResponse> {
+      return requestJson<ResendEmailOTPResponse>('POST', '/api/v1/auth/2fa/email/resend')
+    },
+    beginPasskeyLogin(): Promise<WebAuthnOptionsResponse> {
+      return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/2fa/passkey/begin')
+    },
+    finishPasskeyLogin(payload: WebAuthnAssertionRequest): Promise<AuthCompleteResponse> {
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/passkey/finish', payload)
+    },
+    getMe(): Promise<AuthMeResponse> {
+      return requestJson<AuthMeResponse>('GET', '/api/v1/auth/me')
+    },
+    logout(): Promise<void> {
+      return requestJson<void>('DELETE', '/api/v1/auth/session')
+    },
+    updatePreferences(payload: UpdatePreferencesRequest): Promise<UserPreferencesResponse> {
+      return requestJson<UserPreferencesResponse>('PUT', '/api/v1/auth/me/preferences', payload)
+    },
+    updatePassword(payload: UpdatePasswordRequest): Promise<void> {
+      return requestJson<void>('PUT', '/api/v1/auth/me/password', payload)
+    },
+    listMyPasskeys(): Promise<PasskeyListResponse> {
+      return requestJson<PasskeyListResponse>('GET', '/api/v1/auth/me/passkeys')
+    },
+    beginPasskeyRegistration(): Promise<WebAuthnOptionsResponse> {
+      return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/me/passkeys/begin')
+    },
+    finishPasskeyRegistration(payload: PasskeyRegistrationFinishRequest): Promise<PasskeyItem> {
+      return requestJson<PasskeyItem>('POST', '/api/v1/auth/me/passkeys/finish', payload)
+    },
+    updateMyPasskeyLabel(
+      passkeyId: string,
+      payload: UpdatePasskeyLabelRequest,
+    ): Promise<PasskeyItem> {
+      return requestJson<PasskeyItem>(
+        'PUT',
+        `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
+        payload,
+      )
+    },
+    deleteMyPasskey(passkeyId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/auth/me/passkeys/${encodeURIComponent(passkeyId)}`,
+      )
+    },
+    listAdminDepartments(filter: ListPageFilter = {}): Promise<AdminDepartmentListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<AdminDepartmentListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/departments?${qs}` : '/api/v1/admin/departments',
+      )
+    },
+    createDepartment(payload: CreateDepartmentRequest): Promise<AdminDepartmentDetail> {
+      return requestJson<AdminDepartmentDetail>('POST', '/api/v1/admin/departments', payload)
+    },
+    updateDepartment(
+      departmentId: string,
+      payload: UpdateDepartmentRequest,
+    ): Promise<AdminDepartmentDetail> {
+      return requestJson<AdminDepartmentDetail>(
+        'PUT',
+        `/api/v1/admin/departments/${encodeURIComponent(departmentId)}`,
+        payload,
+      )
+    },
+    deleteDepartment(departmentId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/admin/departments/${encodeURIComponent(departmentId)}`,
+      )
+    },
+    getTierLabels(): Promise<TierLabelsResponse> {
+      return requestJson<TierLabelsResponse>('GET', '/api/v1/tier-labels')
+    },
+    updateTierLabels(payload: UpdateTierLabelsRequest): Promise<TierLabelsResponse> {
+      return requestJson<TierLabelsResponse>('PUT', '/api/v1/admin/tier-labels', payload)
+    },
+    listUserDirectory(filter: ListPageFilter = {}): Promise<UserDirectoryListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<UserDirectoryListResponse>(
+        'GET',
+        qs ? `/api/v1/users/directory?${qs}` : '/api/v1/users/directory',
+      )
+    },
+    listAdminUsers(filter: ListAdminUsersFilter = {}): Promise<AdminUserListResponse> {
+      const params = new URLSearchParams()
+      if (filter.department_id) params.set('department_id', filter.department_id)
+      if (filter.department_tier) params.set('department_tier', filter.department_tier)
+      if (filter.role) params.set('role', filter.role)
+      if (filter.is_active !== undefined) params.set('is_active', String(filter.is_active))
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<AdminUserListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/users?${qs}` : '/api/v1/admin/users',
+      )
+    },
+    createAdminUser(payload: CreateUserRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>('POST', '/api/v1/admin/users', payload)
+    },
+    updateAdminUser(userId: string, payload: UpdateUserRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>(
+        'PUT',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}`,
+        payload,
+      )
+    },
+    deactivateAdminUser(userId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/admin/users/${encodeURIComponent(userId)}`)
+    },
+    replaceUserRoles(userId: string, payload: ReplaceUserRolesRequest): Promise<AdminUserDetail> {
+      return requestJson<AdminUserDetail>(
+        'PUT',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/roles`,
+        payload,
+      )
+    },
+    revokeUserSessions(userId: string): Promise<RevokeCountResponse> {
+      return requestJson<RevokeCountResponse>(
+        'DELETE',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/sessions`,
+      )
+    },
+    resetUserPasskeys(userId: string): Promise<RevokeCountResponse> {
+      return requestJson<RevokeCountResponse>(
+        'DELETE',
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/passkeys`,
+      )
+    },
+    listPermissions(): Promise<PermissionListResponse> {
+      return requestJson<PermissionListResponse>('GET', '/api/v1/admin/rbac/permissions')
+    },
+    listRoles(filter: ListPageFilter = {}): Promise<RoleListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<RoleListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/rbac/roles?${qs}` : '/api/v1/admin/rbac/roles',
+      )
+    },
+    createRole(payload: CreateRoleRequest): Promise<RoleDetail> {
+      return requestJson<RoleDetail>('POST', '/api/v1/admin/rbac/roles', payload)
+    },
+    updateRole(roleId: string, payload: UpdateRoleRequest): Promise<RoleDetail> {
+      return requestJson<RoleDetail>(
+        'PUT',
+        `/api/v1/admin/rbac/roles/${encodeURIComponent(roleId)}`,
+        payload,
+      )
+    },
+    deleteRole(roleId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/admin/rbac/roles/${encodeURIComponent(roleId)}`)
+    },
+  }
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>
+
+let csrfTokenGetter: () => string | null = () => null
+
+export function bindDefaultCsrfTokenGetter(getter: () => string | null): void {
+  csrfTokenGetter = getter
+}
+
+export const defaultApiClient: ApiClient = createApiClient({
+  getCsrfToken: () => csrfTokenGetter(),
+})
+
+let activeApiClient: ApiClient = defaultApiClient
+
+export function setActiveApiClient(client: ApiClient): void {
+  activeApiClient = client
+}
+
+export function getActiveApiClient(): ApiClient {
+  return activeApiClient
 }
