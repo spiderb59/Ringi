@@ -47,15 +47,20 @@ func TestService_Login(t *testing.T) {
 	}
 
 	seq := 0
-	svc := auth.NewService(auth.ServiceConfig{
+	svc, err := auth.NewService(auth.ServiceConfig{
 		Audit:             audits,
 		LoginUsers:        loginUsers,
 		OTPChallenges:     otpStore,
+		OTPAttempts:       otpStore,
+		Throttles:         stubThrottleStore{},
 		Mailer:            mailer,
 		Clock:             func() time.Time { return now },
 		NewID:             func() (string, error) { seq++; return fmt.Sprintf("id-%d", seq), nil },
 		Argon2DummyParams: &fastTestArgon,
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	// 1. Unknown email, wrong password, and inactive user all return ErrInvalidCredentials with distinct audit reasons.
 	for _, tc := range []struct {

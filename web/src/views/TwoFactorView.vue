@@ -4,12 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ApiClientError, type AuthMethod } from '../api/client'
 import { focusElement, useInitialFocus } from '../composables/useFocusManagement'
+import { useRetryCooldown } from '../composables/useRetryCooldown'
 import { WebAuthnCeremonyError, isWebAuthnSupported } from '../composables/useWebAuthn'
 import { useAuthStore } from '../stores/auth'
 
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
+const cooldown = useRetryCooldown()
 
 const canOfferPasskey = computed(() => {
   const methods = auth.preAuth?.availableMethods ?? ['email_otp']
@@ -66,7 +68,12 @@ async function handleVerifyOtp(): Promise<void> {
     await router.push({ name: 'account-security' })
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 429) {
-      errorKey.value = 'twoFactor.rateLimited'
+      if (err.retryAfterSeconds !== null) {
+        cooldown.start(err.retryAfterSeconds)
+        errorKey.value = 'twoFactor.rateLimitedSeconds'
+      } else {
+        errorKey.value = 'twoFactor.rateLimited'
+      }
     } else {
       errorKey.value = 'twoFactor.invalidOrExpiredCode'
     }
@@ -89,7 +96,12 @@ async function handleResendOtp(): Promise<void> {
       return
     }
     if (err instanceof ApiClientError && err.status === 429) {
-      errorKey.value = 'twoFactor.rateLimited'
+      if (err.retryAfterSeconds !== null) {
+        cooldown.start(err.retryAfterSeconds)
+        errorKey.value = 'twoFactor.rateLimitedSeconds'
+      } else {
+        errorKey.value = 'twoFactor.rateLimited'
+      }
     } else {
       errorKey.value = 'twoFactor.challengeExpired'
     }
@@ -179,7 +191,15 @@ async function handleBackToLogin(): Promise<void> {
       tabindex="-1"
       data-testid="two-factor-error"
     >
-      <p v-if="errorKey" class="alert-error">{{ t(errorKey) }}</p>
+      <p v-if="errorKey" class="alert-error">
+        {{
+          errorKey === 'twoFactor.rateLimitedSeconds' && cooldown.isCoolingDown.value
+            ? t(errorKey, { seconds: cooldown.remainingSeconds.value })
+            : errorKey === 'twoFactor.rateLimitedSeconds'
+              ? t('twoFactor.rateLimited')
+              : t(errorKey)
+        }}
+      </p>
     </div>
 
     <div aria-live="polite" data-testid="two-factor-notice">
@@ -217,7 +237,7 @@ async function handleBackToLogin(): Promise<void> {
         <button
           type="submit"
           class="primary-btn"
-          :disabled="isPending"
+          :disabled="isPending || cooldown.isCoolingDown.value"
           data-testid="verify-otp-submit"
         >
           {{ verifyingOtp ? t('twoFactor.verifyingOtpButton') : t('twoFactor.verifyOtpButton') }}
@@ -225,7 +245,7 @@ async function handleBackToLogin(): Promise<void> {
         <button
           type="button"
           class="secondary-btn"
-          :disabled="isPending"
+          :disabled="isPending || cooldown.isCoolingDown.value"
           data-testid="resend-otp-button"
           @click="handleResendOtp"
         >

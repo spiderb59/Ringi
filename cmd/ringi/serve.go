@@ -55,7 +55,7 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("sub web dist: %w", err)
 	}
 
-	authSvc := auth.NewService(auth.ServiceConfig{
+	authSvc, err := auth.NewService(auth.ServiceConfig{
 		Audit:             authStore,
 		LoginUsers:        authStore,
 		OTPChallenges:     authStore,
@@ -78,6 +78,9 @@ func runServe(cfg config.Config) error {
 		CSRFSecret:          []byte(cfg.SessionSecret),
 		Argon2MaxConcurrent: cfg.Argon2MaxConcurrent,
 	})
+	if err != nil {
+		return fmt.Errorf("init auth service: %w", err)
+	}
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)

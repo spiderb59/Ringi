@@ -100,6 +100,11 @@ WHERE user_id = $1
 ORDER BY created_at DESC
 LIMIT 1;
 
+-- name: GetAuthChallengeStateByID :one
+SELECT consumed_at, expires_at, attempts, max_attempts
+FROM auth_challenges
+WHERE id = $1;
+
 -- name: IncrementAuthChallengeAttempts :one
 UPDATE auth_challenges
 SET attempts = attempts + 1

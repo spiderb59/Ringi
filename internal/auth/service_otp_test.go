@@ -29,17 +29,21 @@ func TestService_VerifyAndResendEmailOTP(t *testing.T) {
 	}
 	mailer := &stubMailer{}
 	seq := 0
-	svc := auth.NewService(auth.ServiceConfig{
+	svc, err := auth.NewService(auth.ServiceConfig{
 		Audit:         audits,
 		LoginUsers:    &stubLoginUserStore{users: map[string]auth.UserRecord{"alice@ringi.local": {ID: "u-alice", Email: "alice@ringi.local", PasswordHash: pwHash, DisplayNameJA: "アリス", IsActive: true}}},
 		OTPChallenges: otpStore,
 		OTPAttempts:   otpStore,
+		Throttles:     stubThrottleStore{},
 		SessionIssuer: sessions,
 		Accounts:      accounts,
 		Mailer:        mailer,
 		Clock:         func() time.Time { return now },
 		NewID:         func() (string, error) { seq++; return fmt.Sprintf("id-%d", seq), nil },
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	loginRes, err := svc.Login(context.Background(), "alice@ringi.local", "CorrectHorseBatteryStaple!1")
 	if err != nil {
@@ -122,16 +126,20 @@ func TestService_VerifyEmailOTP_ReserveErrorFailsClosed(t *testing.T) {
 	sessions := &stubSessionStore{active: map[string]bool{"u-alice": true}}
 	mailer := &stubMailer{}
 	seq := 0
-	svc := auth.NewService(auth.ServiceConfig{
+	svc, err := auth.NewService(auth.ServiceConfig{
 		Audit:         audits,
 		LoginUsers:    &stubLoginUserStore{users: map[string]auth.UserRecord{"alice@ringi.local": {ID: "u-alice", Email: "alice@ringi.local", PasswordHash: pwHash, DisplayNameJA: "アリス", IsActive: true}}},
 		OTPChallenges: otpStore,
 		OTPAttempts:   failingOTPAttemptStore{err: dbErr},
+		Throttles:     stubThrottleStore{},
 		SessionIssuer: sessions,
 		Mailer:        mailer,
 		Clock:         func() time.Time { return now },
 		NewID:         func() (string, error) { seq++; return fmt.Sprintf("id-%d", seq), nil },
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	loginRes, err := svc.Login(context.Background(), "alice@ringi.local", "CorrectHorseBatteryStaple!1")
 	if err != nil {

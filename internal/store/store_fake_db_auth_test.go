@@ -184,6 +184,19 @@ func (db *fakeStoreDB) GetLatestActiveAuthChallengeForUser(_ context.Context, ar
 	return *best, nil
 }
 
+func (db *fakeStoreDB) GetAuthChallengeStateByID(_ context.Context, id pgtype.UUID) (dbgen.GetAuthChallengeStateByIDRow, error) {
+	ch, ok := db.challenges[id]
+	if !ok {
+		return dbgen.GetAuthChallengeStateByIDRow{}, pgx.ErrNoRows
+	}
+	return dbgen.GetAuthChallengeStateByIDRow{
+		ConsumedAt:  ch.ConsumedAt,
+		ExpiresAt:   ch.ExpiresAt,
+		Attempts:    ch.Attempts,
+		MaxAttempts: ch.MaxAttempts,
+	}, nil
+}
+
 func (db *fakeStoreDB) IncrementAuthChallengeAttempts(_ context.Context, id pgtype.UUID) (dbgen.IncrementAuthChallengeAttemptsRow, error) {
 	ch, ok := db.challenges[id]
 	if !ok || ch.ConsumedAt.Valid || !db.now.Before(ch.ExpiresAt.Time) || ch.Attempts >= ch.MaxAttempts {

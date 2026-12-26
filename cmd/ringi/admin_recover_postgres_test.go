@@ -157,4 +157,25 @@ func TestRecoverAdmin_ConfirmIdempotentAndAudit(t *testing.T) {
 	if res2.Reactivated || res2.AdminRoleAdded || !res2.AlreadyRecovered {
 		t.Fatalf("unexpected second recover result: %+v", res2)
 	}
+
+	// 4. An admin locked by 10 failed logins can log in immediately after recovery.
+	keyHash := auth.HashThrottleKey(auth.ThrottleScopeLoginEmail, userEmail)
+	pol := auth.DefaultThrottlePolicy()
+	now := time.Now().UTC()
+	for i := 1; i <= pol.MaxFailures; i++ {
+		if _, _, err := authStore.RecordThrottleFailure(ctx, auth.ThrottleScopeLoginEmail, keyHash, now, pol); err != nil {
+			t.Fatalf("RecordThrottleFailure(%d): %v", i, err)
+		}
+	}
+	locked, _, err := authStore.IsThrottled(ctx, auth.ThrottleScopeLoginEmail, keyHash, now)
+	if err != nil || !locked {
+		t.Fatalf("expected email locked after 10 failures: locked=%v err=%v", locked, err)
+	}
+	if _, err := recoverAdmin(ctx, userEmail, "yes", orgStore); err != nil {
+		t.Fatalf("recoverAdmin(unlock): %v", err)
+	}
+	lockedAfter, _, err := authStore.IsThrottled(ctx, auth.ThrottleScopeLoginEmail, keyHash, now)
+	if err != nil || lockedAfter {
+		t.Fatalf("expected login_email throttle cleared after recovery: locked=%v err=%v", lockedAfter, err)
+	}
 }

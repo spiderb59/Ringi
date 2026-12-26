@@ -81,6 +81,7 @@ type storeQueries interface {
 
 	CreateAuthChallenge(ctx context.Context, arg dbgen.CreateAuthChallengeParams) (dbgen.AuthChallenge, error)
 	GetAuthChallengeByTokenHash(ctx context.Context, tokenHash []byte) (dbgen.AuthChallenge, error)
+	GetAuthChallengeStateByID(ctx context.Context, id pgtype.UUID) (dbgen.GetAuthChallengeStateByIDRow, error)
 	GetLatestActiveAuthChallengeForUser(ctx context.Context, arg dbgen.GetLatestActiveAuthChallengeForUserParams) (dbgen.AuthChallenge, error)
 	IncrementAuthChallengeAttempts(ctx context.Context, id pgtype.UUID) (dbgen.IncrementAuthChallengeAttemptsRow, error)
 	RotateEmailOTPChallenge(ctx context.Context, arg dbgen.RotateEmailOTPChallengeParams) (dbgen.RotateEmailOTPChallengeRow, error)

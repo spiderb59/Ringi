@@ -39,6 +39,20 @@ func (s *stubLoginUserStore) GetAuthUserByEmail(_ context.Context, email string)
 	return u, nil
 }
 
+type stubThrottleStore struct{}
+
+func (stubThrottleStore) IsThrottled(context.Context, auth.ThrottleScope, []byte, time.Time) (bool, *time.Time, error) {
+	return false, nil, nil
+}
+
+func (stubThrottleStore) RecordThrottleFailure(context.Context, auth.ThrottleScope, []byte, time.Time, auth.ThrottlePolicy) (int, *time.Time, error) {
+	return 1, nil, nil
+}
+
+func (stubThrottleStore) ResetThrottle(context.Context, auth.ThrottleScope, []byte) error {
+	return nil
+}
+
 type stubOTPStore struct {
 	challenges map[string]auth.Challenge
 	audits     *stubAuditRecorder

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -36,7 +37,7 @@ func (r loginReq) Validate() error {
 		return &ValidationError{Field: "password", Message: "password is required"}
 	}
 	if utf8.RuneCountInString(r.Password) > auth.MaxPasswordRunes {
-		return &ValidationError{Field: "password", Message: "password must be at most 256 characters"}
+		return &ValidationError{Field: "password", Message: fmt.Sprintf("password must be at most %d characters", auth.MaxPasswordRunes)}
 	}
 	return nil
 }

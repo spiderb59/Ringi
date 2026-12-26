@@ -42,16 +42,21 @@ func TestService_AuthenticateSessionAndChangePassword(t *testing.T) {
 		},
 	}
 	audits := &stubAuditRecorder{}
-	svc := auth.NewService(auth.ServiceConfig{
-		Audit:      audits,
-		LoginUsers: &stubLoginUserStore{users: map[string]auth.UserRecord{"u1@ringi.local": {ID: "u-1", Email: "u1@ringi.local", PasswordHash: pwHash, IsActive: true}}},
-		Sessions:   sessions,
-		Accounts:   accounts,
-		Clock:      func() time.Time { return now },
+	svc, err := auth.NewService(auth.ServiceConfig{
+		Audit:       audits,
+		LoginUsers:  &stubLoginUserStore{users: map[string]auth.UserRecord{"u1@ringi.local": {ID: "u-1", Email: "u1@ringi.local", PasswordHash: pwHash, IsActive: true}}},
+		OTPAttempts: &stubOTPStore{},
+		Throttles:   stubThrottleStore{},
+		Sessions:    sessions,
+		Accounts:    accounts,
+		Clock:       func() time.Time { return now },
 		HashPassword: func(pw string) (string, error) {
 			return auth.HashPasswordWithParams(pw, fastTestArgon)
 		},
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	// Pre-auth token rejected when presented to AuthenticateSession.
 	if _, err := svc.AuthenticateSession(context.Background(), "r2fa_spoofedtoken"); !errors.Is(err, auth.ErrUnauthenticated) {

@@ -337,7 +337,16 @@ async function onUpdatePassword(): Promise<void> {
         data-testid="password-error"
       >
         <p v-if="sec.passwordErrorKey.value" class="alert-error">
-          {{ t(sec.passwordErrorKey.value) }}
+          {{
+            sec.passwordErrorKey.value === 'security.passwordRateLimitedSeconds' &&
+            sec.passwordCooldown.isCoolingDown.value
+              ? t(sec.passwordErrorKey.value, {
+                  seconds: sec.passwordCooldown.remainingSeconds.value,
+                })
+              : sec.passwordErrorKey.value === 'security.passwordRateLimitedSeconds'
+                ? t('security.passwordRateLimited')
+                : t(sec.passwordErrorKey.value)
+          }}
         </p>
       </div>
 
@@ -402,7 +411,7 @@ async function onUpdatePassword(): Promise<void> {
           <button
             type="submit"
             class="primary-btn"
-            :disabled="sec.updatingPassword.value"
+            :disabled="sec.updatingPassword.value || sec.passwordCooldown.isCoolingDown.value"
             data-testid="update-password-button"
           >
             {{

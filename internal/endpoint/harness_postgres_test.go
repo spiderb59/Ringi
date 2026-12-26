@@ -117,7 +117,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 	}
 
 	mailer := &capturingOTPMailer{}
-	authSvc := auth.NewService(auth.ServiceConfig{
+	authSvc, err := auth.NewService(auth.ServiceConfig{
 		Audit:             authStore,
 		LoginUsers:        authStore,
 		OTPChallenges:     authStore,
@@ -134,6 +134,9 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		Clock:             clock.Now,
 		CSRFSecret:        []byte("endpoint-test-csrf-hmac-secret-32b"),
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
 
 	reg := testgen.NewRegistry()

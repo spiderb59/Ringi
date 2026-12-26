@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -269,5 +270,104 @@ func TestRateLimiter_TrustedProxiesIgnoresUntrustedXFF(t *testing.T) {
 	}
 	if got := hit("10.0.0.5:1234", "203.0.113.71, 10.0.0.6"); got != http.StatusUnauthorized {
 		t.Fatalf("trusted client 2 = %d, want 401", got)
+	}
+}
+
+func TestRateLimiter_IPv6NormalizedTo64AndIPv4MappedUnchanged(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	rl := httpapi.NewRateLimiter(httpapi.RateLimitConfig{
+		Enabled:        true,
+		AuthPerMinute:  6,
+		AuthBurst:      1,
+		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+		Clock:          func() time.Time { return now },
+	})
+	srv := httpapi.NewServer(fakeMetaStore{}, nil, httpapi.Config{
+		RateLimiter: rl,
+		Handler:     httpapi.NewHandler(httpapi.HandlerDeps{Login: stubLoginAlwaysInvalid{}}),
+	})
+
+	hit := func(remoteAddr, xff string) int {
+		body, _ := json.Marshal(map[string]string{"email": "a@b.local", "password": "SomePassword123!"})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = remoteAddr
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	// Two direct IPv6 addresses in the same /64 share one bucket.
+	if got := hit("[2001:db8:1:2::1]:1234", ""); got != http.StatusUnauthorized {
+		t.Fatalf("ipv6 /64 first = %d, want 401", got)
+	}
+	if got := hit("[2001:db8:1:2::beef]:1234", ""); got != http.StatusTooManyRequests {
+		t.Fatalf("ipv6 same /64 second = %d, want 429", got)
+	}
+	// Different /64 gets its own bucket.
+	if got := hit("[2001:db8:1:3::1]:1234", ""); got != http.StatusUnauthorized {
+		t.Fatalf("ipv6 different /64 = %d, want 401", got)
+	}
+
+	// Trusted proxy X-Forwarded-For IPv6 addresses in same /64 share one bucket.
+	if got := hit("10.0.0.5:1234", "2001:db8:9:a::10"); got != http.StatusUnauthorized {
+		t.Fatalf("xff ipv6 first = %d, want 401", got)
+	}
+	if got := hit("10.0.0.5:1234", "2001:db8:9:a::20"); got != http.StatusTooManyRequests {
+		t.Fatalf("xff ipv6 same /64 = %d, want 429", got)
+	}
+
+	// IPv4-mapped IPv6 shares the IPv4 bucket unchanged (not /64-collapsed across IPv4s).
+	if got := hit("[::ffff:203.0.113.80]:1234", ""); got != http.StatusUnauthorized {
+		t.Fatalf("ipv4-mapped first = %d, want 401", got)
+	}
+	if got := hit("203.0.113.80:1234", ""); got != http.StatusTooManyRequests {
+		t.Fatalf("plain ipv4 same addr = %d, want 429", got)
+	}
+	if got := hit("[::ffff:203.0.113.81]:1234", ""); got != http.StatusUnauthorized {
+		t.Fatalf("ipv4-mapped different ipv4 = %d, want 401", got)
+	}
+}
+
+func TestRateLimiter_RouteCoverage(t *testing.T) {
+	t.Parallel()
+
+	rl := httpapi.NewRateLimiter(httpapi.RateLimitConfig{Enabled: true})
+	// One non-nil field per route group causes NewServer to register every /api/v1 route.
+	srv := httpapi.NewServer(fakeMetaStore{}, nil, httpapi.Config{
+		TestdataEnabled: true,
+		DevTools:        &fakeDevToolsService{},
+		RateLimiter:     rl,
+		Handler: httpapi.NewHandler(httpapi.HandlerDeps{
+			Login:       stubLoginAlwaysInvalid{},
+			ActiveDepts: &stubActiveDeptLister{},
+		}),
+	})
+
+	exempt := map[string]bool{}
+	checked := 0
+	for _, r := range srv.Router().Routes() {
+		if !strings.HasPrefix(r.Path, "/api/v1/") {
+			continue
+		}
+		if r.Method == "echo_route_not_found" {
+			continue
+		}
+		key := r.Method + " " + r.Path
+		if exempt[key] {
+			continue
+		}
+		checked++
+		if _, ok := rl.RouteTier(r.Method, r.Path); !ok {
+			t.Errorf("route %s has no rate-limit tier and is not on the exempt list", key)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("expected to check at least one /api/v1 route")
 	}
 }

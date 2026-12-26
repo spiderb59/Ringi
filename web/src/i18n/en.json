@@ -63,6 +63,7 @@
     "validationRequired": "Enter both your email address and password.",
     "invalidCredentials": "The email address or password is incorrect, or sign-in is unavailable for this account.",
     "rateLimited": "Too many sign-in attempts. Please wait a moment before trying again.",
+    "rateLimitedSeconds": "Too many sign-in attempts. Try again in {seconds} seconds.",
     "genericError": "Unable to complete sign-in right now. Please try again."
   },
   "twoFactor": {
@@ -86,6 +87,7 @@
     "invalidOtpFormat": "Enter a 6-digit numeric verification code.",
     "invalidOrExpiredCode": "The verification code is invalid or expired. Please try again.",
     "rateLimited": "Too many verification attempts or resends. Please wait before trying again.",
+    "rateLimitedSeconds": "Too many verification attempts or resends. Try again in {seconds} seconds.",
     "challengeExpired": "Your verification challenge expired. Please sign in again.",
     "passkeyCancelled": "Passkey verification was cancelled. Try again or switch to your email verification code.",
     "passkeyFailed": "Passkey verification could not be completed. Try again or use your email verification code."
@@ -145,7 +147,9 @@
     "passwordMismatch": "New password and confirmation do not match.",
     "passwordCurrentRequired": "Enter your current password.",
     "passwordUpdatedNotice": "Password updated and other active sessions revoked.",
-    "passwordUpdateError": "Unable to update password. Check your current password and try again."
+    "passwordUpdateError": "Unable to update password. Check your current password and try again.",
+    "passwordRateLimited": "Too many password change attempts. Please wait before trying again.",
+    "passwordRateLimitedSeconds": "Too many password change attempts. Try again in {seconds} seconds."
   },
   "admin": {
     "loading": "Loading…",

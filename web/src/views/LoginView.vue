@@ -4,11 +4,13 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ApiClientError } from '../api/client'
 import { focusElement, useInitialFocus } from '../composables/useFocusManagement'
+import { useRetryCooldown } from '../composables/useRetryCooldown'
 import { useAuthStore } from '../stores/auth'
 
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
+const cooldown = useRetryCooldown()
 
 const email = ref('')
 const password = ref('')
@@ -37,8 +39,14 @@ async function handleSubmit(): Promise<void> {
     await router.push({ name: 'two-factor' })
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 429) {
-      errorKey.value = 'login.rateLimited'
-      rateLimited.value = true
+      if (err.retryAfterSeconds !== null) {
+        cooldown.start(err.retryAfterSeconds)
+        errorKey.value = 'login.rateLimitedSeconds'
+        rateLimited.value = false
+      } else {
+        errorKey.value = 'login.rateLimited'
+        rateLimited.value = true
+      }
     } else if (err instanceof ApiClientError && (err.status === 401 || err.status === 422)) {
       errorKey.value = 'login.invalidCredentials'
     } else {
@@ -64,7 +72,15 @@ async function handleSubmit(): Promise<void> {
       tabindex="-1"
       data-testid="login-error"
     >
-      <p v-if="errorKey" class="alert-error">{{ t(errorKey) }}</p>
+      <p v-if="errorKey" class="alert-error">
+        {{
+          errorKey === 'login.rateLimitedSeconds' && cooldown.isCoolingDown.value
+            ? t(errorKey, { seconds: cooldown.remainingSeconds.value })
+            : errorKey === 'login.rateLimitedSeconds'
+              ? t('login.rateLimited')
+              : t(errorKey)
+        }}
+      </p>
     </div>
 
     <form class="stack-form" novalidate @submit.prevent="handleSubmit">
@@ -103,7 +119,7 @@ async function handleSubmit(): Promise<void> {
         <button
           type="submit"
           class="primary-btn"
-          :disabled="submitting || rateLimited"
+          :disabled="submitting || rateLimited || cooldown.isCoolingDown.value"
           data-testid="login-submit"
         >
           {{ submitting ? t('login.submittingButton') : t('login.submitButton') }}

@@ -43,10 +43,40 @@ func TestLoginThrottle_LockoutUnknownEmailParityAndReset(t *testing.T) {
 		}
 	}
 
-	// 11th attempt with the CORRECT password while locked must still return 429!
-	lockedKnown := doLogin(knownEmail, correctPass)
-	if lockedKnown.Code != http.StatusTooManyRequests {
-		t.Fatalf("locked known correct password status = %d, want 429 (body=%s)", lockedKnown.Code, lockedKnown.Body.String())
+	// 20 additional attempts against the locked email must ALL return 429 and write ZERO extra audit events.
+	var lockedKnown *httptest.ResponseRecorder
+	for i := 1; i <= 20; i++ {
+		pw := wrongPass
+		if i == 1 {
+			pw = correctPass
+		}
+		lockedKnown = doLogin(knownEmail, pw)
+		if lockedKnown.Code != http.StatusTooManyRequests {
+			t.Fatalf("locked known attempt %d status = %d, want 429 (body=%s)", i, lockedKnown.Code, lockedKnown.Body.String())
+		}
+	}
+
+	// Verify exactly ONE auth.login_throttled audit row was written for knownEmail's lock (and zero PII/secrets).
+	rowsBeforeUnknown, err := s.pool.Query(ctx, `SELECT metadata::text FROM audit_events WHERE event_type = 'auth.login_throttled'`)
+	if err != nil {
+		t.Fatalf("query auth.login_throttled audit_events (known): %v", err)
+	}
+	knownAuditCount := 0
+	for rowsBeforeUnknown.Next() {
+		var meta string
+		if err := rowsBeforeUnknown.Scan(&meta); err != nil {
+			rowsBeforeUnknown.Close()
+			t.Fatalf("scan metadata: %v", err)
+		}
+		knownAuditCount++
+		if strings.Contains(meta, knownEmail) || strings.Contains(meta, wrongPass) || strings.Contains(meta, correctPass) {
+			rowsBeforeUnknown.Close()
+			t.Fatalf("auth.login_throttled metadata leaked PII/secret: %s", meta)
+		}
+	}
+	rowsBeforeUnknown.Close()
+	if knownAuditCount != 1 {
+		t.Fatalf("expected exactly 1 auth.login_throttled event after 20 attempts on locked email, got %d", knownAuditCount)
 	}
 
 	// Unknown email behaves identically after 10 failures.
@@ -64,7 +94,7 @@ func TestLoginThrottle_LockoutUnknownEmailParityAndReset(t *testing.T) {
 		t.Fatalf("429 body mismatch known vs unknown: %q vs %q", lockedKnown.Body.String(), lockedUnknown.Body.String())
 	}
 
-	// Verify audit_events rows for auth.login_throttled contain NO email or password strings.
+	// Total audit rows must be exactly 2 (1 for knownEmail lock start + 1 for unknownEmail lock start).
 	rows, err := s.pool.Query(ctx, `SELECT metadata::text FROM audit_events WHERE event_type = 'auth.login_throttled'`)
 	if err != nil {
 		t.Fatalf("query auth.login_throttled audit_events: %v", err)
@@ -81,8 +111,8 @@ func TestLoginThrottle_LockoutUnknownEmailParityAndReset(t *testing.T) {
 			t.Fatalf("auth.login_throttled metadata leaked PII/secret: %s", meta)
 		}
 	}
-	if auditCount == 0 {
-		t.Fatal("expected at least one auth.login_throttled audit row")
+	if auditCount != 2 {
+		t.Fatalf("expected exactly 2 auth.login_throttled audit rows (1 per lock), got %d", auditCount)
 	}
 
 	// Advancing past 15m lock window allows valid login and resets failures.

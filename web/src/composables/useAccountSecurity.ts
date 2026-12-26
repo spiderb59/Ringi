@@ -11,6 +11,7 @@ import {
   runBrowserPasskeyRegistration,
 } from './useWebAuthn'
 import { useAuthStore } from '../stores/auth'
+import { useRetryCooldown } from './useRetryCooldown'
 
 export type PasskeyRegistrationRunner = (
   optionsWrapper: Record<string, unknown>,
@@ -27,6 +28,7 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
   const registrationRunner = options.registrationRunner ?? runBrowserPasskeyRegistration
   const checkSupport = options.checkWebAuthnSupport ?? isWebAuthnSupported
   const auth = useAuthStore()
+  const passwordCooldown = useRetryCooldown()
 
   const passkeys = ref<PasskeyItem[]>([])
   const listStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -220,8 +222,17 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
       confirmPassword.value = ''
       passwordNoticeKey.value = 'security.passwordUpdatedNotice'
       return true
-    } catch {
-      passwordErrorKey.value = 'security.passwordUpdateError'
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 429) {
+        if (err.retryAfterSeconds !== null) {
+          passwordCooldown.start(err.retryAfterSeconds)
+          passwordErrorKey.value = 'security.passwordRateLimitedSeconds'
+        } else {
+          passwordErrorKey.value = 'security.passwordRateLimited'
+        }
+      } else {
+        passwordErrorKey.value = 'security.passwordUpdateError'
+      }
       return false
     } finally {
       updatingPassword.value = false
@@ -247,6 +258,7 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
     updatingPassword,
     passwordNoticeKey,
     passwordErrorKey,
+    passwordCooldown,
     loadPasskeys,
     registerPasskey,
     beginRename,

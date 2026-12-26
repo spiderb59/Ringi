@@ -61,24 +61,22 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, in VerifyEmailOTPInput) (S
 
 	// Reserve an attempt slot atomically BEFORE comparing the code so parallel guesses cannot
 	// race past MaxAttempts. Any store error fails closed.
-	if s.otpAttempts != nil {
-		attempts, maxAttempts, rErr := s.otpAttempts.ReserveOTPAttempt(ctx, ch.ID)
-		if rErr != nil {
-			s.recordAuditBestEffort(ctx, AuditEntry{
-				ActorID:    ch.UserID,
-				EventType:  "auth.2fa_failed",
-				EntityType: "auth_challenge",
-				EntityID:   ch.ID,
-				Metadata: map[string]any{
-					"method": string(MethodEmailOTP),
-					"reason": rErr.Error(),
-				},
-			})
-			return SessionIssued{}, rErr
-		}
-		ch.Attempts = attempts - 1
-		ch.MaxAttempts = maxAttempts
+	attempts, maxAttempts, rErr := s.otpAttempts.ReserveOTPAttempt(ctx, ch.ID)
+	if rErr != nil {
+		s.recordAuditBestEffort(ctx, AuditEntry{
+			ActorID:    ch.UserID,
+			EventType:  "auth.2fa_failed",
+			EntityType: "auth_challenge",
+			EntityID:   ch.ID,
+			Metadata: map[string]any{
+				"method": string(MethodEmailOTP),
+				"reason": rErr.Error(),
+			},
+		})
+		return SessionIssued{}, rErr
 	}
+	ch.Attempts = attempts - 1
+	ch.MaxAttempts = maxAttempts
 
 	verifiedCh, vErr := VerifyEmailOTP(ch, in.Code, now)
 	if vErr != nil {

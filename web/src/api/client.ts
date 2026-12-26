@@ -97,13 +97,21 @@ export class ApiClientError extends Error {
   readonly status: number
   readonly code: string
   readonly details: readonly ErrorDetail[]
+  readonly retryAfterSeconds: number | null
 
-  constructor(status: number, code: string, message: string, details: readonly ErrorDetail[] = []) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: readonly ErrorDetail[] = [],
+    retryAfterSeconds: number | null = null,
+  ) {
     super(message)
     this.name = 'ApiClientError'
     this.status = status
     this.code = code
     this.details = details
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -121,7 +129,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseErrorPayload(status: number, raw: unknown): ApiClientError {
+function parseRetryAfter(headerValue: string | null): number | null {
+  if (!headerValue) {
+    return null
+  }
+  const trimmed = headerValue.trim()
+  if (!/^\d+$/.test(trimmed)) {
+    return null
+  }
+  const parsed = Number.parseInt(trimmed, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+function parseErrorPayload(
+  status: number,
+  raw: unknown,
+  retryAfterSeconds: number | null = null,
+): ApiClientError {
   if (isRecord(raw) && isRecord(raw.error)) {
     const code = typeof raw.error.code === 'string' ? raw.error.code : `http_${status}`
     const message =
@@ -133,13 +157,19 @@ function parseErrorPayload(status: number, raw: unknown): ApiClientError {
         details.push({ field: item.field, message: item.message })
       }
     }
-    return new ApiClientError(status, code, message, details)
+    return new ApiClientError(status, code, message, details, retryAfterSeconds)
   }
   if (isRecord(raw) && typeof raw.detail === 'string') {
     const code = typeof raw.type === 'string' ? raw.type : `http_${status}`
-    return new ApiClientError(status, code, raw.detail)
+    return new ApiClientError(status, code, raw.detail, [], retryAfterSeconds)
   }
-  return new ApiClientError(status, `http_${status}`, `Request failed with status ${status}`)
+  return new ApiClientError(
+    status,
+    `http_${status}`,
+    `Request failed with status ${status}`,
+    [],
+    retryAfterSeconds,
+  )
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
@@ -178,7 +208,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       } catch {
         parsed = null
       }
-      throw parseErrorPayload(res.status, parsed)
+      throw parseErrorPayload(res.status, parsed, parseRetryAfter(res.headers.get('Retry-After')))
     }
 
     if (res.status === 204) {

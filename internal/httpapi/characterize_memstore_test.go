@@ -202,6 +202,18 @@ func (h *characterizeMemStore) ReserveOTPAttempt(_ context.Context, challengeID 
 	return ch.Attempts, ch.MaxAttempts, nil
 }
 
+func (h *characterizeMemStore) IsThrottled(context.Context, auth.ThrottleScope, []byte, time.Time) (bool, *time.Time, error) {
+	return false, nil, nil
+}
+
+func (h *characterizeMemStore) RecordThrottleFailure(context.Context, auth.ThrottleScope, []byte, time.Time, auth.ThrottlePolicy) (int, *time.Time, error) {
+	return 1, nil, nil
+}
+
+func (h *characterizeMemStore) ResetThrottle(context.Context, auth.ThrottleScope, []byte) error {
+	return nil
+}
+
 func (h *characterizeMemStore) SaveRotatedEmailOTPChallenge(_ context.Context, ch auth.Challenge) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

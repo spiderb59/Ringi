@@ -392,6 +392,31 @@ func (q *Queries) GetAuthChallengeByTokenHash(ctx context.Context, tokenHash []b
 	return i, err
 }
 
+const getAuthChallengeStateByID = `-- name: GetAuthChallengeStateByID :one
+SELECT consumed_at, expires_at, attempts, max_attempts
+FROM auth_challenges
+WHERE id = $1
+`
+
+type GetAuthChallengeStateByIDRow struct {
+	ConsumedAt  pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+	Attempts    int32
+	MaxAttempts int32
+}
+
+func (q *Queries) GetAuthChallengeStateByID(ctx context.Context, id pgtype.UUID) (GetAuthChallengeStateByIDRow, error) {
+	row := q.db.QueryRow(ctx, getAuthChallengeStateByID, id)
+	var i GetAuthChallengeStateByIDRow
+	err := row.Scan(
+		&i.ConsumedAt,
+		&i.ExpiresAt,
+		&i.Attempts,
+		&i.MaxAttempts,
+	)
+	return i, err
+}
+
 const getAuthThrottle = `-- name: GetAuthThrottle :one
 SELECT scope, key_hash, failures, window_start, locked_until
 FROM auth_throttles

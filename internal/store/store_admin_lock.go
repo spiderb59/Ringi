@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
@@ -88,6 +88,13 @@ func (s *OrgStore) RecoverAdmin(ctx context.Context, email string) (RecoverAdmin
 			res.AdminRoleAdded = true
 		}
 
+		if err := q.ResetAuthThrottle(ctx, dbgen.ResetAuthThrottleParams{
+			Scope:   string(auth.ThrottleScopeLoginEmail),
+			KeyHash: auth.HashThrottleKey(auth.ThrottleScopeLoginEmail, u.Email),
+		}); err != nil {
+			return err
+		}
+
 		res.AlreadyRecovered = !res.Reactivated && !res.AdminRoleAdded
 		return insertAuditEntry(ctx, q, AuditEntry{
 			ActorID:      "", // system actor
@@ -107,6 +114,3 @@ func (s *OrgStore) RecoverAdmin(ctx context.Context, email string) (RecoverAdmin
 	}
 	return res, nil
 }
-
-// Keep import check explicit if needed elsewhere.
-var _ = org.PermRBACManage

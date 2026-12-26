@@ -63,6 +63,7 @@
     "validationRequired": "メールアドレスとパスワードを入力してください。",
     "invalidCredentials": "メールアドレスまたはパスワードが正しくないか、現在サインインできません。",
     "rateLimited": "サインイン試行回数が上限に達しました。しばらく待ってから再度お試しください。",
+    "rateLimitedSeconds": "サインイン試行回数が上限に達しました。{seconds}秒後に再度お試しください。",
     "genericError": "サインイン処理を完了できませんでした。時間をおいて再度お試しください。"
   },
   "twoFactor": {
@@ -86,6 +87,7 @@
     "invalidOtpFormat": "6桁の半角数字を入力してください。",
     "invalidOrExpiredCode": "確認コードが無効か有効期限切れです。再度お試しください。",
     "rateLimited": "試行回数または再送信の上限に達しました。しばらく待ってから再度お試しください。",
+    "rateLimitedSeconds": "試行回数または再送信の上限に達しました。{seconds}秒後に再度お試しください。",
     "challengeExpired": "認証セッションの有効期限が切れました。最初からサインインしてください。",
     "passkeyCancelled": "パスキー認証がキャンセルされました。再度お試しになるか、メール認証コードをご利用ください。",
     "passkeyFailed": "パスキー認証を完了できませんでした。メール認証コードをご利用いただくか、再度お試しください。"
@@ -145,7 +147,9 @@
     "passwordMismatch": "新しいパスワードと確認用パスワードが一致しません。",
     "passwordCurrentRequired": "現在のパスワードを入力してください。",
     "passwordUpdatedNotice": "パスワードを更新しました（他の端末のセッションは失効しました）。",
-    "passwordUpdateError": "パスワードを更新できませんでした。現在のパスワードをご確認のうえ再度お試しください。"
+    "passwordUpdateError": "パスワードを更新できませんでした。現在のパスワードをご確認のうえ再度お試しください。",
+    "passwordRateLimited": "パスワード変更の試行回数が上限に達しました。しばらく待ってから再度お試しください。",
+    "passwordRateLimitedSeconds": "パスワード変更の試行回数が上限に達しました。{seconds}秒後に再度お試しください。"
   },
   "admin": {
     "loading": "読み込み中…",

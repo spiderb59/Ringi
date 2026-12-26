@@ -40,10 +40,12 @@ func TestService_PasskeyCeremoniesAndFallback(t *testing.T) {
 		},
 	}
 	seq := 0
-	svc := auth.NewService(auth.ServiceConfig{
+	svc, err := auth.NewService(auth.ServiceConfig{
 		Audit:             audits,
 		LoginUsers:        &stubLoginUserStore{users: map[string]auth.UserRecord{"alice@ringi.local": {ID: "u-alice", Email: "alice@ringi.local", PasswordHash: pwHash, DisplayNameJA: "アリス", IsActive: true}}},
 		OTPChallenges:     otpStore,
+		OTPAttempts:       otpStore,
+		Throttles:         stubThrottleStore{},
 		PasskeyChallenges: pkStore,
 		PasskeyReader:     pkStore,
 		PasskeyCommitter:  pkStore,
@@ -52,6 +54,9 @@ func TestService_PasskeyCeremoniesAndFallback(t *testing.T) {
 		Clock:             func() time.Time { return now },
 		NewID:             func() (string, error) { seq++; return fmt.Sprintf("id-%d", seq), nil },
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	// Registration ceremony via Service.
 	regBegin, err := svc.BeginPasskeyRegistration(context.Background(), "u-alice")

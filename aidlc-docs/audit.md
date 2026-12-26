@@ -566,3 +566,24 @@
 - **Verification**:
   - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**, `docs/en` ↔ `docs/jp` parity clean).
   - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `19.545s`, `internal/endpoint` `141.206s`, `internal/store` `1.585s`).
+
+## 2026-12-26T22:18+09:00 — `A3.1`: Hardening of `A1`–`A4` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3.1 — fix(auth): fail-closed wiring, audit once per lock, IPv6 /64 keys, limiter coverage, Retry-After UI, A4 follow-ups"* (`2026-12-26T22:09:00+09:00`).
+- **Action**:
+  1. `internal/auth/service.go` `NewService` now returns `(*Service, error)` failing closed when `OTPAttempts` or `Throttles` is nil; removed all `!= nil` guards in `service_otp.go`, `service_login.go`, and `service_account.go`; updated all 9 callers and added `TestNewService_RequiresOTPAttemptsAndThrottles`.
+  2. `auth.login_throttled` is audited **once** when a lock begins (`RecordThrottleFailure` with `lockedUntil != nil`), never on rejected locked attempts; updated `TestLoginThrottle_LockoutUnknownEmailParityAndReset` (20 attempts on locked email → exactly 1 event).
+  3. `internal/httpapi/ratelimit.go` `clientIP` normalizes IPv6 addresses (direct and XFF) to their `/64` prefix while leaving IPv4 and IPv4-mapped addresses unchanged; added `TestRateLimiter_IPv6NormalizedTo64AndIPv4MappedUnchanged`.
+  4. Recorded route tiers at registration (`recordRouteTier` / `RouteTier`) and added `TestRateLimiter_RouteCoverage` checking every registered `/api/v1/*` route.
+  5. Frontend `Retry-After` UI: exposed `retryAfterSeconds` on `ApiClientError` (`web/src/api/client.ts`); added `web/src/composables/useRetryCooldown.ts`; wired countdown + disabled submit into `LoginView.vue`, `TwoFactorView.vue` (verify & resend), and `useAccountSecurity.ts` / `AccountSecurityView.vue` with identical EN/JA keys; added `web/src/__tests__/retry-after.spec.ts`.
+  6. `go.mod`: promoted `golang.org/x/time v0.15.0` to direct (only changed dependency line); replaced literal `256` in `internal/httpapi/auth_login.go` with `auth.MaxPasswordRunes`; updated `ReserveOTPAttempt` (`internal/store/store_otp.go` + `GetAuthChallengeStateByID` SQL) to distinguish consumed, expired, and locked-out challenges.
+  7. `A4` follow-ups: added `internal/endpoint/last_admin_variants_concurrency_postgres_test.go` (`ReplaceUserRoles`, `UpdateRole`+`DeactivateUser`, `DeleteRole`+`DeactivateUser`, 20 rounds each); `RecoverAdmin` now resets the `login_email` throttle row inside the same transaction (tested in `admin_recover_postgres_test.go`); removed `var _ = org.PermRBACManage` and unused `org` import in `internal/store/store_admin_lock.go`.
+- **Temporary lock-disable proofs (7a)**:
+  - `ReplaceUserRoles` without lock: **FAILED** round 1 — `ZERO active admins left after concurrent ReplaceUserRoles (errs=[<nil> <nil>])`.
+  - `UpdateRole` without lock: **FAILED** round 1 — `ZERO active admins left after concurrent UpdateRole+DeactivateUser (errs=[<nil> <nil>])`.
+  - `DeleteRole` rejects assigned roles via `ErrRoleInUse`, so disabling its lock alone does not allow zero admins from an unassigned custom role; lock retained for full serialization against concurrent assignments.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `15.485s`, `internal/auth` `3.407s`, `internal/endpoint` `155.407s`, `internal/httpapi` `1.916s`, `internal/store` `1.230s`).
+  - `npm --prefix web run build` → succeeded (`729ms`).
+- **Retried Commands**:
+  - `make lint`: (1) simplified `TestRateLimiter_RouteCoverage` to populate 1 non-nil handler per route group; (2) added `resendAvailableAt: null` in `retry-after.spec.ts`; (3) set `auth.initialized = true` and targeted `form.stack-form` in `retry-after.spec.ts`.

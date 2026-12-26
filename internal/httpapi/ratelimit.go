@@ -78,8 +78,32 @@ type RateLimiter struct {
 	cleanupInterval time.Duration
 	clock           func() time.Time
 
-	mu      sync.Mutex
-	entries map[string]*rateLimitEntry
+	mu         sync.Mutex
+	entries    map[string]*rateLimitEntry
+	routeTiers map[string]RateLimitTier
+}
+
+func (rl *RateLimiter) recordRouteTier(method, path string, tier RateLimitTier) {
+	if rl == nil {
+		return
+	}
+	rl.mu.Lock()
+	if rl.routeTiers == nil {
+		rl.routeTiers = make(map[string]RateLimitTier)
+	}
+	rl.routeTiers[method+" "+path] = tier
+	rl.mu.Unlock()
+}
+
+// RouteTier returns the rate-limit tier recorded for method+path at route registration time.
+func (rl *RateLimiter) RouteTier(method, path string) (RateLimitTier, bool) {
+	if rl == nil {
+		return "", false
+	}
+	rl.mu.Lock()
+	tier, ok := rl.routeTiers[method+" "+path]
+	rl.mu.Unlock()
+	return tier, ok
 }
 
 // NewRateLimiter constructs a RateLimiter with safe defaults.
@@ -264,18 +288,19 @@ func (rl *RateLimiter) keyForRequest(c *echo.Context, tier RateLimitTier) string
 // clientIP returns the direct RemoteAddr IP unless it falls inside TrustedProxies,
 // in which case it walks X-Forwarded-For from right to left skipping trusted proxies.
 // Raw X-Forwarded-For is never trusted from untrusted callers.
+// IPv6 addresses (excluding IPv4-mapped IPv6) are normalized to their /64 prefix.
 func (rl *RateLimiter) clientIP(r *http.Request) string {
 	direct := parseRemoteAddrIP(r.RemoteAddr)
 	if !direct.IsValid() {
 		return "unknown"
 	}
 	if !rl.isTrustedProxy(direct) {
-		return direct.String()
+		return rateLimitIPKey(direct)
 	}
 
 	xff := r.Header.Get(echo.HeaderXForwardedFor)
 	if xff == "" {
-		return direct.String()
+		return rateLimitIPKey(direct)
 	}
 	parts := strings.Split(xff, ",")
 	for i := len(parts) - 1; i >= 0; i-- {
@@ -285,10 +310,18 @@ func (rl *RateLimiter) clientIP(r *http.Request) string {
 		}
 		candidate = candidate.Unmap()
 		if !rl.isTrustedProxy(candidate) {
-			return candidate.String()
+			return rateLimitIPKey(candidate)
 		}
 	}
-	return direct.String()
+	return rateLimitIPKey(direct)
+}
+
+func rateLimitIPKey(addr netip.Addr) string {
+	addr = addr.Unmap()
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, 64).Masked().String()
+	}
+	return addr.String()
 }
 
 func (rl *RateLimiter) isTrustedProxy(addr netip.Addr) bool {

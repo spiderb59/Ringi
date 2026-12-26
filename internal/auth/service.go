@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"log/slog"
 	"runtime"
 	"sync"
@@ -67,8 +68,15 @@ type Service struct {
 	dummyPHC  string
 }
 
-// NewService constructs a concrete authentication domain Service with safe defaults.
-func NewService(cfg ServiceConfig) *Service {
+// NewService constructs a concrete authentication domain Service with fail-closed validation
+// of required security collaborators (OTPAttempts and Throttles).
+func NewService(cfg ServiceConfig) (*Service, error) {
+	if cfg.OTPAttempts == nil {
+		return nil, errors.New("auth.NewService: OTPAttempts store is required")
+	}
+	if cfg.Throttles == nil {
+		return nil, errors.New("auth.NewService: Throttles store is required")
+	}
 	clock := resolveClock(cfg.Clock)
 	newID := cfg.NewID
 	if newID == nil {
@@ -129,7 +137,7 @@ func NewService(cfg ServiceConfig) *Service {
 		sessionTTL:        sessTTL,
 		csrfSecret:        append([]byte(nil), cfg.CSRFSecret...),
 		logger:            logger,
-	}
+	}, nil
 }
 
 // AuditFailureCount returns the total number of best-effort auth audit writes that failed.

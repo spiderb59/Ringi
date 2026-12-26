@@ -178,11 +178,12 @@ func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*cha
 		return auth.HashPasswordWithParams(pw, testArgonParams)
 	}
 
-	authSvc := auth.NewService(auth.ServiceConfig{
+	authSvc, err := auth.NewService(auth.ServiceConfig{
 		Audit:             h,
 		LoginUsers:        h,
 		OTPChallenges:     h,
 		OTPAttempts:       h,
+		Throttles:         h,
 		PasskeyChallenges: h,
 		PasskeyReader:     h,
 		PasskeyCommitter:  h,
@@ -196,6 +197,9 @@ func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*cha
 		Argon2DummyParams: &testArgonParams,
 		CSRFSecret:        []byte("characterize-test-csrf-hmac-secret"),
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 	orgSvc := org.NewService(org.PasswordHasherFunc(fastHash), h, h)
 
 	devSvc := &fakeDevToolsService{

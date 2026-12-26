@@ -66,7 +66,8 @@ func (s *AuthStore) GetEmailOTPChallengeByToken(ctx context.Context, token auth.
 }
 
 // ReserveOTPAttempt atomically increments the challenge attempt counter when unconsumed,
-// unexpired, and below max_attempts. Returns auth.ErrChallengeLockedOut when no slot can be reserved.
+// unexpired, and below max_attempts. When no slot can be reserved, it distinguishes consumed,
+// expired, and locked-out states before returning.
 func (s *AuthStore) ReserveOTPAttempt(ctx context.Context, challengeID string) (int, int, error) {
 	chID, err := ParseUUID(challengeID)
 	if err != nil {
@@ -74,6 +75,19 @@ func (s *AuthStore) ReserveOTPAttempt(ctx context.Context, challengeID string) (
 	}
 	row, err := s.q.IncrementAuthChallengeAttempts(ctx, chID)
 	if errors.Is(err, pgx.ErrNoRows) {
+		state, sErr := s.q.GetAuthChallengeStateByID(ctx, chID)
+		if errors.Is(sErr, pgx.ErrNoRows) {
+			return 0, 0, auth.ErrInvalidChallenge
+		}
+		if sErr != nil {
+			return 0, 0, translateConstraintError(sErr, false)
+		}
+		if state.ConsumedAt.Valid {
+			return 0, 0, auth.ErrChallengeConsumed
+		}
+		if !s.clock().Before(state.ExpiresAt.Time) {
+			return 0, 0, auth.ErrChallengeExpired
+		}
 		return 0, 0, auth.ErrChallengeLockedOut
 	}
 	if err != nil {

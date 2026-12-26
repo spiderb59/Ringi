@@ -33,15 +33,20 @@ func TestServiceAuditFailureLogsAndIncrementsCounter(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
 	now := time.Date(2026, 12, 22, 14, 0, 0, 0, time.UTC)
 
-	svc := auth.NewService(auth.ServiceConfig{
-		Audit:      failingAuditRecorder{err: errors.New("audit ledger unavailable")},
-		LoginUsers: notFoundLoginUsers{},
-		Logger:     logger,
-		Clock:      func() time.Time { return now },
+	svc, err := auth.NewService(auth.ServiceConfig{
+		Audit:       failingAuditRecorder{err: errors.New("audit ledger unavailable")},
+		LoginUsers:  notFoundLoginUsers{},
+		OTPAttempts: &stubOTPStore{},
+		Throttles:   stubThrottleStore{},
+		Logger:      logger,
+		Clock:       func() time.Time { return now },
 	})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
 	// Auth stays fail-open (returns ErrInvalidCredentials, not the audit error).
-	_, err := svc.Login(context.Background(), "nobody@example.com", "wrong-password-123")
+	_, err = svc.Login(context.Background(), "nobody@example.com", "wrong-password-123")
 	if !errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Fatalf("Login() error = %v, want ErrInvalidCredentials", err)
 	}
@@ -51,5 +56,16 @@ func TestServiceAuditFailureLogsAndIncrementsCounter(t *testing.T) {
 	logOut := logBuf.String()
 	if !strings.Contains(logOut, "auth audit event write failed") || !strings.Contains(logOut, "audit ledger unavailable") {
 		t.Fatalf("expected structured error log for audit failure, got: %s", logOut)
+	}
+}
+
+func TestNewService_RequiresOTPAttemptsAndThrottles(t *testing.T) {
+	t.Parallel()
+
+	if _, err := auth.NewService(auth.ServiceConfig{Throttles: stubThrottleStore{}}); err == nil {
+		t.Fatal("NewService with nil OTPAttempts succeeded, want error")
+	}
+	if _, err := auth.NewService(auth.ServiceConfig{OTPAttempts: &stubOTPStore{}}); err == nil {
+		t.Fatal("NewService with nil Throttles succeeded, want error")
 	}
 }
