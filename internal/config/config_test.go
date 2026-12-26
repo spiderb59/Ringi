@@ -11,9 +11,20 @@ import (
 
 func validConfig() config.Config {
 	return config.Config{
-		AppEnv:                 "development",
-		HTTPAddr:               ":8080",
-		DatabaseURL:            config.Secret("postgres://ringi:ringi@localhost:5434/ringi"),
+		AppEnv:      "development",
+		ProductName: "Ringi",
+		HTTPAddr:    ":8080",
+		HTTPServer: config.HTTPServerConfig{
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       15 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		},
+		DatabaseURL: config.Secret("postgres://ringi:ringi@localhost:5434/ringi"),
+		DBPool: config.DBPoolConfig{
+			MaxConnLifetime: 30 * time.Minute,
+			MaxConnIdleTime: 5 * time.Minute,
+		},
 		SessionSecret:          config.Secret("dev-local-only-placeholder-secret-ringi-2026"),
 		DBMaxConns:             16,
 		ShutdownTimeout:        10 * time.Second,
@@ -26,7 +37,22 @@ func validConfig() config.Config {
 		ThrottleMaxFailures:    10,
 		ThrottleWindow:         15 * time.Minute,
 		ThrottleLockDuration:   15 * time.Minute,
-		Version:                "0.1.0",
+		WebAuthn: config.WebAuthnConfig{
+			RPID:          "localhost",
+			RPDisplayName: "Ringi",
+			RPOrigins:     []string{"http://localhost:8080"},
+		},
+		Version: "0.1.0",
+	}
+}
+
+func validProdMutate(c *config.Config) {
+	c.AppEnv = "production"
+	c.SessionSecret = config.Secret("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
+	c.WebAuthn = config.WebAuthnConfig{
+		RPID:          "ringi.example.com",
+		RPDisplayName: "Ringi",
+		RPOrigins:     []string{"https://ringi.example.com"},
 	}
 }
 
@@ -141,10 +167,82 @@ func TestConfig_Validate(t *testing.T) {
 		{
 			name: "real 64-char hex session secret accepted in production",
 			mutate: func(c *config.Config) {
-				c.AppEnv = "production"
-				c.SessionSecret = config.Secret("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
+				validProdMutate(c)
 			},
 			wantErr: false,
+		},
+		{
+			name:    "empty product_name rejected",
+			mutate:  func(c *config.Config) { c.ProductName = "   " },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive http_read_header_timeout rejected",
+			mutate:  func(c *config.Config) { c.HTTPServer.ReadHeaderTimeout = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive http_read_timeout rejected",
+			mutate:  func(c *config.Config) { c.HTTPServer.ReadTimeout = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive http_write_timeout rejected",
+			mutate:  func(c *config.Config) { c.HTTPServer.WriteTimeout = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive http_idle_timeout rejected",
+			mutate:  func(c *config.Config) { c.HTTPServer.IdleTimeout = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive db_max_conn_lifetime rejected",
+			mutate:  func(c *config.Config) { c.DBPool.MaxConnLifetime = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "non-positive db_max_conn_idle_time rejected",
+			mutate:  func(c *config.Config) { c.DBPool.MaxConnIdleTime = 0 },
+			wantErr: true,
+		},
+		{
+			name: "production requires webauthn_rp_id",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.WebAuthn.RPID = ""
+			},
+			wantErr: true,
+		},
+		{
+			name: "production requires webauthn_rp_origins",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.WebAuthn.RPOrigins = nil
+			},
+			wantErr: true,
+		},
+		{
+			name: "production rejects http webauthn origin",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.WebAuthn.RPOrigins = []string{"http://ringi.example.com"}
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid webauthn origin URL rejected",
+			mutate: func(c *config.Config) {
+				c.WebAuthn.RPOrigins = []string{"not-a-url"}
+			},
+			wantErr: true,
+		},
+		{
+			name: "unsupported webauthn origin scheme rejected",
+			mutate: func(c *config.Config) {
+				c.WebAuthn.RPOrigins = []string{"ftp://localhost:8080"}
+			},
+			wantErr: true,
 		},
 		{
 			name: "rate_limit_enabled false allowed in development",
@@ -248,6 +346,124 @@ func TestConfig_LoadTrustedProxies(t *testing.T) {
 	t.Setenv("TRUSTED_PROXIES", "not-an-ip")
 	if _, err := config.Load("dev"); err == nil {
 		t.Fatal("Load() succeeded on malformed TRUSTED_PROXIES, want error")
+	}
+}
+
+func TestConfig_LoadEnvDefaultsAndFallbacks(t *testing.T) {
+	t.Run("development defaults", func(t *testing.T) {
+		t.Setenv("APP_ENV", "development")
+		t.Setenv("DATABASE_URL", "")
+		t.Setenv("PRODUCT_NAME", "")
+		t.Setenv("WEBAUTHN_RP_ID", "")
+		t.Setenv("WEBAUTHN_RP_DISPLAY_NAME", "")
+		t.Setenv("WEBAUTHN_RP_ORIGINS", "")
+
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.ProductName != "Ringi" {
+			t.Fatalf("ProductName = %q, want Ringi", cfg.ProductName)
+		}
+		if cfg.DatabaseURL == "" {
+			t.Fatal("expected development DATABASE_URL fallback, got empty")
+		}
+		if cfg.HTTPServer.ReadHeaderTimeout != 5*time.Second ||
+			cfg.HTTPServer.ReadTimeout != 15*time.Second ||
+			cfg.HTTPServer.WriteTimeout != 30*time.Second ||
+			cfg.HTTPServer.IdleTimeout != 60*time.Second {
+			t.Fatalf("unexpected HTTPServer defaults: %+v", cfg.HTTPServer)
+		}
+		if cfg.DBPool.MaxConnLifetime != 30*time.Minute || cfg.DBPool.MaxConnIdleTime != 5*time.Minute {
+			t.Fatalf("unexpected DBPool defaults: %+v", cfg.DBPool)
+		}
+		if cfg.WebAuthn.RPID != "localhost" {
+			t.Fatalf("WebAuthn.RPID = %q, want localhost", cfg.WebAuthn.RPID)
+		}
+		if cfg.WebAuthn.RPDisplayName != "Ringi" {
+			t.Fatalf("WebAuthn.RPDisplayName = %q, want Ringi", cfg.WebAuthn.RPDisplayName)
+		}
+		if len(cfg.WebAuthn.RPOrigins) != 3 {
+			t.Fatalf("WebAuthn.RPOrigins = %v, want 3 localhost defaults", cfg.WebAuthn.RPOrigins)
+		}
+	})
+
+	t.Run("qa has no database url default but keeps webauthn localhost defaults", func(t *testing.T) {
+		t.Setenv("APP_ENV", "qa")
+		t.Setenv("DATABASE_URL", "")
+		t.Setenv("WEBAUTHN_RP_ID", "")
+		t.Setenv("WEBAUTHN_RP_ORIGINS", "")
+
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.DatabaseURL != "" {
+			t.Fatal("expected empty DATABASE_URL in qa when unset")
+		}
+		if cfg.WebAuthn.RPID != "localhost" || len(cfg.WebAuthn.RPOrigins) != 3 {
+			t.Fatalf("expected localhost WebAuthn defaults in qa, got %+v", cfg.WebAuthn)
+		}
+	})
+
+	t.Run("production has no database url or webauthn localhost defaults", func(t *testing.T) {
+		t.Setenv("APP_ENV", "production")
+		t.Setenv("DATABASE_URL", "")
+		t.Setenv("WEBAUTHN_RP_ID", "")
+		t.Setenv("WEBAUTHN_RP_ORIGINS", "")
+
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.DatabaseURL != "" {
+			t.Fatal("expected empty DATABASE_URL in production when unset")
+		}
+		if cfg.WebAuthn.RPID != "" || len(cfg.WebAuthn.RPOrigins) != 0 {
+			t.Fatalf("expected empty WebAuthn RPID/RPOrigins in production, got %+v", cfg.WebAuthn)
+		}
+	})
+
+	t.Run("product name propagates to webauthn display name when unset", func(t *testing.T) {
+		t.Setenv("APP_ENV", "development")
+		t.Setenv("PRODUCT_NAME", "Acme Ringi")
+		t.Setenv("WEBAUTHN_RP_DISPLAY_NAME", "")
+
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.WebAuthn.RPDisplayName != "Acme Ringi" {
+			t.Fatalf("WebAuthn.RPDisplayName = %q, want Acme Ringi", cfg.WebAuthn.RPDisplayName)
+		}
+
+		t.Setenv("WEBAUTHN_RP_DISPLAY_NAME", "Custom RP")
+		cfg, err = config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.WebAuthn.RPDisplayName != "Custom RP" {
+			t.Fatalf("WebAuthn.RPDisplayName = %q, want Custom RP", cfg.WebAuthn.RPDisplayName)
+		}
+	})
+}
+
+func TestConfig_LoadInvalidHTTPAndPoolDurations(t *testing.T) {
+	keys := []string{
+		"HTTP_READ_HEADER_TIMEOUT",
+		"HTTP_READ_TIMEOUT",
+		"HTTP_WRITE_TIMEOUT",
+		"HTTP_IDLE_TIMEOUT",
+		"DB_MAX_CONN_LIFETIME",
+		"DB_MAX_CONN_IDLE_TIME",
+	}
+	for _, key := range keys {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "bad-duration")
+			if _, err := config.Load("dev"); err == nil {
+				t.Fatalf("Load() succeeded with malformed %s, want error", key)
+			}
+		})
 	}
 }
 
