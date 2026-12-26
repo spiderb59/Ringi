@@ -40,32 +40,6 @@ var defaultDevWebAuthnOrigins = []string{
 	"http://localhost:5173",
 }
 
-const (
-	// DefaultProductName is the default product display name when PRODUCT_NAME is unset.
-	DefaultProductName = "Ringi"
-	// DefaultRequestTimeout is the single source of truth for the HTTP request timeout default.
-	DefaultRequestTimeout = 15 * time.Second
-)
-
-const (
-	defaultDevDatabaseURL    = "postgres://ringi:ringi@localhost:5434/ringi?sslmode=disable"
-	defaultReadHeaderTimeout = 5 * time.Second
-	defaultReadTimeout       = 15 * time.Second
-	defaultWriteTimeout      = 30 * time.Second
-	defaultIdleTimeout       = 60 * time.Second
-	defaultDBMaxConnLifetime = 30 * time.Minute
-	defaultDBMaxConnIdleTime = 5 * time.Minute
-	defaultDevWebAuthnRPID   = "localhost"
-	defaultShutdownTimeout   = 10 * time.Second
-	defaultDBMaxConns        = int32(16)
-)
-
-var defaultDevWebAuthnOrigins = []string{
-	"http://localhost:8080",
-	"http://localhost:8090",
-	"http://localhost:5173",
-}
-
 // Secret wraps sensitive configuration values so they are never printed to logs.
 type Secret string
 
