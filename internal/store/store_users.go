@@ -422,6 +422,9 @@ func (s *OrgStore) UpdateUser(ctx context.Context, in UpdateUserInput) (AdminUse
 
 	var out AdminUserRecord
 	err = s.withTx(ctx, func(q storeQueries) error {
+		if err := acquireLastAdminLockTx(ctx, q); err != nil {
+			return err
+		}
 		existing, err := q.GetUserByID(ctx, userUUID)
 		if err != nil {
 			return err
@@ -513,6 +516,9 @@ func (s *OrgStore) DeactivateUser(ctx context.Context, targetUserID, actorID str
 
 	var revoked int
 	err = s.withTx(ctx, func(q storeQueries) error {
+		if err := acquireLastAdminLockTx(ctx, q); err != nil {
+			return err
+		}
 		existing, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err
@@ -566,6 +572,9 @@ func (s *OrgStore) ReplaceUserRoles(ctx context.Context, targetUserID string, ro
 
 	var assignedCodes []string
 	err = s.withTx(ctx, func(q storeQueries) error {
+		if err := acquireLastAdminLockTx(ctx, q); err != nil {
+			return err
+		}
 		targetUser, err := q.GetUserByID(ctx, targetUUID)
 		if err != nil {
 			return err

@@ -67,6 +67,7 @@ type storeQueries interface {
 	CountUsersWithRole(ctx context.Context, roleID pgtype.UUID) (int64, error)
 	CountUsersGroupByRole(ctx context.Context) ([]dbgen.CountUsersGroupByRoleRow, error)
 	CountActiveUsersWithPermission(ctx context.Context, permissionCode string) (int64, error)
+	AcquireLastAdminLock(ctx context.Context, lockKey int64) error
 
 	CreateWebAuthnCredential(ctx context.Context, arg dbgen.CreateWebAuthnCredentialParams) (dbgen.WebauthnCredential, error)
 	GetWebAuthnCredentialByIDForUser(ctx context.Context, arg dbgen.GetWebAuthnCredentialByIDForUserParams) (dbgen.WebauthnCredential, error)

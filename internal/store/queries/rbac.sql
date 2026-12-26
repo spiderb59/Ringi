@@ -165,3 +165,6 @@ FROM user_roles AS ur
 JOIN roles AS r ON r.id = ur.role_id
 WHERE ur.user_id = ANY(sqlc.arg(user_ids)::uuid[])
 ORDER BY ur.user_id ASC, r.code ASC;
+
+-- name: AcquireLastAdminLock :exec
+SELECT pg_advisory_xact_lock(sqlc.arg(lock_key)::bigint);

@@ -224,6 +224,9 @@ func (s *OrgStore) UpdateRole(ctx context.Context, in UpdateRoleInput) (RoleReco
 
 	var out RoleRecord
 	err = s.withTx(ctx, func(q storeQueries) error {
+		if err := acquireLastAdminLockTx(ctx, q); err != nil {
+			return err
+		}
 		existing, err := q.GetRoleByID(ctx, rid)
 		if err != nil {
 			return err
@@ -309,6 +312,9 @@ func (s *OrgStore) DeleteRole(ctx context.Context, roleID, actorID string) error
 		return ErrNotFound
 	}
 	err = s.withTx(ctx, func(q storeQueries) error {
+		if err := acquireLastAdminLockTx(ctx, q); err != nil {
+			return err
+		}
 		existing, err := q.GetRoleByID(ctx, rid)
 		if err != nil {
 			return err

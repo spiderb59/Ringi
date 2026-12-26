@@ -49,7 +49,9 @@ func run(args []string) error {
 		return runGenerateTestDataCLI(cfg, subArgs)
 	case "app:seed-dev-admin":
 		return runSeedDevAdminCLI(cfg)
+	case "admin:recover":
+		return runAdminRecoverCLI(cfg, subArgs)
 	default:
-		return fmt.Errorf("unknown command %q (expected serve, migrate, app:generate-test-data, or app:seed-dev-admin)", subcmd)
+		return fmt.Errorf("unknown command %q (expected serve, migrate, app:generate-test-data, app:seed-dev-admin, or admin:recover)", subcmd)
 	}
 }

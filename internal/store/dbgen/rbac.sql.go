@@ -11,6 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acquireLastAdminLock = `-- name: AcquireLastAdminLock :exec
+SELECT pg_advisory_xact_lock($1::bigint)
+`
+
+func (q *Queries) AcquireLastAdminLock(ctx context.Context, lockKey int64) error {
+	_, err := q.db.Exec(ctx, acquireLastAdminLock, lockKey)
+	return err
+}
+
 const addRolePermission = `-- name: AddRolePermission :exec
 INSERT INTO role_permissions (
     role_id,

@@ -553,3 +553,16 @@
 - **Retried Commands**:
   - `make lint`: fixed `loadOpenAPI` → `loadOpenAPIDoc` in `internal/endpoint/auth_throttle_postgres_test.go`.
   - `make test-endpoint`: removed duplicate `Throttles`/`ThrottlePolicy` struct fields in `cmd/ringi/serve.go`, ran `gofmt`, and re-ran cleanly.
+
+## 2026-12-26T22:06+09:00 — `A4`: Last-Admin Advisory Lock & Recovery CLI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A4"* (`2026-12-24T12:56:22+09:00`, resumed *"continue"* `2026-12-24T13:09:11+09:00` and `2026-12-26T22:05:49+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Pre-fix proof**:
+  - `TestLastAdminGuard_ConcurrentDeactivationNeverLeavesZeroAdmins`: **FAILED** on round 1 — `ZERO active admins left after concurrent deactivation (succeeded=2, errs=[<nil> <nil>])`.
+- **Action**:
+  - **Advisory lock & SQL**: added `AcquireLastAdminLock` (`pg_advisory_xact_lock(bigint)`) to `internal/store/queries/rbac.sql` and regenerated `internal/store/dbgen/rbac.sql.go` via `make sqlc`; added shared helper `acquireLastAdminLockTx` with fixed key `0x52494e4749_000001` in `internal/store/store_admin_lock.go`, called at the start of `UpdateUser`, `DeactivateUser`, `ReplaceUserRoles`, `UpdateRole`, `DeleteRole`, and `RecoverAdmin`.
+  - **Recovery CLI**: added `cmd/ringi/admin_recover.go` wired in `cmd/ringi/main.go` as `ringi admin:recover --email <address>` (all environments; requires `RECOVER_ADMIN_CONFIRM=yes`; reactivates + grants `admin` role; never sets/prints passwords; idempotent; writes `admin.recovered` with `actor_kind = "system"`).
+  - **Runbook docs**: added bilingual `docs/en/operations/admin-recovery.md` and `docs/jp/operations/admin-recovery.md`.
+  - **Tests**: added `internal/endpoint/last_admin_concurrency_postgres_test.go` (`20` rounds concurrent deactivation of last 2 admins → exactly 1 succeeds, 1 remains every round) and `cmd/ringi/admin_recover_postgres_test.go` (`RECOVER_ADMIN_CONFIRM=yes` required, reactivates + grants `admin`, password hash untouched, `admin.recovered` system audit event, idempotent rerun).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**, `docs/en` ↔ `docs/jp` parity clean).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `19.545s`, `internal/endpoint` `141.206s`, `internal/store` `1.585s`).

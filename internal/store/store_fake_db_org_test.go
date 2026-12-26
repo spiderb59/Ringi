@@ -592,6 +592,8 @@ func (db *fakeStoreDB) CountUsersGroupByRole(_ context.Context) ([]dbgen.CountUs
 	return out, nil
 }
 
+func (db *fakeStoreDB) AcquireLastAdminLock(_ context.Context, _ int64) error { return nil }
+
 func (db *fakeStoreDB) CountActiveUsersWithPermission(_ context.Context, permissionCode string) (int64, error) {
 	var n int64
 	for uid, u := range db.users {
