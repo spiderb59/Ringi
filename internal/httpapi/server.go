@@ -193,8 +193,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	})
 
 	v1 := e.Group("/api/v1")
-	cfg.RateLimiter.recordRouteTier(http.MethodGet, "/api/v1/meta", RateLimitTierRead)
-	v1.GET("/meta", func(c *echo.Context) error {
+	cfg.RateLimiter.route(v1, "/api/v1", http.MethodGet, "/meta", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		meta, err := store.GetMeta(ctx)
 		if err != nil {
@@ -214,7 +213,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 			DefaultLocale: locale,
 			Environment:   cfg.Environment,
 		})
-	}, cfg.RateLimiter.Middleware(RateLimitTierRead))
+	})
 
 	sessionGuard := requireSessionMiddleware(cfg.Authenticator)
 	csrfGuard := requireCSRFMiddleware()
@@ -241,8 +240,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 
 func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator, rl *RateLimiter) {
 	devGroup := v1.Group("/admin/dev-tools/testdata")
-	mutLimit := rl.Middleware(RateLimitTierMutation)
-	readLimit := rl.Middleware(RateLimitTierRead)
+	const devPrefix = "/api/v1/admin/dev-tools/testdata"
 
 	requireAdmin := func(c *echo.Context, checkCSRF bool) (auth.Principal, error) {
 		if authn == nil {
@@ -266,8 +264,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		return p, nil
 	}
 
-	rl.recordRouteTier(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", RateLimitTierMutation)
-	devGroup.POST("/generate", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodPost, "/generate", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		p, err := requireAdmin(c, true)
 		if err != nil {
@@ -303,10 +300,9 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			BatchID: out.BatchID,
 			Status:  out.Status,
 		})
-	}, mutLimit)
+	})
 
-	rl.recordRouteTier(http.MethodGet, "/api/v1/admin/dev-tools/testdata/jobs/:jobId", RateLimitTierRead)
-	devGroup.GET("/jobs/:jobId", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodGet, "/jobs/:jobId", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		if _, err := requireAdmin(c, false); err != nil {
 			return err
@@ -325,10 +321,9 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			StartedAt:   job.StartedAt,
 			CompletedAt: job.CompletedAt,
 		})
-	}, readLimit)
+	})
 
-	rl.recordRouteTier(http.MethodGet, "/api/v1/admin/dev-tools/testdata/batches", RateLimitTierRead)
-	devGroup.GET("/batches", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodGet, "/batches", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		if _, err := requireAdmin(c, false); err != nil {
 			return err
@@ -352,10 +347,9 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			})
 		}
 		return c.JSON(http.StatusOK, map[string]any{"batches": items})
-	}, readLimit)
+	})
 
-	rl.recordRouteTier(http.MethodDelete, "/api/v1/admin/dev-tools/testdata/batches/:batchId", RateLimitTierMutation)
-	devGroup.DELETE("/batches/:batchId", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodDelete, "/batches/:batchId", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		p, err := requireAdmin(c, true)
 		if err != nil {
@@ -369,7 +363,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			"batch_id":        c.Param("batchId"),
 			"deleted_records": deleted,
 		})
-	}, mutLimit)
+	})
 }
 
 func readCookieValue(r *http.Request, name string) (string, bool) {

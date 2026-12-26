@@ -587,3 +587,16 @@
   - `npm --prefix web run build` → succeeded (`729ms`).
 - **Retried Commands**:
   - `make lint`: (1) simplified `TestRateLimiter_RouteCoverage` to populate 1 non-nil handler per route group; (2) added `resendAvailableAt: null` in `retry-after.spec.ts`; (3) set `auth.initialized = true` and targeted `form.stack-form` in `retry-after.spec.ts`.
+
+## 2026-12-26T22:26+09:00 — `A3.2`: Register Routes & Rate-Limit Tiers in One Call (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3.2 — refactor(httpapi): register routes and rate-limit tiers in one call"* (`2026-12-26T22:22:30+09:00`).
+- **Action**:
+  1. Added `(*RateLimiter).route(group, groupPrefix, method, path, tier, handler, middleware...)` in `internal/httpapi/ratelimit.go` that atomically records the tier and registers the route with the tier's middleware appended after any guards.
+  2. Converted all 42 `/api/v1` routes in `internal/httpapi/routes.go` (37) and `internal/httpapi/server.go` (5) to `rl.route(...)`, removing all separate `recordRouteTier` calls (`RouteTier` retained for tests). No route changed tier, path, method, guard order, or handler.
+  3. Extended `TestRateLimiter_RouteCoverage` in `internal/httpapi/ratelimit_test.go` to parse `api/openapi.yaml` via existing `go.yaml.in/yaml/v3`, convert `{param}` to `:param`, and assert exact count and set equality with registered `/api/v1` Echo routes.
+  4. Added `TestRateLimiter_TierBurstsEnforcedThroughHelper` verifying burst-to-429 enforcement for one real route per tier (`auth`, `mutation`, `read`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `12.256s`, `internal/endpoint` `141.917s`, `internal/httpapi` `1.505s`).
+- **Retried Commands**:
+  - `make lint`: fixed `group.Add` single return value (`_ = group.Add(...)`) in `internal/httpapi/ratelimit.go`.

@@ -95,6 +95,24 @@ func (rl *RateLimiter) recordRouteTier(method, path string, tier RateLimitTier) 
 	rl.mu.Unlock()
 }
 
+// route records the rate-limit tier for method+groupPrefix+path and registers the route
+// on group with the tier middleware appended after any caller-supplied guards.
+func (rl *RateLimiter) route(
+	group *echo.Group,
+	groupPrefix string,
+	method string,
+	path string,
+	tier RateLimitTier,
+	handler echo.HandlerFunc,
+	middleware ...echo.MiddlewareFunc,
+) {
+	rl.recordRouteTier(method, groupPrefix+path, tier)
+	mws := make([]echo.MiddlewareFunc, 0, len(middleware)+1)
+	mws = append(mws, middleware...)
+	mws = append(mws, rl.Middleware(tier))
+	_ = group.Add(method, path, handler, mws...)
+}
+
 // RouteTier returns the rate-limit tier recorded for method+path at route registration time.
 func (rl *RateLimiter) RouteTier(method, path string) (RateLimitTier, bool) {
 	if rl == nil {
