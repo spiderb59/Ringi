@@ -56,6 +56,32 @@ func (q *Queries) DeleteDepartmentsByIDs(ctx context.Context, ids []pgtype.UUID)
 	return result.RowsAffected(), nil
 }
 
+const deleteRequestTypesByIDs = `-- name: DeleteRequestTypesByIDs :execrows
+DELETE FROM request_types
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteRequestTypesByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRequestTypesByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteRequestsByIDs = `-- name: DeleteRequestsByIDs :execrows
+DELETE FROM requests
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteRequestsByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRequestsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTestdataBatchRow = `-- name: DeleteTestdataBatchRow :execrows
 DELETE FROM testdata_batches
 WHERE id = $1
