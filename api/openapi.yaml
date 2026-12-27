@@ -78,6 +78,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MetaResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/dev-tools/testdata/generate:
     post:
       tags: [DevTools]
@@ -111,6 +113,8 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/dev-tools/testdata/jobs/{jobId}:
     get:
       tags: [DevTools]
@@ -142,6 +146,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/dev-tools/testdata/batches:
     get:
       tags: [DevTools]
@@ -166,6 +172,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/dev-tools/testdata/batches/{batchId}:
     delete:
       tags: [DevTools]
@@ -200,6 +208,8 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   # --- Unit 2 §2.1 Session & Two-Factor Authentication ---
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/login:
     post:
       tags: [Auth]
@@ -286,6 +296,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/2fa/passkey/finish:
     post:
       tags: [Auth]
@@ -310,6 +322,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/session:
     delete:
       tags: [Auth]
@@ -325,6 +339,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me:
     get:
       tags: [Auth]
@@ -341,6 +357,8 @@ paths:
                 $ref: "#/components/schemas/AuthMeResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me/preferences:
     put:
       tags: [Auth]
@@ -368,6 +386,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me/password:
     put:
       tags: [Auth]
@@ -413,6 +433,8 @@ paths:
                 $ref: "#/components/schemas/PasskeyListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me/passkeys/begin:
     post:
       tags: [Passkeys]
@@ -432,6 +454,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me/passkeys/finish:
     post:
       tags: [Passkeys]
@@ -461,6 +485,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/auth/me/passkeys/{passkeyId}:
     put:
       tags: [Passkeys]
@@ -492,6 +518,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Passkeys]
       summary: Delete caller's own Passkey
@@ -512,6 +540,8 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # --- Unit 2 §2.3 Multi-Department Hierarchy ---
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/departments:
     get:
       tags: [Departments]
@@ -528,6 +558,8 @@ paths:
                 $ref: "#/components/schemas/DepartmentListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/tier-labels:
     get:
       tags: [Departments]
@@ -544,6 +576,8 @@ paths:
                 $ref: "#/components/schemas/TierLabelsResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/tier-labels:
     put:
       tags: [Departments]
@@ -574,6 +608,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/departments:
     get:
       tags: [Departments]
@@ -620,6 +656,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags: [Departments]
       summary: Create a new department (departments:manage)
@@ -648,6 +686,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/departments/{departmentId}:
     get:
       tags: [Departments]
@@ -670,6 +710,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     put:
       tags: [Departments]
       summary: Update department names, primary leaders, and active flag (departments:manage)
@@ -700,6 +742,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Departments]
       summary: Delete an unused department (departments:manage)
@@ -722,6 +766,8 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   # --- Unit 2 §2.4 Users & Admin 2FA / Session Controls ---
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/users/directory:
     get:
       tags: [Users]
@@ -760,6 +806,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/users:
     get:
       tags: [Users]
@@ -823,6 +871,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags: [Users]
       summary: Create a user with department classification, initial password, and RBAC roles (users:manage)
@@ -851,6 +901,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/users/{userId}:
     get:
       tags: [Users]
@@ -873,6 +925,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     put:
       tags: [Users]
       summary: Update user profile, department classification, finance approver flag, and active status (users:manage)
@@ -905,6 +959,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [Users]
       summary: Deactivate user and immediately revoke active sessions (users:manage)
@@ -925,6 +981,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/users/{userId}/roles:
     put:
       tags: [Users]
@@ -958,6 +1016,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/users/{userId}/sessions:
     delete:
       tags: [Users]
@@ -981,6 +1041,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/users/{userId}/passkeys:
     delete:
       tags: [Users]
@@ -1006,6 +1068,8 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # --- Unit 2 §2.5 Managed RBAC Roles & Permissions ---
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/rbac/permissions:
     get:
       tags: [RBAC]
@@ -1024,6 +1088,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/rbac/roles:
     get:
       tags: [RBAC]
@@ -1070,6 +1136,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags: [RBAC]
       summary: Create a custom RBAC role with selected permissions (rbac:manage)
@@ -1098,6 +1166,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/admin/rbac/roles/{roleId}:
     get:
       tags: [RBAC]
@@ -1120,6 +1190,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     put:
       tags: [RBAC]
       summary: Update RBAC role names and mapped permissions (rbac:manage)
@@ -1152,6 +1224,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: [RBAC]
       summary: Delete custom RBAC role (rbac:manage; 409 if system role or assigned to users)
@@ -1173,6 +1247,8 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
     sessionCookie:
@@ -1254,6 +1330,12 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     TooManyRequests:
       description: Rate limit or OTP attempt lockout exceeded
+      headers:
+        Retry-After:
+          description: Seconds the client should wait before retrying the request.
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:

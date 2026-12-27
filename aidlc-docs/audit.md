@@ -672,3 +672,12 @@
   3. Added `Reason`, `Params`, and `EffectiveReason()` (defaulting to `reason.InvalidValue`) to all four `ValidationError` structs (`internal/auth`, `internal/org`, `internal/testgen`, `internal/httpapi`). Populated exact `Reason` and `Params` (`{min}`, `{max}`) across `internal/auth/`, `internal/org/`, and `internal/httpapi/` validation sites.
   4. Replaced the long `switch` in `internal/httpapi/server.go` (`mapDomainError`) with table-driven `sentinelMappings` preserving all existing HTTP statuses and `code` strings, keeping login/OTP internal failures generic (`unauthenticated`), and adding `reason` to `apiErrorBody`, `apiErrorDetail`, and `TierLabelsConflictError` (`reason.Conflict`).
   5. Added `internal/httpapi/error_reasons_test.go`: table test over all `sentinelMappings`, generic-auth security assertions, `go/parser` AST completeness check over all exported `Err*` sentinels in `internal/auth` and `internal/org` (allowlisting only `auth.ErrMalformedPasswordHash`), and `ValidationError` `reason`/`params` assertions.
+
+## 2026-12-27T11:32+09:00 — `P6.1`: Document OpenAPI `429` & `Retry-After` on All Rate-Limited Operations (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P6.1"* (`2026-12-27T11:28:57+09:00`, review finding on `P6` `32ff446`).
+- **Action**:
+  1. Verified `api/openapi.yaml` lines 225, 251, 269, and 396 already contain straight ASCII `"429":` keys (0 curly quotes found on disk) and added a regression check rejecting non-ASCII curly quotes (`\u201c`/`\u201d`/`\u2018`/`\u2019`).
+  2. Added `Retry-After` response header documentation (`integer`, `minimum: 1`) to the shared `components.responses.TooManyRequests` response.
+  3. Added `"429": $ref: "#/components/responses/TooManyRequests"` to all 38 missing rate-limited `/api/v1/*` operations (`42/42` rate-limited operations now document `429`; `/healthz`, `/readyz`, and `/api/openapi.yaml` are exempt because they are registered outside `cfg.RateLimiter` in `server.go`).
+  4. Regenerated `web/src/api/schema.d.ts` via `npm run gen:api`.
+  5. Added `TestOpenAPI_RateLimit429Coverage` in `internal/httpapi/ratelimit_test.go` enforcing zero curly quotes, `Retry-After` on `TooManyRequests`, and `429` coverage across all 42 rate-limited operations.

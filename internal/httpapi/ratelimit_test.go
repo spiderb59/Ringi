@@ -502,3 +502,67 @@ func TestRateLimiter_TierBurstsEnforcedThroughHelper(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAPI_RateLimit429Coverage(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("../../api/openapi.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.yaml: %v", err)
+	}
+	content := string(raw)
+	for _, ch := range []rune{'\u201c', '\u201d', '\u2018', '\u2019'} {
+		if strings.ContainsRune(content, ch) {
+			t.Fatalf("api/openapi.yaml contains non-ASCII curly quote %q", ch)
+		}
+	}
+
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]any `yaml:"responses"`
+		} `yaml:"paths"`
+		Components struct {
+			Responses map[string]struct {
+				Headers map[string]any `yaml:"headers"`
+			} `yaml:"responses"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("unmarshal openapi.yaml: %v", err)
+	}
+
+	tmr, ok := doc.Components.Responses["TooManyRequests"]
+	if !ok {
+		t.Fatal("components.responses.TooManyRequests missing")
+	}
+	if _, hasRetry := tmr.Headers["Retry-After"]; !hasRetry {
+		t.Fatal("components.responses.TooManyRequests missing Retry-After header")
+	}
+
+	exempt := map[string]bool{
+		"/healthz":          true,
+		"/readyz":           true,
+		"/api/openapi.yaml": true,
+	}
+	covered := 0
+	for path, methods := range doc.Paths {
+		for verb, op := range methods {
+			switch verb {
+			case "get", "post", "put", "patch", "delete":
+			default:
+				continue
+			}
+			if exempt[path] {
+				continue
+			}
+			if _, ok := op.Responses["429"]; !ok {
+				t.Errorf("rate-limited operation %s %s missing 429 response in api/openapi.yaml", strings.ToUpper(verb), path)
+			} else {
+				covered++
+			}
+		}
+	}
+	if covered != 42 {
+		t.Fatalf("expected 42 rate-limited operations documenting 429, got %d", covered)
+	}
+}
