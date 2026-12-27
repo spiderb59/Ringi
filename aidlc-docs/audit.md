@@ -886,3 +886,7 @@
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Skills Audit**: Verified all governing skills for Unit 4 (`go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-security`, `go-testing`, `go-postgres-testing`) are already present in `.agents/skills/`; no manufactured `chore(skills)` commit required.
 - **Action**: Branched `unit/4-lifecycle-core` from merged `main` (`0df8d24`, PR #5); added `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances` with DB check enforcing `char_length(btrim(comment)) >= 10` on `returned`/`rejected` and `withdraw_reason >= 10` on `withdrawn`, `request_watchers`, `comments`; numbered `00007` because `00004`–`00006` exist on `main`) and `internal/store/queries/workflow.sql`; ran `make sqlc` (`vet` + `generate`).
+
+## 2026-12-27T16:00+09:00 — `U4-C2`: OpenAPI 3.1 Contract & TypeScript Schema Sync (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `Workflow` tag, `RequestIdParam`/`StepIdParam`, 18 dedicated lifecycle/queue/watcher/comment/print endpoints (paginated per Rule #9, all declaring `429`), and schemas to `api/openapi.yaml`; regenerated `web/src/api/schema.d.ts` via `npm run gen:api`. Registered route/429/checklist tests temporarily until `U4-C5`/`U4-C6`.

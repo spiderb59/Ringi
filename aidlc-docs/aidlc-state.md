@@ -19,7 +19,9 @@
 
 | Test | Package | Symptom / Reason | Fixed By | Blocks Merge |
 |---|---|---|---|---|
-| *(none)* | — | No registered failures (`TestOpenAPIEndpointChecklistAndQAWorkflow` cleared in `U3-C5` at `55/55` OpenAPI operations). | — | — |
+| `TestRateLimiter_RouteCoverage` | `internal/httpapi` | 18 new Unit 4 OpenAPI operations declared before routes are wired. | `U4-C5` | Yes |
+| `TestOpenAPI_RateLimit429Coverage` | `internal/httpapi` | Hardcoded expected count (52) will be updated to 70 (or dynamic). | `U4-C5` | Yes |
+| `TestOpenAPIEndpointChecklistAndQAWorkflow` | `internal/endpoint` | 18 new Unit 4 OpenAPI operations lack endpoint integration tests yet. | `U4-C6` | Yes |
 
 ## Gate 0 Decisions Locked by Author (`inception-questions.md`)
 - **Q1 (`B`)**: Resubmitting a `returned` （差し戻し） request resumes directly at the step that returned it (unless an edited amount changed the chain structure), preserving Cycle 1 history.
@@ -37,7 +39,7 @@
 - [x] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac` — **COMPLETE**, Draft PR #4 ready for author review/merge)
 - [x] **U2.1 — Admin UX Foundation: Sidebar Shell, Pagination & Separate Pages** (`unit/2-auth-2fa-users-rbac`, merged in PR #4 at `3091444`)
 - [x] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — merged in PR #5 at `0df8d24`)
-- [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — `U4-C1` done, `U4-C2`..`U4-C8` next)
+- [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — `U4-C1`–`U4-C2` done, `U4-C3`..`U4-C8` next)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
 - [ ] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — chunks `U5-C1`..`U5-C7`, `not fed`)
 - [ ] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — chunks `U6-C1`..`U6-C9`, `not fed`)
