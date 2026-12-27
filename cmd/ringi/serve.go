@@ -18,6 +18,7 @@ import (
 	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/httpapi"
+	"github.com/spiderb59/ringi/internal/notify"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
@@ -94,6 +95,16 @@ func runServe(cfg config.Config) error {
 		return fmt.Errorf("init catalog service: %w", err)
 	}
 	workflowStore := store.NewWorkflowStore(pool, catalogStore)
+	notifyStore := store.NewNotifyStore(pool)
+	reminderWorker := notify.NewReminderWorker(notifyStore, 15*time.Minute, notify.StaleStepThreshold, time.Now, logger)
+	reminderDone := make(chan struct{})
+	go func() {
+		defer close(reminderDone)
+		reminderWorker.Run(ctx)
+	}()
+	defer func() {
+		<-reminderDone
+	}()
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -141,6 +152,7 @@ func runServe(cfg config.Config) error {
 		TierLabels:     orgStore,
 		Catalog:        catalogSvc,
 		Workflow:       workflowStore,
+		Notify:         notifyStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		return fmt.Errorf("validate handler deps: %w", err)

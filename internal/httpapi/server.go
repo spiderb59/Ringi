@@ -19,6 +19,7 @@ import (
 	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/locale"
+	"github.com/spiderb59/ringi/internal/notify"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/reason"
 	"github.com/spiderb59/ringi/internal/testgen"
@@ -253,6 +254,9 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		if h.hasWorkflowRoutes() {
 			registerWorkflowRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
 		}
+		if h.hasNotifyRoutes() {
+			registerNotifyRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
+		}
 	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
@@ -469,6 +473,7 @@ var sentinelMappings = []sentinelErrorRule{
 	{org.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 	{catalog.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 	{workflow.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
+	{notify.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 	{workflow.ErrNotActiveAssignee, http.StatusForbidden, "forbidden", reason.Forbidden, "caller is not the active step assignee", ""},
 
 	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
@@ -476,6 +481,7 @@ var sentinelMappings = []sentinelErrorRule{
 	{auth.ErrPasskeyNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 	{catalog.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 	{workflow.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
+	{notify.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 
 	// --- 429 Too Many Requests (OTP lockout & resend cooldown) ---
 	{auth.ErrChallengeLockedOut, http.StatusTooManyRequests, "rate_limited", reason.TooManyAttempts, "maximum verification attempts exceeded", ""},
@@ -498,6 +504,7 @@ var sentinelMappings = []sentinelErrorRule{
 	{catalog.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "resource conflict", ""},
 	{catalog.ErrRequestTypeInUse, http.StatusConflict, "conflict", reason.Conflict, "request type cannot be deleted while referenced", ""},
 	{workflow.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "workflow conflict", ""},
+	{notify.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "conflict", ""},
 	{workflow.ErrInvalidTransition, http.StatusConflict, "conflict", reason.Conflict, "invalid workflow transition", ""},
 	{workflow.ErrNotDecided, http.StatusConflict, "conflict", reason.Conflict, "request is not decided yet", ""},
 
@@ -546,6 +553,11 @@ func mapDomainError(err error) (int, string, reason.Reason, string, []apiErrorDe
 	if errors.As(err, &catalogValErr) {
 		r := reason.InvalidValue
 		return http.StatusUnprocessableEntity, "validation_error", r, catalogValErr.Error(), singleFieldDetail(catalogValErr.Field, r, nil, catalogValErr.Message), false
+	}
+	var nValErr *notify.ValidationError
+	if errors.As(err, &nValErr) {
+		r := reason.InvalidValue
+		return http.StatusUnprocessableEntity, "validation_error", r, nValErr.Error(), singleFieldDetail(nValErr.Field, r, nil, nValErr.Message), false
 	}
 	var wfValErr *workflow.ValidationError
 	if errors.As(err, &wfValErr) {

@@ -47,6 +47,10 @@ func (h *Handler) hasWorkflowRoutes() bool {
 	return h.Workflow != nil
 }
 
+func (h *Handler) hasNotifyRoutes() bool {
+	return h.Notify != nil
+}
+
 func registerAuthRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
 	// Pre-auth endpoints (public or preAuthCookie — no full session yet).
 	rl.route(v1, "/api/v1", http.MethodPost, "/auth/login", RateLimitTierAuth, h.login)
@@ -164,4 +168,20 @@ func registerWorkflowRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard 
 	rl.route(reqs, "/api/v1/requests", http.MethodDelete, "/:requestId/watchers/:userId", RateLimitTierMutation, h.removeRequestWatcher, csrfGuard)
 	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/:requestId/comments", RateLimitTierRead, h.listRequestComments)
 	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/comments", RateLimitTierMutation, h.createRequestComment, csrfGuard)
+}
+
+func registerNotifyRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
+	// Delegations (§6.1).
+	del := v1.Group("/delegations", sessionGuard)
+	rl.route(del, "/api/v1/delegations", http.MethodGet, "", RateLimitTierRead, h.listDelegations)
+	rl.route(del, "/api/v1/delegations", http.MethodPost, "", RateLimitTierMutation, h.createDelegation, csrfGuard)
+	rl.route(del, "/api/v1/delegations", http.MethodPut, "/:delegationId", RateLimitTierMutation, h.updateDelegation, csrfGuard)
+	rl.route(del, "/api/v1/delegations", http.MethodDelete, "/:delegationId", RateLimitTierMutation, h.revokeDelegation, csrfGuard)
+
+	// In-app notifications (§6.2).
+	notifs := v1.Group("/notifications", sessionGuard)
+	rl.route(notifs, "/api/v1/notifications", http.MethodGet, "", RateLimitTierRead, h.listNotifications)
+	rl.route(notifs, "/api/v1/notifications", http.MethodGet, "/unread-count", RateLimitTierRead, h.getUnreadNotificationCount)
+	rl.route(notifs, "/api/v1/notifications", http.MethodPut, "/read-all", RateLimitTierMutation, h.markAllNotificationsRead, csrfGuard)
+	rl.route(notifs, "/api/v1/notifications", http.MethodPut, "/:notificationId/read", RateLimitTierMutation, h.markNotificationRead, csrfGuard)
 }

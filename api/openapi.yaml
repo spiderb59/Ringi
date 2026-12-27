@@ -27,6 +27,10 @@ tags:
     description: Request types, structured field definitions, and data-driven approval chains
   - name: Workflow
     description: Request lifecycle, step decisions, watchers/CC, comments, queues, and decided print sheet
+  - name: Delegations
+    description: Time-bounded proxy approval delegation rules
+  - name: Notifications
+    description: Persistent in-app notification stream and unread counter
 paths:
   /healthz:
     get:
@@ -2060,6 +2064,176 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/delegations:
+    get:
+      tags: [Delegations]
+      summary: List delegations visible to the current user (paginated)
+      operationId: listDelegations
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated delegation list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DelegationListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      tags: [Delegations]
+      summary: Create a time-bounded proxy approval delegation
+      operationId: createDelegation
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDelegationRequest"
+      responses:
+        "201":
+          description: Delegation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DelegationItem"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/delegations/{delegationId}:
+    put:
+      tags: [Delegations]
+      summary: Update a delegation window or reason
+      operationId: updateDelegation
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/DelegationIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDelegationRequest"
+      responses:
+        "200":
+          description: Delegation updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DelegationItem"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Delegations]
+      summary: Revoke a delegation immediately
+      operationId: revokeDelegation
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/DelegationIdParam"
+      responses:
+        "204":
+          description: Delegation revoked
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications for the current user (paginated)
+      operationId: listNotifications
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: unread_only
+          in: query
+          schema: { type: boolean, default: false }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated notification list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get unread notification count for the current user
+      operationId: getUnreadNotificationCount
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Unread notification count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/notifications/read-all:
+    put:
+      tags: [Notifications]
+      summary: Mark all notifications as read for the current user
+      operationId: markAllNotificationsRead
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: All notifications marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/notifications/{notificationId}/read:
+    put:
+      tags: [Notifications]
+      summary: Mark a single notification as read (IDOR-masked 404 for other users)
+      operationId: markNotificationRead
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationIdParam"
+      responses:
+        "204":
+          description: Notification marked read
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 components:
   securitySchemes:
     sessionCookie:
@@ -2079,6 +2253,16 @@ components:
       description: Per-session CSRF token returned by GET /api/v1/auth/me; required on all authenticated POST, PUT, and DELETE calls.
 
   parameters:
+    DelegationIdParam:
+      name: delegationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NotificationIdParam:
+      name: notificationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     PasskeyIdParam:
       name: passkeyId
       in: path
@@ -3560,3 +3744,72 @@ components:
       required: [body]
       properties:
         body: { type: string, minLength: 1 }
+    DelegationItem:
+      type: object
+      required: [id, principal_id, delegate_id, starts_at, ends_at, reason, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        principal_id: { type: string, format: uuid }
+        delegate_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string }
+        revoked_at: { type: [string, "null"], format: date-time }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DelegationListResponse:
+      type: object
+      required: [delegations, total, limit, offset]
+      properties:
+        delegations:
+          type: array
+          items: { $ref: "#/components/schemas/DelegationItem" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    CreateDelegationRequest:
+      type: object
+      required: [delegate_id, starts_at, ends_at]
+      properties:
+        principal_id: { type: string, format: uuid }
+        delegate_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500, default: "" }
+    UpdateDelegationRequest:
+      type: object
+      required: [starts_at, ends_at]
+      properties:
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500, default: "" }
+    NotificationItem:
+      type: object
+      required: [id, user_id, event_type, title_ja, title_en, body_ja, body_en, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        event_type: { type: string }
+        request_id: { type: [string, "null"], format: uuid }
+        title_ja: { type: string }
+        title_en: { type: string }
+        body_ja: { type: string }
+        body_en: { type: string }
+        read_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationListResponse:
+      type: object
+      required: [notifications, total, limit, offset]
+      properties:
+        notifications:
+          type: array
+          items: { $ref: "#/components/schemas/NotificationItem" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    UnreadCountResponse:
+      type: object
+      required: [unread_count]
+      properties:
+        unread_count: { type: integer }

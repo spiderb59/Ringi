@@ -115,3 +115,19 @@ type Notification struct {
 	ReadAt    *time.Time
 	CreatedAt time.Time
 }
+
+// DelegationPage holds a paginated slice of delegations.
+type DelegationPage struct {
+	Delegations []Delegation
+	Total       int64
+	Limit       int
+	Offset      int
+}
+
+// NotificationPage holds a paginated slice of notifications.
+type NotificationPage struct {
+	Notifications []Notification
+	Total         int64
+	Limit         int
+	Offset        int
+}
