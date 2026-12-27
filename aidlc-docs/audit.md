@@ -804,3 +804,7 @@
   1. Authored `docs/jp/screens/auth/AUTH-01-login.md` (Japanese source of truth) and mirrored `docs/en/screens/auth/AUTH-01-login.md` with identical front matter and heading structure.
   2. Added stdlib-only `scripts/check_screen_docs.py` validating required front-matter keys, unique routes, component paths, router `meta.permissions`, OpenAPI `operationId`s, `web/src/` `data-testid`s, JA/EN `i18n_prefix`, backend `audit_events`, and JP/EN front-matter + heading parity.
   3. Wired `python3 scripts/check_screen_docs.py .` into `Makefile` (`lint`) and `.github/workflows/ci.yml` (`lint` job), and updated `docs/{jp,en}/screens/README.md`.
+
+## 2026-12-27T13:37+09:00 — `D2`: Auth, Account & Shared Shell Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `AUTH-02`, `ACCT-01`, `SYS-01`, and `SYS-02` under `docs/{jp,en}/screens/` and updated both `README.md` indexes.
