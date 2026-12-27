@@ -857,3 +857,7 @@
 ## 2026-12-27T14:49+09:00 — `U3-C4`: Catalog Store & Echo v5 Handlers (`unit/3-request-types-and-chains`)
 - **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
 - **Action**: Added `internal/store/store_catalog.go` (`CatalogStore` over `pgx/v5` + `sqlc` with atomic step replacement and transactional `audit_events`) and `internal/httpapi/catalog_handlers.go`; wired `Catalog` into `handler.go`, `routes.go`, `server.go` (domain error & sentinel mappings), `cmd/ringi/serve.go`, and endpoint/unit test harnesses. `TestRateLimiter_RouteCoverage` now passes (removed from Known Failures Register) and `TestOpenAPI_RateLimit429Coverage` updated to `52` operations. `make lint` green (`0 issues.`).
+
+## 2026-12-27T14:52+09:00 — `U3-C5`: `testcontainers-go` Catalog & Chain-Preview Endpoint Suite (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/endpoint/catalog_postgres_test.go` and wired it into `TestOpenAPIEndpointChecklistAndQAWorkflow` covering all 10 new Unit 3 OpenAPI operations over real `postgres:17-alpine` (`401`, `403` RBAC, `403` CSRF, `409` duplicate code, `422` invalid sort, atomic step replacement, `99_999` vs `100_000` preview-chain, and `audit_events` rows). `OpenAPI checklist coverage: 55/55 operations covered` — `TestOpenAPIEndpointChecklistAndQAWorkflow` PASS (`-race`) and removed from Known Failures Register.
