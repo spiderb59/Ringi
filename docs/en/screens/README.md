@@ -20,8 +20,8 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 | `ADM-DEP-03` | Tier Labels | `/admin/departments/tier-labels` | `departments:manage` | Admin | [admin/ADM-DEP-03-tier-labels.md](./admin/ADM-DEP-03-tier-labels.md) | Complete (`D3`) |
 | `ADM-USR-01` | Users List | `/admin/users` | `users:manage` / `rbac:manage` / `users:manage_2fa` | Admin | [admin/ADM-USR-01-users-list.md](./admin/ADM-USR-01-users-list.md) | Complete (`D4`) |
 | `ADM-USR-02` | User Create / Edit | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | Admin (shared, `mode` column) | [admin/ADM-USR-02-user-edit.md](./admin/ADM-USR-02-user-edit.md) | Complete (`D4`) |
-| `ADM-ROL-01` | Roles List | `/admin/roles` | `rbac:manage` | Admin | `admin/ADM-ROL-01-roles-list.md` | Planned (`D5`) |
-| `ADM-ROL-02` | Role Create / Edit | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | Admin (shared, `mode` column) | `admin/ADM-ROL-02-role-edit.md` | Planned (`D5`) |
+| `ADM-ROL-01` | Roles List | `/admin/roles` | `rbac:manage` | Admin | [admin/ADM-ROL-01-roles-list.md](./admin/ADM-ROL-01-roles-list.md) | Complete (`D5`) |
+| `ADM-ROL-02` | Role Create / Edit | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | Admin (shared, `mode` column) | [admin/ADM-ROL-02-role-edit.md](./admin/ADM-ROL-02-role-edit.md) | Complete (`D5`) |
 
 ## Authoring & Review Order
 

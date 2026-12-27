@@ -20,8 +20,8 @@
 | `ADM-DEP-03` | 階層ラベル設定 | `/admin/departments/tier-labels` | `departments:manage` | 管理 | [admin/ADM-DEP-03-tier-labels.md](./admin/ADM-DEP-03-tier-labels.md) | 完了（`D3`） |
 | `ADM-USR-01` | ユーザー一覧 | `/admin/users` | `users:manage` / `rbac:manage` / `users:manage_2fa` | 管理 | [admin/ADM-USR-01-users-list.md](./admin/ADM-USR-01-users-list.md) | 完了（`D4`） |
 | `ADM-USR-02` | ユーザー作成・編集 | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | 管理（共用・`mode` 列） | [admin/ADM-USR-02-user-edit.md](./admin/ADM-USR-02-user-edit.md) | 完了（`D4`） |
-| `ADM-ROL-01` | ロール一覧 | `/admin/roles` | `rbac:manage` | 管理 | `admin/ADM-ROL-01-roles-list.md` | 予定（`D5`） |
-| `ADM-ROL-02` | ロール作成・編集 | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | 管理（共用・`mode` 列） | `admin/ADM-ROL-02-role-edit.md` | 予定（`D5`） |
+| `ADM-ROL-01` | ロール一覧 | `/admin/roles` | `rbac:manage` | 管理 | [admin/ADM-ROL-01-roles-list.md](./admin/ADM-ROL-01-roles-list.md) | 完了（`D5`） |
+| `ADM-ROL-02` | ロール作成・編集 | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | 管理（共用・`mode` 列） | [admin/ADM-ROL-02-role-edit.md](./admin/ADM-ROL-02-role-edit.md) | 完了（`D5`） |
 
 ## 作成・レビュー順序
 
