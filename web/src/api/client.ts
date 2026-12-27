@@ -80,6 +80,13 @@ export type DelegationListResponse = components['schemas']['DelegationListRespon
 export type NotificationItem = components['schemas']['NotificationItem']
 export type NotificationListResponse = components['schemas']['NotificationListResponse']
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse']
+export type AuditEventItem = components['schemas']['AuditEventItem']
+export type AuditEventListResponse = components['schemas']['AuditEventListResponse']
+export type OpsSummaryResponse = components['schemas']['OpsSummaryResponse']
+export type ReminderSweepResponse = components['schemas']['ReminderSweepResponse']
+export type DocListItem = components['schemas']['DocListItem']
+export type DocListResponse = components['schemas']['DocListResponse']
+export type DocContentResponse = components['schemas']['DocContentResponse']
 
 export interface WorkflowListFilter {
   status?: RequestStatus
@@ -775,6 +782,40 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
     markAllNotificationsRead(): Promise<UnreadCountResponse> {
       return requestJson<UnreadCountResponse>('PUT', '/api/v1/notifications/read-all')
+    },
+    listAuditEvents(
+      filter: {
+        event_type?: string
+        entity_type?: string
+        limit?: number
+        offset?: number
+      } = {},
+    ): Promise<AuditEventListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.event_type) qs.set('event_type', filter.event_type)
+      if (filter.entity_type) qs.set('entity_type', filter.entity_type)
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<AuditEventListResponse>('GET', `/api/v1/admin/audit-events${suffix}`)
+    },
+    getOpsSummary(): Promise<OpsSummaryResponse> {
+      return requestJson<OpsSummaryResponse>('GET', '/api/v1/admin/ops/summary')
+    },
+    triggerReminderSweep(): Promise<ReminderSweepResponse> {
+      return requestJson<ReminderSweepResponse>('POST', '/api/v1/admin/ops/reminders/sweep')
+    },
+    listAdminDocs(lang: 'en' | 'jp'): Promise<DocListResponse> {
+      return requestJson<DocListResponse>(
+        'GET',
+        `/api/v1/admin/docs?lang=${encodeURIComponent(lang)}`,
+      )
+    },
+    getAdminDocContent(lang: 'en' | 'jp', path: string): Promise<DocContentResponse> {
+      return requestJson<DocContentResponse>(
+        'GET',
+        `/api/v1/admin/docs/content?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`,
+      )
     },
   }
 }

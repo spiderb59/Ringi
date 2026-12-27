@@ -31,6 +31,10 @@ tags:
     description: Time-bounded proxy approval delegation rules
   - name: Notifications
     description: Persistent in-app notification stream and unread counter
+  - name: Audit
+    description: Read-only append-only audit trail explorer and streaming CSV export
+  - name: Ops
+    description: Operational command dashboard, manual reminder sweep, and embedded design docs
 paths:
   /healthz:
     get:
@@ -2234,6 +2238,158 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/audit-events:
+    get:
+      tags: [Audit]
+      summary: List audit trail events (paginated, strictly GET-only)
+      operationId: listAuditEvents
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: event_type
+          in: query
+          schema: { type: string }
+        - name: entity_type
+          in: query
+          schema: { type: string }
+        - name: actor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: department_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated audit events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEventListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/audit-events/export.csv:
+    get:
+      tags: [Audit]
+      summary: Stream audit trail as UTF-8 BOM CSV with formula-injection sanitization
+      operationId: exportAuditEventsCSV
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: event_type
+          in: query
+          schema: { type: string }
+        - name: entity_type
+          in: query
+          schema: { type: string }
+        - name: actor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: department_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: UTF-8 BOM CSV stream
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/ops/summary:
+    get:
+      tags: [Ops]
+      summary: Get operational command dashboard health summary
+      operationId: getOpsSummary
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Operational summary counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSummaryResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/ops/reminders/sweep:
+    post:
+      tags: [Ops]
+      summary: Manually trigger an idempotent stale-step reminder sweep
+      operationId: triggerReminderSweep
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Reminder sweep completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderSweepResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/docs:
+    get:
+      tags: [Ops]
+      summary: List embedded bilingual design docs
+      operationId: listAdminDocs
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: lang
+          in: query
+          required: true
+          schema: { type: string, enum: [en, jp] }
+      responses:
+        "200":
+          description: List of embedded markdown documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocListResponse"
+        "400": { $ref: "#/components/responses/UnprocessableEntity" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/admin/docs/content:
+    get:
+      tags: [Ops]
+      summary: Read a single embedded markdown design document (traversal-protected)
+      operationId: getAdminDocContent
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: lang
+          in: query
+          required: true
+          schema: { type: string, enum: [en, jp] }
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Markdown document contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocContentResponse"
+        "400": { $ref: "#/components/responses/UnprocessableEntity" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 components:
   securitySchemes:
     sessionCookie:
@@ -3813,3 +3969,62 @@ components:
       required: [unread_count]
       properties:
         unread_count: { type: integer }
+    AuditEventItem:
+      type: object
+      required: [public_id, occurred_at, actor_kind, event_type, entity_type, entity_id, metadata]
+      properties:
+        public_id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor_kind: { type: string, enum: [user, system] }
+        actor_id: { type: [string, "null"], format: uuid }
+        on_behalf_of_id: { type: [string, "null"], format: uuid }
+        department_id: { type: [string, "null"], format: uuid }
+        event_type: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        request_id: { type: [string, "null"], format: uuid }
+        metadata: { type: object, additionalProperties: true }
+    AuditEventListResponse:
+      type: object
+      required: [events, total, limit, offset]
+      properties:
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEventItem" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    OpsSummaryResponse:
+      type: object
+      required: [in_review_requests, stale_steps, departments_missing_leaders, active_users, audit_event_count]
+      properties:
+        in_review_requests: { type: integer }
+        stale_steps: { type: integer }
+        departments_missing_leaders: { type: integer }
+        active_users: { type: integer }
+        audit_event_count: { type: integer }
+    ReminderSweepResponse:
+      type: object
+      required: [dispatched]
+      properties:
+        dispatched: { type: integer }
+    DocListItem:
+      type: object
+      required: [lang, path]
+      properties:
+        lang: { type: string, enum: [en, jp] }
+        path: { type: string }
+    DocListResponse:
+      type: object
+      required: [docs]
+      properties:
+        docs:
+          type: array
+          items: { $ref: "#/components/schemas/DocListItem" }
+    DocContentResponse:
+      type: object
+      required: [lang, path, content]
+      properties:
+        lang: { type: string, enum: [en, jp] }
+        path: { type: string }
+        content: { type: string }

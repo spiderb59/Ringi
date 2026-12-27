@@ -39,6 +39,11 @@ const canManageUsers = computed(() => {
 })
 const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
 const canManageCatalog = computed(() => auth.user?.permissions.includes('catalog:manage') ?? false)
+const canAdminDashboard = computed(
+  () => auth.user?.permissions.includes('admin:dashboard') ?? false,
+)
+const canAuditRead = computed(() => auth.user?.permissions.includes('audit:read') ?? false)
+const canAdminDocs = computed(() => auth.user?.permissions.includes('admin:docs') ?? false)
 const canActSteps = computed(() => auth.user?.permissions.includes('steps:act_assigned') ?? false)
 const canReadOwn = computed(() => auth.user?.permissions.includes('requests:read_own') ?? false)
 const canCreateReq = computed(() => auth.user?.permissions.includes('requests:create') ?? false)
@@ -160,6 +165,33 @@ const adminItems = computed<SidebarNavItem[]>(() => {
       href: '/admin/request-types',
       testId: 'nav-admin-request-types',
       active: route.path.startsWith('/admin/request-types'),
+    })
+  }
+  if (canAdminDashboard.value) {
+    items.push({
+      id: 'admin-ops',
+      label: t('app.navOps'),
+      href: '/admin',
+      testId: 'nav-admin-ops',
+      active: route.path === '/admin',
+    })
+  }
+  if (canAuditRead.value) {
+    items.push({
+      id: 'admin-audit',
+      label: t('app.navAudit'),
+      href: '/admin/audit',
+      testId: 'nav-admin-audit',
+      active: route.path.startsWith('/admin/audit'),
+    })
+  }
+  if (canAdminDocs.value) {
+    items.push({
+      id: 'admin-docs',
+      label: t('app.navDocs'),
+      href: '/admin/docs',
+      testId: 'nav-admin-docs',
+      active: route.path.startsWith('/admin/docs'),
     })
   }
   return items

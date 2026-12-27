@@ -51,6 +51,10 @@ func (h *Handler) hasNotifyRoutes() bool {
 	return h.Notify != nil
 }
 
+func (h *Handler) hasOpsAuditRoutes() bool {
+	return h.OpsAudit != nil
+}
+
 func registerAuthRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
 	// Pre-auth endpoints (public or preAuthCookie — no full session yet).
 	rl.route(v1, "/api/v1", http.MethodPost, "/auth/login", RateLimitTierAuth, h.login)

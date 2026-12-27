@@ -96,6 +96,7 @@ func runServe(cfg config.Config) error {
 	}
 	workflowStore := store.NewWorkflowStore(pool, catalogStore)
 	notifyStore := store.NewNotifyStore(pool)
+	opsAuditStore := store.NewOpsAuditStore(pool, notifyStore)
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -154,6 +155,7 @@ func runServe(cfg config.Config) error {
 		Catalog:        catalogSvc,
 		Workflow:       workflowStore,
 		Notify:         notifyStore,
+		OpsAudit:       opsAuditStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		return fmt.Errorf("validate handler deps: %w", err)

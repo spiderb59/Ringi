@@ -22,6 +22,9 @@ import RoleEditView from '../views/admin/RoleEditView.vue'
 import RequestTypesView from '../views/admin/RequestTypesView.vue'
 import RequestTypeEditView from '../views/admin/RequestTypeEditView.vue'
 import ChainBuilderView from '../views/admin/ChainBuilderView.vue'
+import OpsDashboardView from '../views/admin/OpsDashboardView.vue'
+import AuditExplorerView from '../views/admin/AuditExplorerView.vue'
+import DesignDocsView from '../views/admin/DesignDocsView.vue'
 import PendingDashboardView from '../views/PendingDashboardView.vue'
 import RequestsListView from '../views/RequestsListView.vue'
 import RequestComposeView from '../views/RequestComposeView.vue'
@@ -124,6 +127,24 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         name: 'account-security',
         component: AccountSecurityView,
         meta: { titleKey: 'titles.accountSecurity' },
+      },
+      {
+        path: '/admin',
+        name: 'admin-ops',
+        component: OpsDashboardView,
+        meta: { permissions: ['admin:dashboard'], titleKey: 'titles.opsDashboard' },
+      },
+      {
+        path: '/admin/audit',
+        name: 'admin-audit',
+        component: AuditExplorerView,
+        meta: { permissions: ['audit:read'], titleKey: 'titles.auditExplorer' },
+      },
+      {
+        path: '/admin/docs',
+        name: 'admin-docs',
+        component: DesignDocsView,
+        meta: { permissions: ['admin:docs'], titleKey: 'titles.designDocs' },
       },
       {
         path: '/admin/departments',
