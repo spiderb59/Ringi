@@ -56,7 +56,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 		"APP_ENV=qa",
 		"HTTP_ADDR=" + httpAddr,
 		"DATABASE_URL=" + dbURL,
-		"SESSION_SECRET=smoke-test-local-ephemeral-secret-key-at-least-32-bytes",
+		"SESSION_SECRET=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
 		"TESTDATA_ENABLED=on",
 	}
 

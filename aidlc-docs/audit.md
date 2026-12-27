@@ -771,3 +771,8 @@
   3. Wired `bindDefaultUnauthorizedHandler` in `web/src/main.ts` to call `auth.clearSession()` and redirect via `loginRedirectLocation(current)` (`P9` helper) when not already on `/login` or `/login/2fa`.
   4. Removed duplicated `err.status === 401` checks from `web/src/composables/useAccountSecurity.ts` (4) and `web/src/stores/auth.ts` (2 pre-auth handlers), keeping `clearSession` exported on the auth store.
   5. Added `web/src/__tests__/api-client-session.spec.ts` (4 tests covering central 401, opt-outs, timeout → `errors.timeout`, and guarded `res.json()`).
+
+## 2026-12-27T13:15+09:00 — `B3.1`: Use Non-Placeholder `SESSION_SECRET` in Entrypoint Smoke Test (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"also fix this"* (`2026-12-27T13:13:51+09:00`).
+- **Action**:
+  1. Replaced `"smoke-test-local-ephemeral-secret-key-at-least-32-bytes"` (which contained the `B3`-rejected `"secret-key"` marker) with a 64-hex test secret in `cmd/ringi/smoke_postgres_test.go`.
