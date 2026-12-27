@@ -935,3 +935,8 @@
 ## 2026-12-27T23:33+09:00 — `U5-C7`: Bilingual User Screen Design Docs (`USR-WF-01`..`05`), Screenshots & Close-Out (`unit/5-core-screens`)
 - **User Approval**: *"yes go ahead"* (`2026-12-27T23:26:59+09:00`).
 - **Action**: Updated `pending-dashboard.spec.ts` and `lifecycle-decisions.spec.ts` to run as `applicant@qa.local` after live QA confirmed `admin` role intentionally excludes applicant/approver permissions; rebuilt `ringi-qa`, ran `make docs-screens` capturing fresh JA/EN `1280×800` screenshots (`requests-list.png`, `request-compose.png`), added bilingual docs `USR-WF-01`–`USR-WF-05` under `docs/{jp,en}/screens/user/`, updated `docs/{jp,en}/screens/README.md`, `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md`. Verified `check_screen_docs.py` (`20/20`) and `make test-e2e` (**`14 passed (11.2s)`**).
+
+## 2026-12-27T23:45+09:00 — `U6-C1`: Delegations, Proxy Attribution & Notifications Schema + `sqlc` (`unit/6-delegation-notifications-reminders`)
+- **User Approval**: *"continue"* (`2026-12-27T23:43:55+09:00`).
+- **Skills Audit**: Verified governing skills (`go-migrations-goose`, `go-sqlc-workflow`, `go-concurrency`, `go-context`, `go-http-production`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-styling`, `ui-ux-pro-max`, `vue-components`) present in `.agents/skills/`.
+- **Action**: Branched `unit/6-delegation-notifications-reminders` from merged `main` (`0ef61f4`, PR #7); added `migrations/00008_delegations_and_notifications.sql` (`delegations`, `step_instances.acted_on_behalf_of_id`/`reminded_at`, `notifications`) and `internal/store/queries/{delegations,notifications}.sql`; ran `make sqlc` (`vet` + `generate`).
