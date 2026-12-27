@@ -80,6 +80,20 @@ type Permission struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type RequestType struct {
+	ID            pgtype.UUID
+	Code          string
+	NameJa        string
+	NameEn        string
+	DescriptionJa string
+	DescriptionEn string
+	AmountPolicy  string
+	FieldDefs     []byte
+	IsActive      bool
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
 type Role struct {
 	ID            pgtype.UUID
 	Code          string
@@ -177,4 +191,18 @@ type WebauthnCredential struct {
 	LastUsedAt      pgtype.Timestamptz
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+}
+
+type WorkflowStep struct {
+	ID            pgtype.UUID
+	RequestTypeID pgtype.UUID
+	Position      int32
+	NameJa        string
+	NameEn        string
+	TargetKind    string
+	TargetUserID  pgtype.UUID
+	TargetRole    pgtype.Text
+	MinAmountYen  pgtype.Int8
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
 }

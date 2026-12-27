@@ -2,8 +2,8 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 2 (`unit/2-auth-2fa-users-rbac`) Ready for `U2-C8` (`U2-C1`..`U2-C7`, Separation-of-Concerns Refactor `R1a`–`R2`, and 2026-12-20 AI-DLC Rule Amendments Complete)**
-- **Active Branch**: `unit/2-auth-2fa-users-rbac`
+- **Current Phase**: **CONSTRUCTION — Unit 3 (`unit/3-request-types-and-chains`, `U3-C1` in progress)**
+- **Active Branch**: `unit/3-request-types-and-chains`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
 
@@ -35,8 +35,8 @@
 - [x] **U1 — Scaffold & Walking Skeleton** (`unit/1-scaffold`) — Installed 20 Go + 5 frontend skills, Go layout (`cmd/ringi`, `internal/{config,store,httpapi}`), `goose` + `pgx/v5` + `sqlc` config, `api/openapi.yaml` + `openapi-typescript`, Vue 3 + Vite + `vue-i18n` + CSS tokens, `Dockerfile`, `compose.yaml` (`app`, `postgres :5434`, `mailpit`, `swagger-ui :8081`), CI, and `docs/{en,jp}` foundation.
 - [x] **U1-QA — QA Foundation** (`unit/1-scaffold`, separate commit) — Added isolated `ringi-qa` stack (`compose.qa.yaml`, `.env.example` + `.env.qa.example`, `:8090` / PG `:5435` / Mailpit `:8026`+`:1026`), `00002_qa_foundation.sql` (`audit_events` with FK-free UUID snapshot columns + append-only trigger, `jobs`, `testdata_batches`, `testdata_records`), `internal/testgen` (`Clock`-injected journey engine + worker), `/api/openapi.yaml` + `/api/v1/meta.environment` + `/api/v1/admin/dev-tools/testdata/*`, CLI `app:generate-test-data`, backend-driven vermillion `QA ENVIRONMENT` banner + `(QA)` title suffix, `make qa-*`/`fe-*`/`test-*`, and Playwright smoke (`web/e2e/smoke.spec.ts`).
 - [x] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac` — **COMPLETE**, Draft PR #4 ready for author review/merge)
-- [x] **U2.1 — Admin UX Foundation: Sidebar Shell, Pagination & Separate Pages** (`unit/2-auth-2fa-users-rbac`, same Draft PR #4 — `U2.1-C1`..`U2.1-C5` complete + Users table overflow-menu fix + pre-merge hardening `H1`..`H6` + QA placeholder `SESSION_SECRET` rejection + Batch A `A1`/`A1.1`/`A2`/`A3`/`A3.1`/`A3.2`/`A4`/`A7` + Batch P `P1`–`P9`/`P9.1` + Batch B `B1`–`B8`/`B3.1`/`B3.2` complete + Screen Docs `D0`–`D7` + `D6.1` screenshots embedded (12/12 validated, 22 PNGs))
-- [ ] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — chunks `U3-C1`..`U3-C7`, `not fed`)
+- [x] **U2.1 — Admin UX Foundation: Sidebar Shell, Pagination & Separate Pages** (`unit/2-auth-2fa-users-rbac`, merged in PR #4 at `3091444`)
+- [ ] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — `U3-C1` done, `U3-C2`..`U3-C7` next)
 - [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — chunks `U4-C1`..`U4-C8`, `not fed`)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
 - [ ] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — chunks `U5-C1`..`U5-C7`, `not fed`)
