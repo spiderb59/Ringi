@@ -96,15 +96,6 @@ func runServe(cfg config.Config) error {
 	}
 	workflowStore := store.NewWorkflowStore(pool, catalogStore)
 	notifyStore := store.NewNotifyStore(pool)
-	reminderWorker := notify.NewReminderWorker(notifyStore, 15*time.Minute, notify.StaleStepThreshold, time.Now, logger)
-	reminderDone := make(chan struct{})
-	go func() {
-		defer close(reminderDone)
-		reminderWorker.Run(ctx)
-	}()
-	defer func() {
-		<-reminderDone
-	}()
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -112,6 +103,16 @@ func runServe(cfg config.Config) error {
 
 	// Shutdown order per go-http-production: 1) HTTP drain -> 2) background worker exit -> 3) pool.Close().
 	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	reminderWorker := notify.NewReminderWorker(notifyStore, 15*time.Minute, notify.StaleStepThreshold, time.Now, slog.Default())
+	reminderDone := make(chan struct{})
+	go func() {
+		defer close(reminderDone)
+		reminderWorker.Run(workerCtx)
+	}()
+	defer func() {
+		cancelWorker()
+		<-reminderDone
+	}()
 	var workerDone <-chan struct{}
 	if cfg.TestdataEnabled {
 		w := testgen.NewWorker(coord, 250*time.Millisecond)
