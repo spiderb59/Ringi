@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `SYS-01` | 認証済み共通シェル | `/*`（認証後レイアウト） | 認証済み | 共通シェル | `system/SYS-01-authenticated-shell.md` | 予定（`D2`） |
 | `SYS-02` | 未認証共通シェル | `/login`, `/login/2fa` | なし | 共通シェル | `system/SYS-02-centered-auth-shell.md` | 予定（`D2`） |
-| `AUTH-01` | サインイン | `/login` | なし | 利用者 | `auth/AUTH-01-login.md` | 予定（`D1` 例示・レビュー対象） |
+| `AUTH-01` | サインイン | `/login` | なし | 利用者 | [auth/AUTH-01-login.md](./auth/AUTH-01-login.md) | 完了（`D1` レビュー待ち） |
 | `AUTH-02` | 二要素認証（OTP / パスキー） | `/login/2fa` | 事前認証（`preauth`） | 利用者 | `auth/AUTH-02-two-factor.md` | 予定（`D2`） |
 | `ACCT-01` | アカウントとセキュリティ | `/account/security` | 認証済み | 利用者 | `account/ACCT-01-account-security.md` | 予定（`D2`） |
 | `ADM-DEP-01` | 部署一覧 | `/admin/departments` | `departments:manage` | 管理 | `admin/ADM-DEP-01-departments-list.md` | 予定（`D3`） |

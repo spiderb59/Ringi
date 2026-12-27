@@ -24,6 +24,7 @@ jobs:
           python3 .agents/skills/go-context/scripts/check_ctx.py .
           python3 scripts/check_config_docs.py .
           python3 -m unittest scripts/test_check_config_docs.py
+          python3 scripts/check_screen_docs.py .
 
       - name: Run go vet
         run: go vet ./...

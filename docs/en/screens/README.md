@@ -12,7 +12,7 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 | --- | --- | --- | --- | --- | --- | --- |
 | `SYS-01` | Authenticated Shell | `/*` (authenticated layout) | authenticated | Shell | `system/SYS-01-authenticated-shell.md` | Planned (`D2`) |
 | `SYS-02` | Centered Auth Shell | `/login`, `/login/2fa` | none | Shell | `system/SYS-02-centered-auth-shell.md` | Planned (`D2`) |
-| `AUTH-01` | Sign In | `/login` | none | User | `auth/AUTH-01-login.md` | Planned (`D1` exemplar, review gate) |
+| `AUTH-01` | Sign In | `/login` | none | User | [auth/AUTH-01-login.md](./auth/AUTH-01-login.md) | Complete (`D1` review gate) |
 | `AUTH-02` | Two-Factor Auth (OTP / Passkey) | `/login/2fa` | pre-auth (`preauth`) | User | `auth/AUTH-02-two-factor.md` | Planned (`D2`) |
 | `ACCT-01` | Account & Security | `/account/security` | authenticated | User | `account/ACCT-01-account-security.md` | Planned (`D2`) |
 | `ADM-DEP-01` | Departments List | `/admin/departments` | `departments:manage` | Admin | `admin/ADM-DEP-01-departments-list.md` | Planned (`D3`) |

@@ -797,3 +797,10 @@
   1. Added bilingual screen design docs index at `docs/{jp,en}/screens/README.md` cataloging all 12 screens + shared shells (`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `ACCT-01`, `ADM-DEP-01`..`03`, `ADM-USR-01`..`02`, `ADM-ROL-01`..`02`).
   2. Added `docs/{jp,en}/screens/CONVENTIONS.md` defining JA-first parity, YAML front-matter schema, shared create/edit `mode` column, `scripts/check_screen_docs.py` contract (enforced from `D1`), and `make docs-screens` screenshot rules.
   3. Added `docs/{jp,en}/screens/TEMPLATE.md` with the required YAML front matter and all 12 standard numbered sections.
+
+## 2026-12-27T13:32+09:00 — `D1`: `AUTH-01` Exemplar Screen Design Doc & `check_screen_docs.py` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D1"* (`2026-12-27T13:30:41+09:00`).
+- **Action**:
+  1. Authored `docs/jp/screens/auth/AUTH-01-login.md` (Japanese source of truth) and mirrored `docs/en/screens/auth/AUTH-01-login.md` with identical front matter and heading structure.
+  2. Added stdlib-only `scripts/check_screen_docs.py` validating required front-matter keys, unique routes, component paths, router `meta.permissions`, OpenAPI `operationId`s, `web/src/` `data-testid`s, JA/EN `i18n_prefix`, backend `audit_events`, and JP/EN front-matter + heading parity.
+  3. Wired `python3 scripts/check_screen_docs.py .` into `Makefile` (`lint`) and `.github/workflows/ci.yml` (`lint` job), and updated `docs/{jp,en}/screens/README.md`.
