@@ -17,6 +17,7 @@ import (
 	"github.com/spiderb59/ringi/api"
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/testgen"
 )
@@ -206,14 +207,14 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		if ver == "" {
 			ver = cfg.Version
 		}
-		locale := meta.DefaultLocale
-		if locale == "" {
-			locale = "ja"
+		defLocale := meta.DefaultLocale
+		if defLocale == "" {
+			defLocale = string(locale.Default)
 		}
 		return c.JSON(http.StatusOK, metaResp{
 			ProductName:   meta.ProductName,
 			Version:       ver,
-			DefaultLocale: locale,
+			DefaultLocale: defLocale,
 			Environment:   cfg.Environment,
 		})
 	})
@@ -253,7 +254,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 		if err != nil {
 			return auth.Principal{}, auth.ErrUnauthenticated
 		}
-		if !p.HasRole("admin") {
+		if !p.HasRole(org.RoleCodeAdmin) {
 			return auth.Principal{}, ErrForbidden
 		}
 		if checkCSRF {

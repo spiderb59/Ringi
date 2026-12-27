@@ -151,10 +151,7 @@ func (s *Service) ResendEmailOTP(ctx context.Context, preTok PreAuthToken) (Rese
 		return ResendOTPResult{}, err
 	}
 
-	displayName := profile.DisplayNameJA
-	if profile.Locale == "en" && profile.DisplayNameEN != "" {
-		displayName = profile.DisplayNameEN
-	}
+	displayName := localizedDisplayName(profile.Locale, profile.DisplayNameJA, profile.DisplayNameEN)
 	if s.mailer != nil {
 		if err := SendLoginOTP(ctx, s.mailer, EmailOTPMessage{
 			ToEmail:     profile.Email,

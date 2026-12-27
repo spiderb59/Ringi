@@ -15,6 +15,7 @@ import (
 
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 	"github.com/spiderb59/ringi/migrations"
@@ -88,7 +89,7 @@ func (s *Store) GetMeta(ctx context.Context) (config.MetaInfo, error) {
 	return config.MetaInfo{
 		ProductName:   productName,
 		Version:       s.version,
-		DefaultLocale: "ja",
+		DefaultLocale: string(locale.Default),
 	}, nil
 }
 

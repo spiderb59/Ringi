@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"strings"
-)
 
-const defaultUserLocale = "ja"
+	"github.com/spiderb59/ringi/internal/locale"
+)
 
 // PasswordHasher hashes a plaintext initial password before user persistence.
 type PasswordHasher interface {
@@ -58,9 +58,9 @@ func (s *Service) ProvisionUser(ctx context.Context, in ProvisionUserInput) (Adm
 	if err != nil {
 		return AdminUser{}, err
 	}
-	locale := strings.TrimSpace(in.Locale)
-	if locale == "" {
-		locale = defaultUserLocale
+	loc := strings.TrimSpace(in.Locale)
+	if loc == "" {
+		loc = string(locale.Default)
 	}
 	return s.creator.CreateUser(ctx, CreateUserInput{
 		Email:             strings.TrimSpace(in.Email),
@@ -71,7 +71,7 @@ func (s *Service) ProvisionUser(ctx context.Context, in ProvisionUserInput) (Adm
 		Tier:              in.Tier,
 		ReportsToID:       in.ReportsToID,
 		IsFinanceApprover: in.IsFinanceApprover,
-		Locale:            locale,
+		Locale:            loc,
 		IsActive:          true,
 		RoleIDs:           in.RoleIDs,
 		ActorID:           in.ActorID,

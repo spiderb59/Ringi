@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
@@ -279,12 +280,12 @@ func (s *OrgStore) CreateUser(ctx context.Context, in CreateUserInput) (AdminUse
 	if !in.Tier.Valid() {
 		return AdminUserRecord{}, org.ErrInvalidTier
 	}
-	locale := in.Locale
-	if locale == "" {
-		locale = LocaleJA
+	loc := in.Locale
+	if loc == "" {
+		loc = string(locale.Default)
 	}
-	if !isValidLocale(locale) {
-		return AdminUserRecord{}, &org.ValidationError{Field: "locale", Message: "must be ja or en"}
+	if !isValidLocale(loc) {
+		return AdminUserRecord{}, &org.ValidationError{Field: "locale", Message: locale.ValidationMessage()}
 	}
 
 	deptUUID, err := ParseUUID(strings.TrimSpace(in.DepartmentID))
@@ -346,7 +347,7 @@ func (s *OrgStore) CreateUser(ctx context.Context, in CreateUserInput) (AdminUse
 			DepartmentTier:    string(in.Tier),
 			ReportsToID:       reportsToUUID,
 			IsFinanceApprover: in.IsFinanceApprover,
-			Locale:            locale,
+			Locale:            loc,
 			IsActive:          in.IsActive,
 		}); err != nil {
 			return err

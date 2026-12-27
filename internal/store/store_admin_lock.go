@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 )
 
@@ -40,7 +41,7 @@ func (s *OrgStore) RecoverAdmin(ctx context.Context, email string) (RecoverAdmin
 		if err != nil {
 			return err
 		}
-		adminRole, err := q.GetRoleByCode(ctx, "admin")
+		adminRole, err := q.GetRoleByCode(ctx, org.RoleCodeAdmin)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -73,7 +74,7 @@ func (s *OrgStore) RecoverAdmin(ctx context.Context, email string) (RecoverAdmin
 		}
 		hasAdmin := false
 		for _, r := range roles {
-			if r.ID == adminRole.ID || r.Code == "admin" {
+			if r.ID == adminRole.ID || r.Code == org.RoleCodeAdmin {
 				hasAdmin = true
 				break
 			}

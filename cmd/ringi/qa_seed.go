@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 	"github.com/spiderb59/ringi/internal/testgen"
@@ -87,9 +88,9 @@ func runQAAccountsJourney(
 	for _, r := range roles {
 		roleIDs[r.Code] = r.ID
 	}
-	adminRoleID, ok := roleIDs["admin"]
+	adminRoleID, ok := roleIDs[org.RoleCodeAdmin]
 	if !ok {
-		return fmt.Errorf("built-in role %q not found (run migrate / SeedRBAC first)", "admin")
+		return fmt.Errorf("built-in role %q not found (run migrate / SeedRBAC first)", org.RoleCodeAdmin)
 	}
 	applicantRoleID, ok := roleIDs["applicant"]
 	if !ok {
@@ -140,7 +141,7 @@ func runQAAccountsJourney(
 			DisplayNameEN: acct.nameEN,
 			DepartmentID:  deptID,
 			Tier:          acct.tier,
-			Locale:        "ja",
+			Locale:        string(locale.Default),
 			RoleIDs:       []string{acct.roleID},
 		})
 		if err != nil {

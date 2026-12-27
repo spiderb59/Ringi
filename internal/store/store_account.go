@@ -8,14 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
-)
-
-// Closed UI locale codes matching users.locale CHECK constraint and OpenAPI Locale enum.
-const (
-	LocaleJA = "ja"
-	LocaleEN = "en"
 )
 
 // AuthenticatedProfile aliases auth.AuthenticatedProfile so AuthStore satisfies domain AccountStore directly.
@@ -177,6 +172,7 @@ func (s *AuthStore) UpdateUserPreferences(ctx context.Context, userID, locale st
 	return updatedAt, nil
 }
 
-func isValidLocale(locale string) bool {
-	return locale == LocaleJA || locale == LocaleEN
+func isValidLocale(raw string) bool {
+	_, err := locale.Parse(raw)
+	return err == nil
 }

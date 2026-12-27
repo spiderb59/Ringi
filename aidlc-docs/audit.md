@@ -615,3 +615,15 @@
   - `make test-endpoint` (`go test -race ./...`) → exit `0` (`cmd/ringi` `12.009s`, `internal/config` `1.143s`, `internal/endpoint` `145.765s`, `internal/httpapi` `1.511s`, `internal/store` `1.242s`).
 - **Retried Commands**:
   - `make lint`: initial sandboxed run returned `403 Forbidden` on `proxy.golang.org` for `golangci-lint@v2.15.0`; re-ran with sandbox bypass (`exit 0`).
+
+## 2026-12-27T09:46+09:00 — `P2`: Shared Locale Package, Role Code Constant, Display-Name Helper & Decoupled Passkey TTL (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P2"* (`2026-12-27T09:43:17+09:00`).
+- **Action**:
+  1. Added stdlib-only leaf package `internal/locale` (`Locale`, `JA`, `EN`, `Default = JA`, `Supported()` defensive copy, `ValidationMessage()`, `Parse()`, `String()`, `Valid()`, `Pick(l, ja, en)`) with table-driven unit tests (`internal/locale/locale_test.go`).
+  2. Added `locale_boundary` `depguard` rule to `.golangci.yml` enforcing `internal/locale` as a leaf package.
+  3. Replaced all non-test `"ja"`/`"en"` literals (except JSON struct tags in `internal/httpapi/org_tier_labels.go`) across `internal/org/service.go`, `internal/httpapi/{server,auth_me,org_users}.go`, `internal/store/{store,store_account,store_users}.go`, and `cmd/ringi/{dev_admin,qa_seed}.go`; validation messages (`"must be ja or en"`) are built from `locale.Supported()` via `locale.ValidationMessage()`. Removed redundant `store.LocaleJA` / `store.LocaleEN`.
+  4. Added `localizedDisplayName` helper in `internal/auth/service_helpers.go` using `locale.Parse` + `locale.Pick` and replaced duplicated display-name logic in `internal/auth/service_login.go` and `internal/auth/service_otp.go`.
+  5. Added `org.RoleCodeAdmin = "admin"` in `internal/org/rbac.go` and replaced all non-test `"admin"` literals in `internal/httpapi/server.go`, `internal/store/{store_rbac_seed,store_admin_lock}.go`, and `cmd/ringi/{dev_admin,qa_seed}.go`.
+  6. Added `auth.DefaultPasskeyChallengeTTL = 5 * time.Minute` in `internal/auth/passkey.go` and decoupled `internal/auth/passkey.go` and `cmd/ringi/serve.go` from `auth.DefaultOTPPolicy().TTL`.
+- **Verification**:
+  - Pending exact-tree `make lint` and `make test-endpoint` run recorded in step report.

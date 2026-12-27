@@ -6,6 +6,9 @@ import (
 	"slices"
 )
 
+// RoleCodeAdmin is the built-in system administrator role code seeded by SeedRBAC.
+const RoleCodeAdmin = "admin"
+
 // Permission represents a closed functional capability code in Ringi's managed RBAC catalog.
 type Permission string
 

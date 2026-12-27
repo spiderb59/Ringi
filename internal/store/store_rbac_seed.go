@@ -88,7 +88,7 @@ var builtInSystemRoles = []builtInRoleSeed{
 		},
 	},
 	{
-		code:          "admin",
+		code:          org.RoleCodeAdmin,
 		nameJA:        "システム管理者",
 		nameEN:        "System Administrator",
 		descriptionJA: "システム運用ダッシュボード、ユーザー・2FA・RBAC・部門・申請種別・監査を統括する管理者ロール",

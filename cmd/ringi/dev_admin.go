@@ -13,6 +13,7 @@ import (
 
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
 )
@@ -103,7 +104,7 @@ func seedDevAdmin(
 		}
 	}
 	for _, u := range users {
-		if u.IsActive && slices.Contains(u.Roles, "admin") {
+		if u.IsActive && slices.Contains(u.Roles, org.RoleCodeAdmin) {
 			return devAdminSeedResult{}, fmt.Errorf("active system admin already exists: %s", u.Email)
 		}
 	}
@@ -138,13 +139,13 @@ func seedDevAdmin(
 	}
 	var adminRoleID string
 	for _, r := range roles {
-		if r.Code == "admin" {
+		if r.Code == org.RoleCodeAdmin {
 			adminRoleID = r.ID
 			break
 		}
 	}
 	if adminRoleID == "" {
-		return devAdminSeedResult{}, errors.New("built-in role \"admin\" not found (run migrate / SeedRBAC first)")
+		return devAdminSeedResult{}, fmt.Errorf("built-in role %q not found (run migrate / SeedRBAC first)", org.RoleCodeAdmin)
 	}
 
 	created, err := orgSvc.ProvisionUser(ctx, org.ProvisionUserInput{
@@ -154,7 +155,7 @@ func seedDevAdmin(
 		DisplayNameEN: devAdminNameEN,
 		DepartmentID:  deptID,
 		Tier:          org.TierDepartmentHead,
-		Locale:        "ja",
+		Locale:        string(locale.Default),
 		RoleIDs:       []string{adminRoleID},
 		// Empty ActorID causes insertAuditEntry to record actor_kind = "system" in the same transaction.
 		ActorID: "",

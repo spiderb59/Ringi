@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 )
 
@@ -215,8 +216,10 @@ func (r createUserReq) Validate() error {
 	if !r.DepartmentTier.Valid() {
 		return org.ErrInvalidTier
 	}
-	if r.Locale != "" && r.Locale != "ja" && r.Locale != "en" {
-		return &ValidationError{Field: "locale", Message: "must be ja or en"}
+	if r.Locale != "" {
+		if _, err := locale.Parse(r.Locale); err != nil {
+			return &ValidationError{Field: "locale", Message: locale.ValidationMessage()}
+		}
 	}
 	return nil
 }

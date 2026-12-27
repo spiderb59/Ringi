@@ -91,6 +91,9 @@ type PasskeyService struct {
 	clock        Clock
 }
 
+// DefaultPasskeyChallengeTTL is the default lifetime for WebAuthn passkey ceremony challenges.
+const DefaultPasskeyChallengeTTL = 5 * time.Minute
+
 // NewPasskeyService constructs a PasskeyService with strict RP ID, origin, UV=required, and preferred resident-key defaults.
 func NewPasskeyService(cfg PasskeyConfig) (*PasskeyService, error) {
 	if strings.TrimSpace(cfg.RPID) == "" {
@@ -104,7 +107,7 @@ func NewPasskeyService(cfg PasskeyConfig) (*PasskeyService, error) {
 	}
 	ttl := cfg.ChallengeTTL
 	if ttl <= 0 {
-		ttl = DefaultOTPPolicy().TTL
+		ttl = DefaultPasskeyChallengeTTL
 	}
 
 	wa, err := webauthn.New(&webauthn.Config{

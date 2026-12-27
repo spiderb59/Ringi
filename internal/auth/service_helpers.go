@@ -6,7 +6,17 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+
+	"github.com/spiderb59/ringi/internal/locale"
 )
+
+func localizedDisplayName(rawLocale, ja, en string) string {
+	loc, err := locale.Parse(rawLocale)
+	if err != nil {
+		loc = locale.Default
+	}
+	return locale.Pick(loc, ja, en)
+}
 
 func (s *Service) resolvePending2FAUserID(ctx context.Context, preTok PreAuthToken) (string, error) {
 	if strings.TrimSpace(string(preTok)) == "" {

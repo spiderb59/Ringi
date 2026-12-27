@@ -181,7 +181,7 @@ func buildPasskeyService(cfg config.WebAuthnConfig, clock auth.Clock) (*auth.Pas
 		RPID:          cfg.RPID,
 		RPDisplayName: cfg.RPDisplayName,
 		RPOrigins:     cfg.RPOrigins,
-		ChallengeTTL:  auth.DefaultOTPPolicy().TTL,
+		ChallengeTTL:  auth.DefaultPasskeyChallengeTTL,
 		Clock:         clock,
 	})
 }

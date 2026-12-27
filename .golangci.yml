@@ -77,3 +77,21 @@ linters:
               desc: "reqid must remain a stdlib-only leaf package and must not import store/*"
             - pkg: "github.com/spiderb59/ringi/cmd/**"
               desc: "internal packages must never import cmd"
+        locale_boundary:
+          files:
+            - "**/internal/locale/**"
+          deny:
+            - pkg: "github.com/spiderb59/ringi/internal/httpapi"
+              desc: "locale must remain a stdlib-only leaf package and must not import httpapi"
+            - pkg: "github.com/spiderb59/ringi/internal/store"
+              desc: "locale must remain a stdlib-only leaf package and must not import store"
+            - pkg: "github.com/spiderb59/ringi/internal/store/**"
+              desc: "locale must remain a stdlib-only leaf package and must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/internal/auth"
+              desc: "locale must remain a stdlib-only leaf package and must not import auth"
+            - pkg: "github.com/spiderb59/ringi/internal/org"
+              desc: "locale must remain a stdlib-only leaf package and must not import org"
+            - pkg: "github.com/spiderb59/ringi/internal/config"
+              desc: "locale must remain a stdlib-only leaf package and must not import config"
+            - pkg: "github.com/spiderb59/ringi/cmd/**"
+              desc: "internal packages must never import cmd"

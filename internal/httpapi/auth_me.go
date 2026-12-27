@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
 )
 
@@ -90,8 +91,8 @@ type updatePreferencesReq struct {
 }
 
 func (r updatePreferencesReq) Validate() error {
-	if r.Locale != "ja" && r.Locale != "en" {
-		return &ValidationError{Field: "locale", Message: "must be ja or en"}
+	if _, err := locale.Parse(r.Locale); err != nil {
+		return &ValidationError{Field: "locale", Message: locale.ValidationMessage()}
 	}
 	return nil
 }

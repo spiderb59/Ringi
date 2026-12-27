@@ -111,10 +111,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 		return LoginResult{}, err
 	}
 
-	displayName := user.DisplayNameJA
-	if user.Locale == "en" && user.DisplayNameEN != "" {
-		displayName = user.DisplayNameEN
-	}
+	displayName := localizedDisplayName(user.Locale, user.DisplayNameJA, user.DisplayNameEN)
 	if s.mailer != nil {
 		if err := SendLoginOTP(ctx, s.mailer, EmailOTPMessage{
 			ToEmail:     user.Email,
