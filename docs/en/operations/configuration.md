@@ -8,10 +8,10 @@ Secrets are marked with 🔒. Never commit real values for secret variables.
 
 | Variable | Type | Default | Required (dev / qa / prod) | Used By | Description |
 |---|---|---|---|---|---|
-| `APP_ENV` | string | `development` | No / No / Recommended | `internal/config`, `cmd/ringi` | Runtime environment: `development`, `qa`, or `production`. |
+| `APP_ENV` | string | none | **Yes** / **Yes** / **Yes** | `internal/config`, `cmd/ringi` | Runtime environment: `development`, `qa`, or `production`. Must be set explicitly (no default). |
 | `PRODUCT_NAME` | string | `Ringi` | No / No / No | `internal/config`, `internal/mail`, `GET /api/v1/meta` | Display name used for email chrome, default `WEBAUTHN_RP_DISPLAY_NAME`, and default `MAIL_FROM_NAME`. |
 | `APP_VERSION` | string | Build version or `dev` | No / No / No | `internal/config`, `GET /api/v1/meta` | Overrides the build-stamped binary version string. |
-| `SESSION_SECRET` 🔒 | string | Dev placeholder (dev only) | No / **Yes** (non-placeholder) / **Yes** (non-placeholder) | `internal/config`, `internal/auth` | HMAC key for CSRF derivation (minimum 32 chars). Placeholder values are rejected in `qa` and `production`. |
+| `SESSION_SECRET` 🔒 | string | none | **Yes** (≥32 chars) / **Yes** (≥32 chars, ≥12 distinct, no placeholders) / **Yes** (≥32 chars, ≥12 distinct, no placeholders) | `internal/config`, `internal/auth` | HMAC key for CSRF derivation. Must be set explicitly (no default). `development` checks length only; `qa`/`production` also require ≥12 distinct characters and reject placeholder markers. |
 
 ## Database
 

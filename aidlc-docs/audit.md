@@ -753,3 +753,12 @@
   2. Eliminated discarded errors in `internal/store/testdata_store.go`: propagated `MarkTestdataBatchRunning`, `failJobAndBatch`, `json.Marshal` (`progress`/`counts`), and `json.Unmarshal` (`GetJob`/`ListBatches`) errors instead of discarding them.
   3. Added bounded exponential retry backoff (capped at `5s`) and structured `consecutive_errors` / `retry_backoff` logging in `internal/testgen/worker.go`, resetting consecutive failure count on success.
   4. Added unit tests in `internal/auth/service_session_test.go` (throttle skip, touch after 1m, structured warning on failure) and `internal/testgen/worker_test.go` (error log with `consecutive_errors` and retry).
+
+## 2026-12-27T13:10+09:00 — `B3`: Fail-Closed `APP_ENV` and `SESSION_SECRET` Config (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B3"* (`2026-12-27T13:09:01+09:00`).
+- **Action**:
+  1. Removed defaults for `APP_ENV` and `SESSION_SECRET` in `internal/config/config.go` (`Load` reads them verbatim; `Validate` rejects empty values fail-fast).
+  2. Added `validateSessionSecret` enforcing `>= 32` chars in all environments, length-only in `development`, and `>= 12` distinct characters plus placeholder marker rejection (`placeholder`, `changeme`, `change-me`, `example`, `replace`, `dev-only`, `dev-local`, `todo`, `secret-key`, `your-secret`) in `qa` and `production`.
+  3. Updated `Makefile` `env-init` to generate a random 256-bit `SESSION_SECRET` when the line is empty or contains `placeholder-secret`.
+  4. Updated `docs/en/operations/configuration.md` and `docs/jp/operations/configuration.md` for required `APP_ENV`/`SESSION_SECRET` semantics.
+  5. Added `TestConfig_ValidateSessionSecretPolicy` and empty-default check in `internal/config/config_test.go`.

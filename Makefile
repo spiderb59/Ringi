@@ -17,7 +17,7 @@ env-init:
 	@for pair in ".env.example:.env.local" ".env.qa.example:.env.qa"; do \
 		src=$${pair%%:*}; dst=$${pair##*:}; \
 		[ -f "$$dst" ] || cp "$$src" "$$dst"; \
-		if grep -q "placeholder-secret" "$$dst"; then \
+		if grep -qE "^SESSION_SECRET=($$|.*placeholder-secret)" "$$dst"; then \
 			secret=$$(openssl rand -hex 32); \
 			sed -i.bak "s/^SESSION_SECRET=.*/SESSION_SECRET=$$secret/" "$$dst" && rm -f "$$dst.bak"; \
 			echo "Generated 256-bit SESSION_SECRET in $$dst"; \

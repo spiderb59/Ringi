@@ -8,10 +8,10 @@
 
 | 変数名 | 型 | デフォルト | 必須 (dev / qa / prod) | 利用箇所 | 説明 |
 |---|---|---|---|---|---|
-| `APP_ENV` | string | `development` | 任意 / 任意 / 推奨 | `internal/config`, `cmd/ringi` | 実行環境（`development`、`qa`、`production`）。 |
+| `APP_ENV` | string | なし | **必須** / **必須** / **必須** | `internal/config`, `cmd/ringi` | 実行環境（`development`、`qa`、`production`）。デフォルトなし・明示設定が必須。 |
 | `PRODUCT_NAME` | string | `Ringi` | 任意 / 任意 / 任意 | `internal/config`, `internal/mail`, `GET /api/v1/meta` | メール共通枠、`WEBAUTHN_RP_DISPLAY_NAME`・`MAIL_FROM_NAME` のデフォルト名。 |
 | `APP_VERSION` | string | ビルド時埋め込みまたは `dev` | 任意 / 任意 / 任意 | `internal/config`, `GET /api/v1/meta` | バイナリに埋め込まれたバージョン文字列を上書きします。 |
-| `SESSION_SECRET` 🔒 | string | 開発用プレースホルダー（`development` のみ） | 任意 / **必須**（プレースホルダー不可） / **必須**（プレースホルダー不可） | `internal/config`, `internal/auth` | CSRF 導出用 HMAC 鍵（32 文字以上）。`qa`・`production` ではプレースホルダーを拒否します。 |
+| `SESSION_SECRET` 🔒 | string | なし | **必須**（32文字以上） / **必須**（32文字以上・12種類以上・プレースホルダー不可） / **必須**（32文字以上・12種類以上・プレースホルダー不可） | `internal/config`, `internal/auth` | CSRF 導出用 HMAC 鍵。デフォルトなし・明示設定が必須。`development` は長さのみ検査、`qa`・`production` は12種類以上の文字とプレースホルダー除外も必須。 |
 
 ## データベース
 

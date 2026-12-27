@@ -439,6 +439,21 @@ func TestConfig_LoadTrustedProxies(t *testing.T) {
 }
 
 func TestConfig_LoadEnvDefaultsAndFallbacks(t *testing.T) {
+	t.Run("missing APP_ENV and SESSION_SECRET stay empty and fail Validate", func(t *testing.T) {
+		t.Setenv("APP_ENV", "")
+		t.Setenv("SESSION_SECRET", "")
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.AppEnv != "" || cfg.SessionSecret != "" {
+			t.Fatalf("expected empty APP_ENV/SESSION_SECRET defaults, got AppEnv=%q SessionSecret=%q", cfg.AppEnv, string(cfg.SessionSecret))
+		}
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("Validate() succeeded with empty APP_ENV/SESSION_SECRET, want error")
+		}
+	})
+
 	t.Run("development defaults", func(t *testing.T) {
 		t.Setenv("APP_ENV", "development")
 		t.Setenv("DATABASE_URL", "")
@@ -576,6 +591,48 @@ func TestConfig_LoadInvalidHTTPAndPoolDurations(t *testing.T) {
 			t.Setenv(key, "bad-duration")
 			if _, err := config.Load("dev"); err == nil {
 				t.Fatalf("Load() succeeded with malformed %s, want error", key)
+			}
+		})
+	}
+}
+
+func TestConfig_ValidateSessionSecretPolicy(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		env     string
+		secret  string
+		wantErr bool
+	}{
+		{name: "empty app_env rejected", env: "", secret: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", wantErr: true},
+		{name: "empty secret rejected in dev", env: "development", secret: "", wantErr: true},
+		{name: "short secret rejected in dev", env: "development", secret: "too-short-secret", wantErr: true},
+		{name: "low entropy allowed in dev when >=32 chars", env: "development", secret: strings.Repeat("a", 32), wantErr: false},
+		{name: "placeholder marker allowed in dev", env: "development", secret: "dev-local-only-placeholder-secret-ringi-2026", wantErr: false},
+		{name: "low entropy rejected in qa", env: "qa", secret: strings.Repeat("a", 32), wantErr: true},
+		{name: "low entropy rejected in production", env: "production", secret: "ab12ab12ab12ab12ab12ab12ab12ab12", wantErr: true},
+		{name: "placeholder rejected in qa", env: "qa", secret: "ringi-placeholder-secret-value-2026-0001", wantErr: true},
+		{name: "changeme rejected in qa", env: "qa", secret: "ringi-changeme-session-key-value-2026-01", wantErr: true},
+		{name: "dev-only rejected in production", env: "production", secret: "dev-only-session-key-value-ringi-2026-01", wantErr: true},
+		{name: "example rejected in production", env: "production", secret: "example-session-key-value-ringi-2026-001", wantErr: true},
+		{name: "qa compose static secret passes qa policy", env: "qa", secret: "ringi-qa-compose-only-static-session-key-2026-0001", wantErr: false},
+		{name: "random 64-hex passes production", env: "production", secret: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", wantErr: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := validConfig()
+			if tc.env == "production" {
+				validProdMutate(&cfg)
+			} else {
+				cfg.AppEnv = tc.env
+			}
+			cfg.SessionSecret = config.Secret(tc.secret)
+			err := cfg.Validate()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("Validate() env=%q error=%v, wantErr=%v", tc.env, err, tc.wantErr)
 			}
 		})
 	}

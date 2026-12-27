@@ -112,15 +112,16 @@ type Config struct {
 }
 
 // Load reads configuration from environment variables with explicit defaults in one place.
+// APP_ENV and SESSION_SECRET have no defaults and must be explicitly supplied.
 func Load(defaultVersion string) (Config, error) {
-	appEnv := getEnvDefault("APP_ENV", "development")
+	appEnv := strings.TrimSpace(os.Getenv("APP_ENV"))
 	productName := strings.TrimSpace(getEnvDefault("PRODUCT_NAME", DefaultProductName))
 	addr := getEnvDefault("HTTP_ADDR", ":8080")
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" && appEnv == "development" {
 		dbURL = defaultDevDatabaseURL
 	}
-	sessionSecret := getEnvDefault("SESSION_SECRET", "dev-only-local-placeholder-session-secret")
+	sessionSecret := os.Getenv("SESSION_SECRET")
 
 	maxConns := defaultDBMaxConns
 	if raw := os.Getenv("DB_MAX_CONNS"); raw != "" {
@@ -350,10 +351,51 @@ func parseDurationEnv(key string, fallback time.Duration) (time.Duration, error)
 	return d, nil
 }
 
+var sessionSecretPlaceholderMarkers = []string{
+	"placeholder",
+	"changeme",
+	"change-me",
+	"example",
+	"replace",
+	"dev-only",
+	"dev-local",
+	"todo",
+	"secret-key",
+	"your-secret",
+}
+
+func validateSessionSecret(appEnv, secret string) error {
+	if secret == "" {
+		return errors.New("session_secret is required")
+	}
+	if len(secret) < 32 {
+		return errors.New("session_secret must be at least 32 characters")
+	}
+	if appEnv != "qa" && appEnv != "production" {
+		return nil
+	}
+	lower := strings.ToLower(secret)
+	for _, marker := range sessionSecretPlaceholderMarkers {
+		if strings.Contains(lower, marker) {
+			return fmt.Errorf("session_secret must not contain placeholder marker %q in %s", marker, appEnv)
+		}
+	}
+	distinct := make(map[rune]struct{})
+	for _, r := range secret {
+		distinct[r] = struct{}{}
+	}
+	if len(distinct) < 12 {
+		return fmt.Errorf("session_secret must contain at least 12 distinct characters in %s", appEnv)
+	}
+	return nil
+}
+
 // Validate checks required configuration invariants fail-fast before opening pools or listeners.
 func (c Config) Validate() error {
 	switch c.AppEnv {
 	case "development", "qa", "production":
+	case "":
+		return errors.New("app_env is required (must be development, qa, or production)")
 	default:
 		return fmt.Errorf("app_env must be development, qa, or production, got %q", c.AppEnv)
 	}
@@ -384,11 +426,8 @@ func (c Config) Validate() error {
 	if c.DBPool.MaxConnIdleTime <= 0 {
 		return errors.New("db_max_conn_idle_time must be positive")
 	}
-	if len(c.SessionSecret) < 32 {
-		return errors.New("session_secret must be at least 32 characters")
-	}
-	if (c.AppEnv == "production" || c.AppEnv == "qa") && strings.Contains(strings.ToLower(string(c.SessionSecret)), "placeholder") {
-		return fmt.Errorf("session_secret must not use a placeholder value in %s", c.AppEnv)
+	if err := validateSessionSecret(c.AppEnv, string(c.SessionSecret)); err != nil {
+		return err
 	}
 	if c.DBMaxConns <= 0 {
 		return errors.New("db_max_conns must be positive")
