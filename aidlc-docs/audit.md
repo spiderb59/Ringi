@@ -910,3 +910,7 @@
 ## 2026-12-27T16:11+09:00 — `U4-C7`: QA Journey Definitions `P1`–`P7` & `P10` + Ledger Cleaners (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Added `internal/store/queries/testdata.sql` `DeleteRequestsByIDs`/`DeleteRequestTypesByIDs` + `make sqlc` regen; registered children-first `request` (order `50`) and `request_type` (order `80`) cleaners in `internal/store/testdata_store.go` (updated `testdata_store_test.go`); added leaf-friendly `internal/testgen/journeys_lifecycle.go` (`LifecycleJourneySpec`, `LifecycleRunner`, `DefaultLifecycleJourneys`, `RegisterLifecycleJourneys` for `P1`–`P7` and `P10`) and unit tests in `internal/testgen/journeys_lifecycle_test.go`. `go test -short -race ./internal/testgen/... ./internal/store/...` PASS.
+
+## 2026-12-27T16:13+09:00 — `U4-C8`: Bilingual Docs, READMEs & Unit 4 Close-Out (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Updated `docs/{en,jp}/database/schema.md` for `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances`, `request_watchers`, `comments`), `docs/{en,jp}/architecture/system-architecture.md` (state diagram, IDOR masking, concurrency & audit atomicity), `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md` marking Unit 4 complete (`U4-C1`–`U4-C8`) and ready for PR review/merge.

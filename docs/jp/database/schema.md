@@ -156,4 +156,62 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    REQUESTS {
+        uuid id PK
+        bigint request_number UK
+        uuid request_type_id FK
+        uuid applicant_id FK
+        uuid department_id FK
+        text title
+        bigint amount_yen
+        text details
+        jsonb field_values
+        text status
+        int cycle
+        uuid active_step_id
+        text withdraw_reason
+        timestamptz submitted_at
+        timestamptz decided_at
+        timestamptz withdrawn_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    STEP_INSTANCES {
+        uuid id PK
+        uuid request_id FK
+        int cycle
+        int position
+        text name_ja
+        text name_en
+        text target_kind
+        text target_role
+        uuid assignee_user_id FK
+        uuid acted_by_user_id FK
+        text status
+        text comment
+        timestamptz activated_at
+        timestamptz decided_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    REQUEST_WATCHERS {
+        uuid request_id PK, FK
+        uuid user_id PK, FK
+        uuid added_by FK
+        timestamptz created_at
+    }
+    COMMENTS {
+        uuid id PK
+        uuid request_id FK
+        uuid author_id FK
+        text body
+        timestamptz created_at
+    }
 ```
+
+## ワークフローライフサイクルテーブル（`migrations/00007_workflow_lifecycle.sql`）
+
+- `requests`: 申請状態（`draft`、`in_review`、`returned`、`approved`、`rejected`、`withdrawn`）と現在の `cycle` を管理し、`withdrawn` 時は `char_length(btrim(withdraw_reason)) >= 10` の DB チェックを強制。
+- `step_instances`: 解決済み承認ルートをサイクルごとに不変スナップショットとして保持し、`returned`／`rejected` 時は `char_length(btrim(comment)) >= 10` の DB チェックを強制。
+- `request_watchers`: 読み取り専用の参考共有（CC）付与テーブル（削除後は即座に `404`）。
+- `comments`: 関係者向けの議論コメント（監査役は読み取り専用のため `403`）。
