@@ -890,3 +890,7 @@
 ## 2026-12-27T16:00+09:00 — `U4-C2`: OpenAPI 3.1 Contract & TypeScript Schema Sync (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Added `Workflow` tag, `RequestIdParam`/`StepIdParam`, 18 dedicated lifecycle/queue/watcher/comment/print endpoints (paginated per Rule #9, all declaring `429`), and schemas to `api/openapi.yaml`; regenerated `web/src/api/schema.d.ts` via `npm run gen:api`. Registered route/429/checklist tests temporarily until `U4-C5`/`U4-C6`.
+
+## 2026-12-27T16:02+09:00 — `U4-C3`: Workflow State Machine, `Q1=B` Direct-Resume & Withdrawal Domain (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/workflow/{comment_rule,types,lifecycle}.go` and TDD `internal/workflow/lifecycle_test.go` (Red→Green verified) covering UTF-8 rune comment rule (`9` vs `10` Japanese runes, whitespace trimming), `Q1=B` direct-resume vs changed-chain restart, `ValidateFieldValues` against `catalog.FieldDef`, and Rule #9 pagination normalization. `go test -race ./internal/workflow/...` PASS (14 subtests).
