@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // PasskeyCeremonyBegin carries marshaled WebAuthn browser options JSON and the ceremony pre-auth token.
@@ -195,7 +197,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, in FinishPasske
 		pkCh, err = s.passkeyChallenges.GetLatestPasskeyChallengeForUser(ctx, in.UserID, ChallengeKindWebAuthnRegister)
 	}
 	if err != nil || pkCh.UserID != in.UserID {
-		return PasskeyCredential{}, &ValidationError{Field: "credential", Message: "no active passkey registration ceremony"}
+		return PasskeyCredential{}, &ValidationError{Field: "credential", Reason: reason.InvalidValue, Message: "no active passkey registration ceremony"}
 	}
 
 	profile, creds, err := s.loadActivePasskeyUser(ctx, in.UserID)
@@ -210,7 +212,7 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, in FinishPasske
 		Credentials: creds,
 	}, in.Label, in.AttestationJSON)
 	if vErr != nil {
-		return PasskeyCredential{}, &ValidationError{Field: "credential", Message: "passkey attestation verification failed"}
+		return PasskeyCredential{}, &ValidationError{Field: "credential", Reason: reason.InvalidValue, Message: "passkey attestation verification failed"}
 	}
 
 	return s.passkeyCommitter.CompletePasskeyRegistration(ctx, consumedCh.ID, newCred)

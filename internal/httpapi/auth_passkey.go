@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // PasskeyLoginFlow orchestrates WebAuthn Passkey 2FA assertion ceremonies.
@@ -66,7 +67,7 @@ type webAuthnAssertionReq struct {
 
 func (r webAuthnAssertionReq) Validate() error {
 	if len(r.Credential) == 0 {
-		return &ValidationError{Field: "credential", Message: "credential assertion object is required"}
+		return &ValidationError{Field: "credential", Reason: reason.Required, Message: "credential assertion object is required"}
 	}
 	return nil
 }
@@ -88,7 +89,7 @@ func (h *Handler) finishPasskeyLogin(c *echo.Context) error {
 	}
 	credJSON, err := json.Marshal(req.Credential)
 	if err != nil {
-		return &ValidationError{Field: "credential", Message: "invalid credential payload"}
+		return &ValidationError{Field: "credential", Reason: reason.InvalidValue, Message: "invalid credential payload"}
 	}
 	ceremonyTok, _ := readCookieValue(c.Request(), Passkey2FACookieName)
 
@@ -186,7 +187,7 @@ func (r passkeyRegFinishReq) Validate() error {
 		return err
 	}
 	if len(r.Credential) == 0 {
-		return &ValidationError{Field: "credential", Message: "credential attestation object is required"}
+		return &ValidationError{Field: "credential", Reason: reason.Required, Message: "credential attestation object is required"}
 	}
 	return nil
 }
@@ -208,7 +209,7 @@ func (h *Handler) finishPasskeyRegistration(c *echo.Context) error {
 	}
 	credJSON, err := json.Marshal(req.Credential)
 	if err != nil {
-		return &ValidationError{Field: "credential", Message: "invalid credential payload"}
+		return &ValidationError{Field: "credential", Reason: reason.InvalidValue, Message: "invalid credential payload"}
 	}
 	ceremonyTok, _ := readCookieValue(c.Request(), PasskeyRegCookieName)
 

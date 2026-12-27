@@ -663,3 +663,12 @@
   2. Added stdlib-only `scripts/check_config_docs.py` verifying sync between Go code (`internal/config` reads + allowlisted CLI inputs; fails on any unexpected `os.Getenv`/`os.LookupEnv` outside `internal/config`), `.env*.example`, `compose*.yaml`, and both `docs/{en,jp}/operations/configuration.md` (fails on undocumented or unused variables).
   3. Added unit tests in `scripts/test_check_config_docs.py` covering clean repo, undocumented code var, documented-but-unused var, unexpected `os.Getenv` outside `internal/config`, and allowlisted CLI input.
   4. Wired both scripts into `Makefile` (`lint` target) and `.github/workflows/ci.yml` (`lint` job).
+
+## 2026-12-27T10:44+09:00 — `P6`: Machine-Readable Error Reasons (Backend & Contract) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"run only p6"* (`2026-12-27T10:38:33+09:00`).
+- **Action**:
+  1. Added stdlib-only leaf package `internal/reason` (`Reason`, `Params`, `All()`, `Valid()`, `String()`) with `reason_boundary` strict `depguard` rule (`list-mode: strict`, `allow: ["$gostd"]`) and `internal/reason/reason_test.go`.
+  2. Added `ErrorReason` enum to `api/openapi.yaml`, added required `reason` to `ErrorResponse.error` and `ErrorDetail` (plus optional `params` on `ErrorDetail`), documented `message` as English diagnostic text for logs (not display), and regenerated `web/src/api/schema.d.ts` via `npm run gen:api`.
+  3. Added `Reason`, `Params`, and `EffectiveReason()` (defaulting to `reason.InvalidValue`) to all four `ValidationError` structs (`internal/auth`, `internal/org`, `internal/testgen`, `internal/httpapi`). Populated exact `Reason` and `Params` (`{min}`, `{max}`) across `internal/auth/`, `internal/org/`, and `internal/httpapi/` validation sites.
+  4. Replaced the long `switch` in `internal/httpapi/server.go` (`mapDomainError`) with table-driven `sentinelMappings` preserving all existing HTTP statuses and `code` strings, keeping login/OTP internal failures generic (`unauthenticated`), and adding `reason` to `apiErrorBody`, `apiErrorDetail`, and `TierLabelsConflictError` (`reason.Conflict`).
+  5. Added `internal/httpapi/error_reasons_test.go`: table test over all `sentinelMappings`, generic-auth security assertions, `go/parser` AST completeness check over all exported `Err*` sentinels in `internal/auth` and `internal/org` (allowlisting only `auth.ErrMalformedPasswordHash`), and `ValidationError` `reason`/`params` assertions.

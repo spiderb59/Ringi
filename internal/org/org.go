@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // Tier represents a closed user hierarchy tier inside a department (ADR-004).
@@ -85,6 +87,7 @@ func ValidateTierLabelOverrides(overrides map[Tier]TierLabel) error {
 		if !tier.Valid() {
 			return &ValidationError{
 				Field:   "tier_labels",
+				Reason:  reason.InvalidTier,
 				Message: fmt.Sprintf("unknown department tier %q", tier),
 			}
 		}
@@ -106,6 +109,8 @@ func validateTierLabelValue(field, raw string) error {
 	if utf8.RuneCountInString(trimmed) > MaxTierLabelRunes {
 		return &ValidationError{
 			Field:   field,
+			Reason:  reason.TooLong,
+			Params:  reason.Params{"max": MaxTierLabelRunes},
 			Message: fmt.Sprintf("must be at most %d characters", MaxTierLabelRunes),
 		}
 	}
@@ -113,6 +118,7 @@ func validateTierLabelValue(field, raw string) error {
 		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
 			return &ValidationError{
 				Field:   field,
+				Reason:  reason.InvalidFormat,
 				Message: "must not contain control, format, or line/paragraph separator characters",
 			}
 		}
@@ -156,7 +162,17 @@ var (
 // ValidationError represents a structured domain validation failure without HTTP coupling.
 type ValidationError struct {
 	Field   string
+	Reason  reason.Reason
+	Params  reason.Params
 	Message string
+}
+
+// EffectiveReason returns Reason when set, otherwise reason.InvalidValue.
+func (e *ValidationError) EffectiveReason() reason.Reason {
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return reason.InvalidValue
 }
 
 func (e *ValidationError) Error() string {

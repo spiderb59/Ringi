@@ -11,6 +11,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // LoginFlow executes primary email/password verification and 2fa_pending challenge issuance.
@@ -31,13 +32,13 @@ type loginReq struct {
 func (r loginReq) Validate() error {
 	email := strings.TrimSpace(r.Email)
 	if email == "" || !strings.Contains(email, "@") {
-		return &ValidationError{Field: "email", Message: "valid email is required"}
+		return &ValidationError{Field: "email", Reason: reason.InvalidFormat, Message: "valid email is required"}
 	}
 	if r.Password == "" {
-		return &ValidationError{Field: "password", Message: "password is required"}
+		return &ValidationError{Field: "password", Reason: reason.Required, Message: "password is required"}
 	}
 	if utf8.RuneCountInString(r.Password) > auth.MaxPasswordRunes {
-		return &ValidationError{Field: "password", Message: fmt.Sprintf("password must be at most %d characters", auth.MaxPasswordRunes)}
+		return &ValidationError{Field: "password", Reason: reason.TooLong, Params: reason.Params{"max": auth.MaxPasswordRunes}, Message: fmt.Sprintf("password must be at most %d characters", auth.MaxPasswordRunes)}
 	}
 	return nil
 }

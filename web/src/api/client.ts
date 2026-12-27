@@ -154,7 +154,17 @@ function parseErrorPayload(
     const details: ErrorDetail[] = []
     for (const item of rawDetails) {
       if (isRecord(item) && typeof item.field === 'string' && typeof item.message === 'string') {
-        details.push({ field: item.field, message: item.message })
+        const detail: ErrorDetail = {
+          field: item.field,
+          reason: (typeof item.reason === 'string'
+            ? item.reason
+            : 'invalid_value') as ErrorDetail['reason'],
+          message: item.message,
+        }
+        if (isRecord(item.params)) {
+          detail.params = item.params as ErrorDetail['params']
+        }
+        details.push(detail)
       }
     }
     return new ApiClientError(status, code, message, details, retryAfterSeconds)

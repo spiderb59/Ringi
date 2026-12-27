@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // RoleCodeAdmin is the built-in system administrator role code seeded by SeedRBAC.
@@ -67,6 +69,7 @@ func ValidatePermissions(perms []Permission) error {
 		if !p.Valid() {
 			return &ValidationError{
 				Field:   "permissions",
+				Reason:  reason.InvalidChoice,
 				Message: fmt.Sprintf("unknown permission %q", p),
 			}
 		}

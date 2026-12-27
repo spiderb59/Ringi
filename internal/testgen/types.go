@@ -3,12 +3,24 @@ package testgen
 import (
 	"fmt"
 	"time"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // ValidationError represents a structured test-data generation input validation failure.
 type ValidationError struct {
 	Field   string
+	Reason  reason.Reason
+	Params  reason.Params
 	Message string
+}
+
+// EffectiveReason returns Reason when set, otherwise reason.InvalidValue.
+func (e *ValidationError) EffectiveReason() reason.Reason {
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return reason.InvalidValue
 }
 
 func (e *ValidationError) Error() string {

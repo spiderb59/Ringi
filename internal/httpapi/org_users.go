@@ -12,6 +12,7 @@ import (
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // UserProvisioner executes multi-step user creation (password hashing + persistence).
@@ -129,7 +130,7 @@ func (h *Handler) listAdminUsers(c *echo.Context) error {
 	if rawTier := strings.TrimSpace(c.QueryParam("department_tier")); rawTier != "" {
 		tier := org.Tier(rawTier)
 		if !tier.Valid() {
-			return &ValidationError{Field: "department_tier", Message: "invalid department_tier"}
+			return &ValidationError{Field: "department_tier", Reason: reason.InvalidTier, Message: "invalid department_tier"}
 		}
 		filter.Tier = &tier
 	}
@@ -139,7 +140,7 @@ func (h *Handler) listAdminUsers(c *echo.Context) error {
 	if rawActive := strings.TrimSpace(c.QueryParam("is_active")); rawActive != "" {
 		b, err := strconv.ParseBool(rawActive)
 		if err != nil {
-			return &ValidationError{Field: "is_active", Message: "must be true or false"}
+			return &ValidationError{Field: "is_active", Reason: reason.InvalidChoice, Message: "must be true or false"}
 		}
 		filter.IsActive = &b
 	}
@@ -199,26 +200,26 @@ type createUserReq struct {
 func (r createUserReq) Validate() error {
 	email := strings.TrimSpace(r.Email)
 	if email == "" || !strings.Contains(email, "@") {
-		return &ValidationError{Field: "email", Message: "valid email is required"}
+		return &ValidationError{Field: "email", Reason: reason.InvalidFormat, Message: "valid email is required"}
 	}
 	if err := auth.ValidateNewPassword(r.Password); err != nil {
 		return err
 	}
 	if strings.TrimSpace(r.DisplayNameJA) == "" {
-		return &ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+		return &ValidationError{Field: "display_name_ja", Reason: reason.Required, Message: "display_name_ja is required"}
 	}
 	if strings.TrimSpace(r.DisplayNameEN) == "" {
-		return &ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+		return &ValidationError{Field: "display_name_en", Reason: reason.Required, Message: "display_name_en is required"}
 	}
 	if strings.TrimSpace(r.DepartmentID) == "" {
-		return &ValidationError{Field: "department_id", Message: "department_id is required"}
+		return &ValidationError{Field: "department_id", Reason: reason.Required, Message: "department_id is required"}
 	}
 	if !r.DepartmentTier.Valid() {
 		return org.ErrInvalidTier
 	}
 	if r.Locale != "" {
 		if _, err := locale.Parse(r.Locale); err != nil {
-			return &ValidationError{Field: "locale", Message: locale.ValidationMessage()}
+			return &ValidationError{Field: "locale", Reason: reason.InvalidChoice, Message: locale.ValidationMessage()}
 		}
 	}
 	return nil
@@ -270,22 +271,22 @@ type updateUserReq struct {
 
 func (r updateUserReq) Validate() error {
 	if strings.TrimSpace(r.DisplayNameJA) == "" {
-		return &ValidationError{Field: "display_name_ja", Message: "display_name_ja is required"}
+		return &ValidationError{Field: "display_name_ja", Reason: reason.Required, Message: "display_name_ja is required"}
 	}
 	if strings.TrimSpace(r.DisplayNameEN) == "" {
-		return &ValidationError{Field: "display_name_en", Message: "display_name_en is required"}
+		return &ValidationError{Field: "display_name_en", Reason: reason.Required, Message: "display_name_en is required"}
 	}
 	if strings.TrimSpace(r.DepartmentID) == "" {
-		return &ValidationError{Field: "department_id", Message: "department_id is required"}
+		return &ValidationError{Field: "department_id", Reason: reason.Required, Message: "department_id is required"}
 	}
 	if !r.DepartmentTier.Valid() {
 		return org.ErrInvalidTier
 	}
 	if r.IsFinanceApprover == nil {
-		return &ValidationError{Field: "is_finance_approver", Message: "is_finance_approver is required"}
+		return &ValidationError{Field: "is_finance_approver", Reason: reason.Required, Message: "is_finance_approver is required"}
 	}
 	if r.IsActive == nil {
-		return &ValidationError{Field: "is_active", Message: "is_active is required"}
+		return &ValidationError{Field: "is_active", Reason: reason.Required, Message: "is_active is required"}
 	}
 	return nil
 }
@@ -342,7 +343,7 @@ type replaceUserRolesReq struct {
 
 func (r replaceUserRolesReq) Validate() error {
 	if r.RoleIDs == nil {
-		return &ValidationError{Field: "role_ids", Message: "role_ids array is required"}
+		return &ValidationError{Field: "role_ids", Reason: reason.Required, Message: "role_ids array is required"}
 	}
 	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // ActiveDepartmentLister lists active departments for authenticated lookup pickers.
@@ -151,13 +152,13 @@ type createDepartmentReq struct {
 func (r createDepartmentReq) Validate() error {
 	code := strings.TrimSpace(r.Code)
 	if code == "" || utf8.RuneCountInString(code) > maxCodeRunes {
-		return &ValidationError{Field: "code", Message: "must be between 1 and 64 characters"}
+		return &ValidationError{Field: "code", Reason: reason.OutOfRange, Params: reason.Params{"min": 1, "max": 64}, Message: "must be between 1 and 64 characters"}
 	}
 	if strings.TrimSpace(r.NameJA) == "" {
-		return &ValidationError{Field: "name_ja", Message: "name_ja is required"}
+		return &ValidationError{Field: "name_ja", Reason: reason.Required, Message: "name_ja is required"}
 	}
 	if strings.TrimSpace(r.NameEN) == "" {
-		return &ValidationError{Field: "name_en", Message: "name_en is required"}
+		return &ValidationError{Field: "name_en", Reason: reason.Required, Message: "name_en is required"}
 	}
 	return nil
 }
@@ -206,13 +207,13 @@ type updateDepartmentReq struct {
 
 func (r updateDepartmentReq) Validate() error {
 	if strings.TrimSpace(r.NameJA) == "" {
-		return &ValidationError{Field: "name_ja", Message: "name_ja is required"}
+		return &ValidationError{Field: "name_ja", Reason: reason.Required, Message: "name_ja is required"}
 	}
 	if strings.TrimSpace(r.NameEN) == "" {
-		return &ValidationError{Field: "name_en", Message: "name_en is required"}
+		return &ValidationError{Field: "name_en", Reason: reason.Required, Message: "name_en is required"}
 	}
 	if r.IsActive == nil {
-		return &ValidationError{Field: "is_active", Message: "is_active is required"}
+		return &ValidationError{Field: "is_active", Reason: reason.Required, Message: "is_active is required"}
 	}
 	return nil
 }

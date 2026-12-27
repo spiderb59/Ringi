@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // PermissionLister lists the closed RBAC permission catalog.
@@ -149,16 +150,16 @@ type createRoleReq struct {
 func (r createRoleReq) Validate() error {
 	code := strings.TrimSpace(r.Code)
 	if code == "" || utf8.RuneCountInString(code) > maxCodeRunes {
-		return &ValidationError{Field: "code", Message: "must be between 1 and 64 characters"}
+		return &ValidationError{Field: "code", Reason: reason.OutOfRange, Params: reason.Params{"min": 1, "max": 64}, Message: "must be between 1 and 64 characters"}
 	}
 	if strings.TrimSpace(r.NameJA) == "" {
-		return &ValidationError{Field: "name_ja", Message: "name_ja is required"}
+		return &ValidationError{Field: "name_ja", Reason: reason.Required, Message: "name_ja is required"}
 	}
 	if strings.TrimSpace(r.NameEN) == "" {
-		return &ValidationError{Field: "name_en", Message: "name_en is required"}
+		return &ValidationError{Field: "name_en", Reason: reason.Required, Message: "name_en is required"}
 	}
 	if r.Permissions == nil {
-		return &ValidationError{Field: "permissions", Message: "permissions array is required"}
+		return &ValidationError{Field: "permissions", Reason: reason.Required, Message: "permissions array is required"}
 	}
 	return org.ValidatePermissions(r.Permissions)
 }
@@ -203,19 +204,19 @@ type updateRoleReq struct {
 
 func (r updateRoleReq) Validate() error {
 	if strings.TrimSpace(r.NameJA) == "" {
-		return &ValidationError{Field: "name_ja", Message: "name_ja is required"}
+		return &ValidationError{Field: "name_ja", Reason: reason.Required, Message: "name_ja is required"}
 	}
 	if strings.TrimSpace(r.NameEN) == "" {
-		return &ValidationError{Field: "name_en", Message: "name_en is required"}
+		return &ValidationError{Field: "name_en", Reason: reason.Required, Message: "name_en is required"}
 	}
 	if r.DescriptionJA == nil {
-		return &ValidationError{Field: "description_ja", Message: "description_ja is required"}
+		return &ValidationError{Field: "description_ja", Reason: reason.Required, Message: "description_ja is required"}
 	}
 	if r.DescriptionEN == nil {
-		return &ValidationError{Field: "description_en", Message: "description_en is required"}
+		return &ValidationError{Field: "description_en", Reason: reason.Required, Message: "description_en is required"}
 	}
 	if r.Permissions == nil {
-		return &ValidationError{Field: "permissions", Message: "permissions array is required"}
+		return &ValidationError{Field: "permissions", Reason: reason.Required, Message: "permissions array is required"}
 	}
 	return org.ValidatePermissions(r.Permissions)
 }

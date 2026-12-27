@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // EmailOTPFlow verifies and resends 6-digit Email OTP 2FA codes.
@@ -24,11 +25,11 @@ type verifyEmailOTPReq struct {
 func (r verifyEmailOTPReq) Validate() error {
 	trimmed := strings.TrimSpace(r.Code)
 	if len(trimmed) != 6 {
-		return &ValidationError{Field: "code", Message: "must be a 6-digit numeric code"}
+		return &ValidationError{Field: "code", Reason: reason.InvalidFormat, Message: "must be a 6-digit numeric code"}
 	}
 	for i := 0; i < len(trimmed); i++ {
 		if trimmed[i] < '0' || trimmed[i] > '9' {
-			return &ValidationError{Field: "code", Message: "must be a 6-digit numeric code"}
+			return &ValidationError{Field: "code", Reason: reason.InvalidFormat, Message: "must be a 6-digit numeric code"}
 		}
 	}
 	return nil

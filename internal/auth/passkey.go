@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // Passkey label bounds matching OpenAPI PasskeyRegistrationFinishRequest / UpdatePasskeyLabelRequest.
@@ -97,13 +98,13 @@ const DefaultPasskeyChallengeTTL = 5 * time.Minute
 // NewPasskeyService constructs a PasskeyService with strict RP ID, origin, UV=required, and preferred resident-key defaults.
 func NewPasskeyService(cfg PasskeyConfig) (*PasskeyService, error) {
 	if strings.TrimSpace(cfg.RPID) == "" {
-		return nil, &ValidationError{Field: "rp_id", Message: "relying party id is required"}
+		return nil, &ValidationError{Field: "rp_id", Reason: reason.Required, Message: "relying party id is required"}
 	}
 	if strings.TrimSpace(cfg.RPDisplayName) == "" {
-		return nil, &ValidationError{Field: "rp_display_name", Message: "relying party display name is required"}
+		return nil, &ValidationError{Field: "rp_display_name", Reason: reason.Required, Message: "relying party display name is required"}
 	}
 	if len(cfg.RPOrigins) == 0 {
-		return nil, &ValidationError{Field: "rp_origins", Message: "at least one relying party origin is required"}
+		return nil, &ValidationError{Field: "rp_origins", Reason: reason.Required, Message: "at least one relying party origin is required"}
 	}
 	ttl := cfg.ChallengeTTL
 	if ttl <= 0 {
@@ -342,6 +343,8 @@ func ValidatePasskeyLabel(label string) (string, error) {
 	if n == 0 || n > MaxPasskeyLabelRunes {
 		return "", &ValidationError{
 			Field:   "label",
+			Reason:  reason.OutOfRange,
+			Params:  reason.Params{"min": 1, "max": MaxPasskeyLabelRunes},
 			Message: fmt.Sprintf("must be between 1 and %d characters", MaxPasskeyLabelRunes),
 		}
 	}

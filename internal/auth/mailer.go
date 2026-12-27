@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // EmailOTPMessage carries the payload needed by an SMTP/Mailpit transport to deliver a 2FA code.
@@ -28,10 +30,10 @@ func SendLoginOTP(ctx context.Context, mailer OTPMailer, msg EmailOTPMessage) er
 		return errors.New("otp mailer is required")
 	}
 	if strings.TrimSpace(msg.ToEmail) == "" {
-		return &ValidationError{Field: "to_email", Message: "recipient email is required"}
+		return &ValidationError{Field: "to_email", Reason: reason.Required, Message: "recipient email is required"}
 	}
 	if !isSixDigitNumeric(msg.Code) {
-		return &ValidationError{Field: "code", Message: "must be a 6-digit numeric code"}
+		return &ValidationError{Field: "code", Reason: reason.InvalidFormat, Message: "must be a 6-digit numeric code"}
 	}
 	return mailer.SendEmailOTP(ctx, msg)
 }

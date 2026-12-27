@@ -1387,26 +1387,80 @@ components:
           format: uuid
         deleted_records:
           type: integer
+    ErrorReason:
+      type: string
+      description: Stable machine-readable error reason for client localization.
+      enum:
+        - required
+        - too_long
+        - too_short
+        - out_of_range
+        - invalid_format
+        - invalid_choice
+        - invalid_value
+        - invalid_tier
+        - self_report
+        - manager_not_found
+        - manager_inactive
+        - manager_other_department
+        - manager_tier_too_low
+        - reports_to_cycle
+        - invalid_primary_leader
+        - invalid_reference
+        - email_taken
+        - department_code_taken
+        - role_code_taken
+        - passkey_already_registered
+        - department_in_use
+        - role_in_use
+        - system_role_protected
+        - last_active_admin
+        - no_passkeys_enrolled
+        - conflict
+        - invalid_credentials
+        - invalid_code
+        - challenge_expired
+        - too_many_attempts
+        - resend_cooldown
+        - resend_limit_reached
+        - not_found
+        - forbidden
+        - unauthenticated
+        - rate_limited
+        - payload_too_large
+        - internal_error
     ErrorDetail:
       type: object
-      required: [field, message]
+      required: [field, reason, message]
       properties:
         field:
           type: string
+        reason:
+          $ref: "#/components/schemas/ErrorReason"
+        params:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
         message:
           type: string
+          description: English diagnostic text for logs, not display.
     ErrorResponse:
       type: object
       required: [error]
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, reason, message]
           properties:
             code:
               type: string
+            reason:
+              $ref: "#/components/schemas/ErrorReason"
             message:
               type: string
+              description: English diagnostic text for logs, not display.
             details:
               type: array
               items:

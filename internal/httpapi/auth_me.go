@@ -10,6 +10,7 @@ import (
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // AccountFlow loads active caller profiles and orchestrates verified password changes.
@@ -92,7 +93,7 @@ type updatePreferencesReq struct {
 
 func (r updatePreferencesReq) Validate() error {
 	if _, err := locale.Parse(r.Locale); err != nil {
-		return &ValidationError{Field: "locale", Message: locale.ValidationMessage()}
+		return &ValidationError{Field: "locale", Reason: reason.InvalidChoice, Message: locale.ValidationMessage()}
 	}
 	return nil
 }
@@ -134,7 +135,7 @@ type updatePasswordReq struct {
 
 func (r updatePasswordReq) Validate() error {
 	if r.CurrentPassword == "" {
-		return &ValidationError{Field: "current_password", Message: "current_password is required"}
+		return &ValidationError{Field: "current_password", Reason: reason.Required, Message: "current_password is required"}
 	}
 	return auth.ValidateNewPassword(r.NewPassword)
 }

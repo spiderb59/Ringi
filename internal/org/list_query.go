@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 const (
@@ -38,6 +40,8 @@ func ParseListParams(
 		if err != nil || n < 1 || n > MaxListLimit {
 			return ListParams{}, &ValidationError{
 				Field:   "limit",
+				Reason:  reason.OutOfRange,
+				Params:  reason.Params{"min": 1, "max": MaxListLimit},
 				Message: fmt.Sprintf("must be an integer between 1 and %d", MaxListLimit),
 			}
 		}
@@ -50,6 +54,8 @@ func ParseListParams(
 		if err != nil || n < 0 {
 			return ListParams{}, &ValidationError{
 				Field:   "offset",
+				Reason:  reason.OutOfRange,
+				Params:  reason.Params{"min": 0},
 				Message: "must be a non-negative integer",
 			}
 		}
@@ -60,6 +66,8 @@ func ParseListParams(
 	if utf8.RuneCountInString(search) > MaxSearchRunes {
 		return ListParams{}, &ValidationError{
 			Field:   "search",
+			Reason:  reason.TooLong,
+			Params:  reason.Params{"max": MaxSearchRunes},
 			Message: fmt.Sprintf("must be at most %d characters", MaxSearchRunes),
 		}
 	}
@@ -70,6 +78,7 @@ func ParseListParams(
 	} else if !slices.Contains(allowedSorts, sort) {
 		return ListParams{}, &ValidationError{
 			Field:   "sort",
+			Reason:  reason.InvalidChoice,
 			Message: fmt.Sprintf("invalid sort value %q", sort),
 		}
 	}

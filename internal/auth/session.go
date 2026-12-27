@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // Method represents a closed set of second-factor authentication methods (mirrors DB CHECK and OpenAPI enum).
@@ -89,7 +91,17 @@ var (
 // ValidationError represents a structured auth domain input validation failure.
 type ValidationError struct {
 	Field   string
+	Reason  reason.Reason
+	Params  reason.Params
 	Message string
+}
+
+// EffectiveReason returns Reason when set, otherwise reason.InvalidValue.
+func (e *ValidationError) EffectiveReason() reason.Reason {
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return reason.InvalidValue
 }
 
 func (e *ValidationError) Error() string {

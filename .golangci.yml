@@ -104,3 +104,10 @@ linters:
             - "!**/internal/mail/*_test.go"
           allow:
             - "$gostd"
+        reason_boundary:
+          list-mode: strict
+          files:
+            - "**/internal/reason/**"
+            - "!**/internal/reason/*_test.go"
+          allow:
+            - "$gostd"

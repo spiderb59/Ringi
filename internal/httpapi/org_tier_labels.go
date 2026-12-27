@@ -7,6 +7,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // TierLabelStore loads persisted department tier-label overrides and saves replacement overrides with optimistic concurrency.
@@ -101,7 +102,7 @@ func (h *Handler) updateTierLabels(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 	if req.Version < 1 {
-		return &ValidationError{Field: "version", Message: "must be >= 1"}
+		return &ValidationError{Field: "version", Reason: reason.OutOfRange, Params: reason.Params{"min": 1}, Message: "must be >= 1"}
 	}
 	persisted, version, err := h.TierLabels.SaveTierLabelOverrides(c.Request().Context(), req.toOverrides(), req.Version, p.UserID)
 	if err != nil {

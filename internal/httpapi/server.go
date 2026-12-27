@@ -19,6 +19,7 @@ import (
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
 	"github.com/spiderb59/ringi/internal/testgen"
 )
 
@@ -30,7 +31,17 @@ var ErrForbidden = errors.New("forbidden")
 // ValidationError represents a 422 Unprocessable Entity transport input validation failure.
 type ValidationError struct {
 	Field   string
+	Reason  reason.Reason
+	Params  reason.Params
 	Message string
+}
+
+// EffectiveReason returns Reason when set, otherwise reason.InvalidValue.
+func (e *ValidationError) EffectiveReason() reason.Reason {
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return reason.InvalidValue
 }
 
 func (e *ValidationError) Error() string {
@@ -110,13 +121,16 @@ type testdataBatchResp struct {
 }
 
 type apiErrorDetail struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
+	Field   string        `json:"field"`
+	Reason  reason.Reason `json:"reason"`
+	Params  reason.Params `json:"params,omitempty"`
+	Message string        `json:"message"`
 }
 
 type apiErrorBody struct {
 	Error struct {
 		Code    string           `json:"code"`
+		Reason  reason.Reason    `json:"reason"`
 		Message string           `json:"message"`
 		Details []apiErrorDetail `json:"details,omitempty"`
 	} `json:"error"`
@@ -131,10 +145,10 @@ type generateTestdataReq struct {
 
 func (r generateTestdataReq) Validate() error {
 	if strings.TrimSpace(r.Pattern) == "" {
-		return &ValidationError{Field: "pattern", Message: "pattern is required"}
+		return &ValidationError{Field: "pattern", Reason: reason.Required, Message: "pattern is required"}
 	}
 	if r.Count != nil && *r.Count < 1 {
-		return &ValidationError{Field: "count", Message: "count must be at least 1"}
+		return &ValidationError{Field: "count", Reason: reason.OutOfRange, Params: reason.Params{"min": 1}, Message: "count must be at least 1"}
 	}
 	return nil
 }
@@ -391,6 +405,7 @@ func centralErrorHandler(c *echo.Context, err error) {
 		_ = c.JSON(http.StatusConflict, map[string]any{
 			"error": map[string]any{
 				"code":            "conflict",
+				"reason":          reason.Conflict,
 				"message":         tierConflictErr.Error(),
 				"current_version": tierConflictErr.CurrentVersion,
 			},
@@ -398,153 +413,155 @@ func centralErrorHandler(c *echo.Context, err error) {
 		return
 	}
 
-	code, errCode, msg, details, logInternal := mapDomainError(err)
+	code, errCode, errReason, msg, details, logInternal := mapDomainError(err)
 	if logInternal {
 		slog.ErrorContext(c.Request().Context(), "http internal error", slog.Any("err", err))
 	}
 
 	var body apiErrorBody
 	body.Error.Code = errCode
+	body.Error.Reason = errReason
 	body.Error.Message = msg
 	body.Error.Details = details
 	// Best-effort JSON error write; client socket disconnect cannot be recovered inside error handler.
 	_ = c.JSON(code, body)
 }
 
-func mapDomainError(err error) (int, string, string, []apiErrorDetail, bool) {
-	var httpValErr *ValidationError
-	var orgValErr *org.ValidationError
-	var authValErr *auth.ValidationError
-	var testgenValErr *testgen.ValidationError
+type sentinelErrorRule struct {
+	target error
+	status int
+	code   string
+	reason reason.Reason
+	msg    string
+	field  string
+}
 
-	switch {
+// sentinelMappings is the single table mapping domain/transport sentinel errors to HTTP responses.
+// Checked in order via errors.Is; security-sensitive auth checks deliberately map to generic reasons.
+var sentinelMappings = []sentinelErrorRule{
 	// --- 401 Unauthorized ---
-	case errors.Is(err, auth.ErrInvalidCredentials):
-		return http.StatusUnauthorized, "unauthenticated", "invalid email or password", nil, false
-	case errors.Is(err, auth.ErrInvalidOTP):
-		return http.StatusUnauthorized, "unauthenticated", "invalid verification code", nil, false
-	case errors.Is(err, auth.ErrUnauthenticated),
-		errors.Is(err, auth.ErrInvalidChallenge),
-		errors.Is(err, auth.ErrChallengeExpired),
-		errors.Is(err, auth.ErrChallengeConsumed),
-		errors.Is(err, auth.ErrInvalidSessionToken),
-		errors.Is(err, auth.ErrSessionExpired),
-		errors.Is(err, auth.ErrSessionRevoked),
-		errors.Is(err, auth.ErrUserInactive),
-		errors.Is(err, auth.ErrPasskeyVerificationFailed),
-		errors.Is(err, auth.ErrPasskeyCloned),
-		errors.Is(err, auth.ErrPasskeyBackupInconsistent):
-		return http.StatusUnauthorized, "unauthenticated", "authentication required", nil, false
+	{auth.ErrInvalidCredentials, http.StatusUnauthorized, "unauthenticated", reason.InvalidCredentials, "invalid email or password", ""},
+	{auth.ErrInvalidOTP, http.StatusUnauthorized, "unauthenticated", reason.InvalidCode, "invalid verification code", ""},
+	{auth.ErrUnauthenticated, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrInvalidChallenge, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrChallengeExpired, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrChallengeConsumed, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrInvalidSessionToken, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrSessionExpired, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrSessionRevoked, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrUserInactive, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyVerificationFailed, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyCloned, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyBackupInconsistent, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
 
 	// --- 403 Forbidden (CSRF & RBAC) ---
-	case errors.Is(err, ErrInvalidCSRF), errors.Is(err, auth.ErrInvalidCSRFToken):
-		return http.StatusForbidden, "csrf_invalid", "missing or invalid csrf token", nil, false
-	case errors.Is(err, ErrForbidden):
-		return http.StatusForbidden, "forbidden", "insufficient permissions", nil, false
+	{ErrInvalidCSRF, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
+	{auth.ErrInvalidCSRFToken, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
+	{ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 
 	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
-	case errors.Is(err, auth.ErrNotFound), errors.Is(err, auth.ErrPasskeyNotFound):
-		return http.StatusNotFound, "not_found", "resource not found", nil, false
+	{auth.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
+	{auth.ErrPasskeyNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 
 	// --- 429 Too Many Requests (OTP lockout & resend cooldown) ---
-	case errors.Is(err, auth.ErrChallengeLockedOut):
-		return http.StatusTooManyRequests, "rate_limited", "maximum verification attempts exceeded", nil, false
-	case errors.Is(err, auth.ErrResendCooldown), errors.Is(err, auth.ErrResendRateLimited):
-		return http.StatusTooManyRequests, "rate_limited", "verification code resend rate limit active", nil, false
-	case errors.Is(err, auth.ErrAccountThrottled):
-		return http.StatusTooManyRequests, "rate_limited", "too many requests", nil, false
+	{auth.ErrChallengeLockedOut, http.StatusTooManyRequests, "rate_limited", reason.TooManyAttempts, "maximum verification attempts exceeded", ""},
+	{auth.ErrResendCooldown, http.StatusTooManyRequests, "rate_limited", reason.ResendCooldown, "verification code resend rate limit active", ""},
+	{auth.ErrResendRateLimited, http.StatusTooManyRequests, "rate_limited", reason.ResendLimitReached, "verification code resend rate limit active", ""},
+	{auth.ErrAccountThrottled, http.StatusTooManyRequests, "rate_limited", reason.RateLimited, "too many requests", ""},
 
-	// --- 409 Conflict (uniqueness, in-use RESTRICT, system role, last active admin, zero passkeys) ---
-	case errors.Is(err, auth.ErrDuplicateEmail):
-		return http.StatusConflict, "conflict", "email already exists", nil, false
-	case errors.Is(err, org.ErrDuplicateDepartmentCode):
-		return http.StatusConflict, "conflict", "department code already exists", nil, false
-	case errors.Is(err, org.ErrDuplicateRoleCode):
-		return http.StatusConflict, "conflict", "role code already exists", nil, false
-	case errors.Is(err, auth.ErrDuplicatePasskeyCredential):
-		return http.StatusConflict, "conflict", "passkey credential already registered", nil, false
-	case errors.Is(err, org.ErrDepartmentInUse):
-		return http.StatusConflict, "conflict", "department cannot be deleted while users belong to it", nil, false
-	case errors.Is(err, org.ErrRoleInUse):
-		return http.StatusConflict, "conflict", "role cannot be deleted while assigned to users", nil, false
-	case errors.Is(err, org.ErrSystemRoleProtected):
-		return http.StatusConflict, "conflict", "system role is protected", nil, false
-	case errors.Is(err, org.ErrLastActiveAdmin):
-		return http.StatusConflict, "conflict", "cannot remove or deactivate the last active rbac administrator", nil, false
-	case errors.Is(err, auth.ErrNoPasskeysEnrolled):
-		return http.StatusConflict, "conflict", "no passkeys enrolled for user", nil, false
-	case errors.Is(err, auth.ErrPasswordConflict):
-		return http.StatusConflict, "conflict", "password was changed concurrently", nil, false
-	case errors.Is(err, org.ErrConflict):
-		return http.StatusConflict, "conflict", "resource conflict", nil, false
+	// --- 409 Conflict ---
+	{auth.ErrDuplicateEmail, http.StatusConflict, "conflict", reason.EmailTaken, "email already exists", ""},
+	{org.ErrDuplicateDepartmentCode, http.StatusConflict, "conflict", reason.DepartmentCodeTaken, "department code already exists", ""},
+	{org.ErrDuplicateRoleCode, http.StatusConflict, "conflict", reason.RoleCodeTaken, "role code already exists", ""},
+	{auth.ErrDuplicatePasskeyCredential, http.StatusConflict, "conflict", reason.PasskeyAlreadyRegistered, "passkey credential already registered", ""},
+	{org.ErrDepartmentInUse, http.StatusConflict, "conflict", reason.DepartmentInUse, "department cannot be deleted while users belong to it", ""},
+	{org.ErrRoleInUse, http.StatusConflict, "conflict", reason.RoleInUse, "role cannot be deleted while assigned to users", ""},
+	{org.ErrSystemRoleProtected, http.StatusConflict, "conflict", reason.SystemRoleProtected, "system role is protected", ""},
+	{org.ErrLastActiveAdmin, http.StatusConflict, "conflict", reason.LastActiveAdmin, "cannot remove or deactivate the last active rbac administrator", ""},
+	{auth.ErrNoPasskeysEnrolled, http.StatusConflict, "conflict", reason.NoPasskeysEnrolled, "no passkeys enrolled for user", ""},
+	{auth.ErrPasswordConflict, http.StatusConflict, "conflict", reason.Conflict, "password was changed concurrently", ""},
+	{org.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "resource conflict", ""},
 
-	// --- 422 Unprocessable Entity (structured validation & hierarchy invariants) ---
-	case errors.As(err, &httpValErr):
-		return http.StatusUnprocessableEntity, "validation_error", httpValErr.Error(), singleFieldDetail(httpValErr.Field, httpValErr.Message), false
-	case errors.As(err, &orgValErr):
-		return http.StatusUnprocessableEntity, "validation_error", orgValErr.Error(), singleFieldDetail(orgValErr.Field, orgValErr.Message), false
-	case errors.As(err, &authValErr):
-		return http.StatusUnprocessableEntity, "validation_error", authValErr.Error(), singleFieldDetail(authValErr.Field, authValErr.Message), false
-	case errors.As(err, &testgenValErr):
-		return http.StatusUnprocessableEntity, "validation_error", testgenValErr.Error(), singleFieldDetail(testgenValErr.Field, testgenValErr.Message), false
-	case errors.Is(err, org.ErrInvalidTier):
-		return http.StatusUnprocessableEntity, "validation_error", "invalid department tier", singleFieldDetail("department_tier", "invalid department tier"), false
-	case errors.Is(err, org.ErrSelfReport):
-		return http.StatusUnprocessableEntity, "validation_error", "user cannot report to themselves", singleFieldDetail("reports_to_id", "user cannot report to themselves"), false
-	case errors.Is(err, org.ErrManagerNotFound):
-		return http.StatusUnprocessableEntity, "validation_error", "manager not found", singleFieldDetail("reports_to_id", "manager not found"), false
-	case errors.Is(err, org.ErrInactiveManager):
-		return http.StatusUnprocessableEntity, "validation_error", "manager must be active", singleFieldDetail("reports_to_id", "manager must be active"), false
-	case errors.Is(err, org.ErrCrossDepartmentManager):
-		return http.StatusUnprocessableEntity, "validation_error", "manager must belong to the same department", singleFieldDetail("reports_to_id", "manager must belong to the same department"), false
-	case errors.Is(err, org.ErrInvalidTierOrder):
-		return http.StatusUnprocessableEntity, "validation_error", "manager tier must rank strictly above user tier", singleFieldDetail("reports_to_id", "manager tier must rank strictly above user tier"), false
-	case errors.Is(err, org.ErrHierarchyCycle):
-		return http.StatusUnprocessableEntity, "validation_error", "reports_to relationship creates a cycle", singleFieldDetail("reports_to_id", "reports_to relationship creates a cycle"), false
-	case errors.Is(err, org.ErrInvalidPrimaryLeader):
-		return http.StatusUnprocessableEntity, "validation_error", "primary leader must be an active member of the department with the required tier", nil, false
-	case errors.Is(err, org.ErrInvalidReference):
-		return http.StatusUnprocessableEntity, "validation_error", "referenced resource does not exist", nil, false
-	case errors.Is(err, auth.ErrInvalidChallengeKind), errors.Is(err, auth.ErrInvalidAuthMethod):
-		return http.StatusUnprocessableEntity, "validation_error", "invalid authentication parameters", nil, false
+	// --- 422 Unprocessable Entity (domain & hierarchy sentinels) ---
+	{org.ErrInvalidTier, http.StatusUnprocessableEntity, "validation_error", reason.InvalidTier, "invalid department tier", "department_tier"},
+	{org.ErrSelfReport, http.StatusUnprocessableEntity, "validation_error", reason.SelfReport, "user cannot report to themselves", "reports_to_id"},
+	{org.ErrManagerNotFound, http.StatusUnprocessableEntity, "validation_error", reason.ManagerNotFound, "manager not found", "reports_to_id"},
+	{org.ErrInactiveManager, http.StatusUnprocessableEntity, "validation_error", reason.ManagerInactive, "manager must be active", "reports_to_id"},
+	{org.ErrCrossDepartmentManager, http.StatusUnprocessableEntity, "validation_error", reason.ManagerOtherDepartment, "manager must belong to the same department", "reports_to_id"},
+	{org.ErrInvalidTierOrder, http.StatusUnprocessableEntity, "validation_error", reason.ManagerTierTooLow, "manager tier must rank strictly above user tier", "reports_to_id"},
+	{org.ErrHierarchyCycle, http.StatusUnprocessableEntity, "validation_error", reason.ReportsToCycle, "reports_to relationship creates a cycle", "reports_to_id"},
+	{org.ErrInvalidPrimaryLeader, http.StatusUnprocessableEntity, "validation_error", reason.InvalidPrimaryLeader, "primary leader must be an active member of the department with the required tier", ""},
+	{org.ErrInvalidReference, http.StatusUnprocessableEntity, "validation_error", reason.InvalidReference, "referenced resource does not exist", ""},
+	{auth.ErrInvalidChallengeKind, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "invalid authentication parameters", ""},
+	{auth.ErrInvalidAuthMethod, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "invalid authentication parameters", ""},
 
 	// --- 503 Service Unavailable ---
-	case errors.Is(err, auth.ErrPasskeysUnavailable):
-		return http.StatusServiceUnavailable, "unready", "service unavailable", nil, false
-	case errors.Is(err, auth.ErrPasswordHashBusy):
-		return http.StatusServiceUnavailable, "service_busy", "authentication service busy", nil, false
+	{auth.ErrPasskeysUnavailable, http.StatusServiceUnavailable, "unready", reason.InternalError, "service unavailable", ""},
+	{auth.ErrPasswordHashBusy, http.StatusServiceUnavailable, "service_busy", reason.InternalError, "authentication service busy", ""},
+}
+
+func mapDomainError(err error) (int, string, reason.Reason, string, []apiErrorDetail, bool) {
+	var httpValErr *ValidationError
+	if errors.As(err, &httpValErr) {
+		r := httpValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, httpValErr.Error(), singleFieldDetail(httpValErr.Field, r, httpValErr.Params, httpValErr.Message), false
+	}
+	var orgValErr *org.ValidationError
+	if errors.As(err, &orgValErr) {
+		r := orgValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, orgValErr.Error(), singleFieldDetail(orgValErr.Field, r, orgValErr.Params, orgValErr.Message), false
+	}
+	var authValErr *auth.ValidationError
+	if errors.As(err, &authValErr) {
+		r := authValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, authValErr.Error(), singleFieldDetail(authValErr.Field, r, authValErr.Params, authValErr.Message), false
+	}
+	var testgenValErr *testgen.ValidationError
+	if errors.As(err, &testgenValErr) {
+		r := testgenValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, testgenValErr.Error(), singleFieldDetail(testgenValErr.Field, r, testgenValErr.Params, testgenValErr.Message), false
+	}
+
+	for _, rule := range sentinelMappings {
+		if errors.Is(err, rule.target) {
+			return rule.status, rule.code, rule.reason, rule.msg, singleFieldDetail(rule.field, rule.reason, nil, rule.msg), false
+		}
 	}
 
 	if sc := echo.StatusCode(err); sc != 0 {
 		switch sc {
 		case http.StatusBadRequest:
-			return sc, "bad_request", "invalid request body", nil, false
+			return sc, "bad_request", reason.InvalidValue, "invalid request body", nil, false
 		case http.StatusNotFound:
-			return sc, "not_found", "resource not found", nil, false
+			return sc, "not_found", reason.NotFound, "resource not found", nil, false
 		case http.StatusTooManyRequests:
-			return sc, "rate_limited", "too many requests", nil, false
+			return sc, "rate_limited", reason.RateLimited, "too many requests", nil, false
 		case http.StatusRequestEntityTooLarge:
-			return sc, "payload_too_large", "request body exceeds maximum allowed size", nil, false
+			return sc, "payload_too_large", reason.PayloadTooLarge, "request body exceeds maximum allowed size", nil, false
 		case http.StatusServiceUnavailable:
-			return sc, "unready", "service unavailable", nil, false
+			return sc, "unready", reason.InternalError, "service unavailable", nil, false
 		default:
 			msg := http.StatusText(sc)
 			var httpErr *echo.HTTPError
 			if errors.As(err, &httpErr) && httpErr.Message != "" {
 				msg = httpErr.Message
 			}
-			return sc, "http_error", msg, nil, sc >= 500
+			r := reason.InternalError
+			if sc < 500 {
+				r = reason.InvalidValue
+			}
+			return sc, "http_error", r, msg, nil, sc >= 500
 		}
 	}
 
-	return http.StatusInternalServerError, "internal_error", "internal server error", nil, true
+	return http.StatusInternalServerError, "internal_error", reason.InternalError, "internal server error", nil, true
 }
 
-func singleFieldDetail(field, message string) []apiErrorDetail {
+func singleFieldDetail(field string, r reason.Reason, params reason.Params, message string) []apiErrorDetail {
 	if field == "" {
 		return nil
 	}
-	return []apiErrorDetail{{Field: field, Message: message}}
+	return []apiErrorDetail{{Field: field, Reason: r, Params: params, Message: message}}
 }
 
 func registerSPA(e *echo.Echo, fsys fs.FS) {

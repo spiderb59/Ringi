@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+
+	"github.com/spiderb59/ringi/internal/reason"
 )
 
 // MinPasswordRunes is the minimum accepted rune length for new passwords (matches OpenAPI minLength: 12).
@@ -99,12 +101,16 @@ func ValidateNewPassword(password string) error {
 	if runes < MinPasswordRunes {
 		return &ValidationError{
 			Field:   "password",
+			Reason:  reason.TooShort,
+			Params:  reason.Params{"min": MinPasswordRunes},
 			Message: fmt.Sprintf("must be at least %d characters", MinPasswordRunes),
 		}
 	}
 	if runes > MaxPasswordRunes {
 		return &ValidationError{
 			Field:   "password",
+			Reason:  reason.TooLong,
+			Params:  reason.Params{"max": MaxPasswordRunes},
 			Message: fmt.Sprintf("must be at most %d characters", MaxPasswordRunes),
 		}
 	}
