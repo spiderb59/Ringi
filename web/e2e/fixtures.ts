@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test as base, type Page } from '@playwright/test'
+import { extractOTP } from './otp-parser'
 
 export const QA_ADMIN_EMAIL = 'admin@qa.local'
 export const QA_APPLICANT_EMAIL = 'applicant@qa.local'
@@ -10,6 +11,12 @@ export const QA_PASSWORD = 'RingiQA-Local-2026!'
 export interface MailpitMessage {
   ID?: string
   Snippet?: string
+}
+
+export interface MailpitMessageDetail {
+  ID?: string
+  Text?: string
+  HTML?: string
 }
 
 export interface WorkerQAIdentity {
@@ -41,9 +48,13 @@ async function fetchMailpitMessages(
   return body.messages ?? []
 }
 
-function extractOTP(snippet: string | undefined): string | null {
-  const match = (snippet ?? '').match(/\b(\d{6})\b/)
-  return match ? match[1] : null
+async function fetchMailpitMessageDetail(
+  mailpitBaseURL: string,
+  id: string,
+): Promise<MailpitMessageDetail | null> {
+  const res = await fetch(`${mailpitBaseURL}/api/v1/message/${encodeURIComponent(id)}`)
+  if (!res.ok) return null
+  return (await res.json()) as MailpitMessageDetail
 }
 
 async function withEmailLoginLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
@@ -141,8 +152,9 @@ export const test = base.extend<object, { qaWorker: WorkerQAIdentity }>({
           const msgs = await fetchMailpitMessages(mailpitBaseURL, recipient)
           const codes: string[] = []
           for (const msg of msgs) {
-            if (msg.ID && excludeIDs.has(msg.ID)) continue
-            const code = extractOTP(msg.Snippet)
+            if (!msg.ID || excludeIDs.has(msg.ID)) continue
+            const detail = await fetchMailpitMessageDetail(mailpitBaseURL, msg.ID)
+            const code = extractOTP(detail?.Text, detail?.HTML, msg.Snippet)
             if (code) codes.push(code)
           }
           if (codes.length > 0) return codes

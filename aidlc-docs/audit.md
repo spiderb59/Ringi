@@ -681,3 +681,12 @@
   3. Added `"429": $ref: "#/components/responses/TooManyRequests"` to all 38 missing rate-limited `/api/v1/*` operations (`42/42` rate-limited operations now document `429`; `/healthz`, `/readyz`, and `/api/openapi.yaml` are exempt because they are registered outside `cfg.RateLimiter` in `server.go`).
   4. Regenerated `web/src/api/schema.d.ts` via `npm run gen:api`.
   5. Added `TestOpenAPI_RateLimit429Coverage` in `internal/httpapi/ratelimit_test.go` enforcing zero curly quotes, `Retry-After` on `TooManyRequests`, and `429` coverage across all 42 rate-limited operations.
+
+## 2026-12-27T11:40+09:00 — `P6.2`: Fix E2E Mailpit OTP Extraction After `P4` Layout (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P6.2"* (`2026-12-27T11:37:09+09:00`).
+- **Root Cause (Category 3 — fixture parsing, verified live against Mailpit)**:
+  - `P4` added a preheader, header wordmark, greeting, and instructions ahead of the 6-digit OTP code. Mailpit's `/api/v1/search` `Snippet` truncates before the code in Japanese emails (`"Ringi のログイン確認コード（有効期限 5 分）です。 Ringi DEVELOPMENT 山田 太郎 様 Ringi へのログイン確認コードをお送りします。以下の 6 桁のコードを..."`). `web/e2e/fixtures.ts` only searched `msg.Snippet`, so every login test timed out.
+- **Action**:
+  1. Extracted `web/e2e/otp-parser.ts` (`extractOTP`, `extractOTPFromText`, `extractOTPFromHTML`) preferring decoded plain-text body, then stripped HTML (ignoring `<style>` blocks), then legacy `Snippet`.
+  2. Updated `web/e2e/fixtures.ts` to fetch `GET /api/v1/message/<ID>` for each new Mailpit message and pass `detail.Text`, `detail.HTML`, and `msg.Snippet` to `extractOTP`.
+  3. Added Vitest unit tests in `web/src/__tests__/e2e-otp-parser.spec.ts` covering the truncated `ja` snippet failure mode, full `ja`/`en` `P4` text bodies, HTML fallback ignoring `<style>` hex colors, and legacy snippet fallback.
