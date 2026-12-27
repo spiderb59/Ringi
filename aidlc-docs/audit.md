@@ -824,3 +824,7 @@
 ## 2026-12-27T13:41+09:00 — `D6`: Playwright Screenshot Automation (`make docs-screens`) (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
 - **Action**: Added `web/scripts/capture-docs-screens.mjs` (fixed `1280×800`, QA `:8090` guard, default + validation-error states in `ja`/`en`) and wired `make docs-screens` in `Makefile`.
+
+## 2026-12-27T13:42+09:00 — `D7`: Retire Legacy Screen READMEs (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Replaced legacy `docs/{jp,en}/screens/{user,admin}/README.md` with deprecation pointers to the per-screen design docs (`D0`–`D7` complete).
