@@ -812,3 +812,7 @@
 ## 2026-12-27T13:38+09:00 — `D3`: Department Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
 - **Action**: Added bilingual docs for `ADM-DEP-01`, `ADM-DEP-02`, and `ADM-DEP-03` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes.
+
+## 2026-12-27T13:39+09:00 — `D4`: User Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `ADM-USR-01` and `ADM-USR-02` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes.

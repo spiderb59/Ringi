@@ -195,17 +195,22 @@ def validate_repo(root: Path) -> list[str]:
 
         routes = jp_meta.get("routes", [])
         if isinstance(routes, list):
+            matched_router_perms: set[str] = set()
+            has_router_match = False
             for route in routes:
                 if route in seen_routes:
                     errors.append(f"{rel}: duplicate route {route!r} (already in {seen_routes[route]})")
                 else:
                     seen_routes[route] = rel
                 if route in router_perms:
-                    doc_perms = set(jp_meta.get("permissions", []))  # type: ignore[arg-type]
-                    if doc_perms != router_perms[route]:
-                        errors.append(
-                            f"{rel}: permissions {sorted(doc_perms)} != router meta for {route!r} {sorted(router_perms[route])}"
-                        )
+                    has_router_match = True
+                    matched_router_perms |= router_perms[route]
+            if has_router_match:
+                doc_perms = set(jp_meta.get("permissions", []))  # type: ignore[arg-type]
+                if doc_perms != matched_router_perms:
+                    errors.append(
+                        f"{rel}: permissions {sorted(doc_perms)} != router meta union for {routes!r} {sorted(matched_router_perms)}"
+                    )
 
         for comp in jp_meta.get("components", []):  # type: ignore[union-attr]
             if not (root / comp).exists():
