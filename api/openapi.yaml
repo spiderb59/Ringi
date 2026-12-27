@@ -23,6 +23,8 @@ tags:
     description: User directory, admin provisioning, 2FA reset, and session controls
   - name: RBAC
     description: Database-managed roles and granular permissions
+  - name: Catalog
+    description: Request types, structured field definitions, and data-driven approval chains
 paths:
   /healthz:
     get:
@@ -1249,6 +1251,327 @@ paths:
 
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/request-types:
+    get:
+      tags: [Catalog]
+      summary: List active request types with server-side pagination, search, and sorting
+      operationId: listRequestTypes
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive substring match against code or JA/EN name (max 100 chars).
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          required: false
+          description: Whitelisted sort key (code, -code, name, -name).
+          schema:
+            type: string
+            enum: [code, -code, name, -name]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated active request types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestTypeListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/request-types/{typeId}:
+    get:
+      tags: [Catalog]
+      summary: Get active request type field definitions and amount policy
+      operationId: getRequestType
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      responses:
+        "200":
+          description: Active request type detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestTypeSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/request-types/{typeId}/preview-chain:
+    post:
+      tags: [Catalog]
+      summary: Preview resolved approval chain for the caller's department and amount (requests:create)
+      operationId: previewRequestTypeChain
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewChainRequest"
+      responses:
+        "200":
+          description: Resolved ordered approval chain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewChainResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/admin/request-types:
+    get:
+      tags: [Catalog]
+      summary: List all request types (active + inactive) with step counts (catalog:manage)
+      operationId: listAdminRequestTypes
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive substring match against code or JA/EN name (max 100 chars).
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          required: false
+          description: Whitelisted sort key (code, -code, name, -name).
+          schema:
+            type: string
+            enum: [code, -code, name, -name]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated admin request types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRequestTypeListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags: [Catalog]
+      summary: Create a new request type (catalog:manage)
+      operationId: createRequestType
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequestTypeRequest"
+      responses:
+        "201":
+          description: Request type created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestTypeDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/admin/request-types/{typeId}:
+    get:
+      tags: [Catalog]
+      summary: Get request type details and ordered workflow steps (catalog:manage)
+      operationId: getAdminRequestType
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      responses:
+        "200":
+          description: Request type detail with steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestTypeDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags: [Catalog]
+      summary: Update request type metadata, amount policy, field definitions, and active status (catalog:manage)
+      operationId: updateRequestType
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRequestTypeRequest"
+      responses:
+        "200":
+          description: Request type updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestTypeDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags: [Catalog]
+      summary: Delete an unused request type (catalog:manage; 409 if referenced by requests)
+      operationId: deleteRequestType
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      responses:
+        "204":
+          description: Request type deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/admin/request-types/{typeId}/steps:
+    get:
+      tags: [Catalog]
+      summary: Get ordered workflow steps for a request type (catalog:manage; fixed-size ordered chain catalog)
+      operationId: getRequestTypeSteps
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      responses:
+        "200":
+          description: Ordered workflow steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowStepListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags: [Catalog]
+      summary: Atomically replace ordered workflow steps and Yen thresholds for a request type (catalog:manage)
+      operationId: replaceRequestTypeSteps
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/TypeIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceWorkflowStepsRequest"
+      responses:
+        "200":
+          description: Replaced ordered workflow steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowStepListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
     sessionCookie:
@@ -1291,6 +1614,13 @@ components:
         format: uuid
     RoleIdParam:
       name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TypeIdParam:
+      name: typeId
       in: path
       required: true
       schema:
@@ -2274,3 +2604,287 @@ components:
           type: array
           items:
             type: string
+    AmountPolicy:
+      type: string
+      enum: [required, optional, none]
+    WorkflowTargetKind:
+      type: string
+      enum: [user, role]
+    WorkflowTargetRole:
+      type: string
+      enum: [applicant_section_chief, applicant_department_head, finance_approver]
+    RequestTypeFieldDef:
+      type: object
+      required: [key, label_ja, label_en, kind, required]
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        label_ja:
+          type: string
+          minLength: 1
+        label_en:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum: [text, textarea, date, number, select]
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+    RequestTypeSummary:
+      type: object
+      required: [id, code, name_ja, name_en, description_ja, description_en, amount_policy, field_defs, is_active, step_count, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name_ja:
+          type: string
+        name_en:
+          type: string
+        description_ja:
+          type: string
+        description_en:
+          type: string
+        amount_policy:
+          $ref: "#/components/schemas/AmountPolicy"
+        field_defs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestTypeFieldDef"
+        is_active:
+          type: boolean
+        step_count:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WorkflowStep:
+      type: object
+      required: [id, request_type_id, position, name_ja, name_en, target_kind, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        request_type_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 1
+        name_ja:
+          type: string
+        name_en:
+          type: string
+        target_kind:
+          $ref: "#/components/schemas/WorkflowTargetKind"
+        target_user_id:
+          type: [string, "null"]
+          format: uuid
+        target_role:
+          oneOf:
+            - $ref: "#/components/schemas/WorkflowTargetRole"
+            - type: "null"
+        min_amount_yen:
+          type: [integer, "null"]
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RequestTypeDetail:
+      allOf:
+        - $ref: "#/components/schemas/RequestTypeSummary"
+        - type: object
+          required: [steps]
+          properties:
+            steps:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkflowStep"
+    RequestTypeListResponse:
+      type: object
+      required: [request_types, total, limit, offset]
+      properties:
+        request_types:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestTypeSummary"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    AdminRequestTypeListResponse:
+      type: object
+      required: [request_types, total, limit, offset]
+      properties:
+        request_types:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestTypeSummary"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+    CreateRequestTypeRequest:
+      type: object
+      required: [code, name_ja, name_en, amount_policy]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name_ja:
+          type: string
+          minLength: 1
+        name_en:
+          type: string
+          minLength: 1
+        description_ja:
+          type: string
+          default: ""
+        description_en:
+          type: string
+          default: ""
+        amount_policy:
+          $ref: "#/components/schemas/AmountPolicy"
+        field_defs:
+          type: array
+          default: []
+          items:
+            $ref: "#/components/schemas/RequestTypeFieldDef"
+        is_active:
+          type: boolean
+          default: true
+    UpdateRequestTypeRequest:
+      type: object
+      required: [name_ja, name_en, description_ja, description_en, amount_policy, field_defs, is_active]
+      properties:
+        name_ja:
+          type: string
+          minLength: 1
+        name_en:
+          type: string
+          minLength: 1
+        description_ja:
+          type: string
+        description_en:
+          type: string
+        amount_policy:
+          $ref: "#/components/schemas/AmountPolicy"
+        field_defs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestTypeFieldDef"
+        is_active:
+          type: boolean
+    WorkflowStepInput:
+      type: object
+      required: [name_ja, name_en, target_kind]
+      properties:
+        name_ja:
+          type: string
+          minLength: 1
+        name_en:
+          type: string
+          minLength: 1
+        target_kind:
+          $ref: "#/components/schemas/WorkflowTargetKind"
+        target_user_id:
+          type: [string, "null"]
+          format: uuid
+        target_role:
+          oneOf:
+            - $ref: "#/components/schemas/WorkflowTargetRole"
+            - type: "null"
+        min_amount_yen:
+          type: [integer, "null"]
+          minimum: 0
+    WorkflowStepListResponse:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStep"
+    ReplaceWorkflowStepsRequest:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStepInput"
+    PreviewChainRequest:
+      type: object
+      properties:
+        amount_yen:
+          type: [integer, "null"]
+          minimum: 0
+    ResolvedChainStep:
+      type: object
+      required: [position, name_ja, name_en, target_kind, approver_user_id, approver_name_ja, approver_name_en]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        name_ja:
+          type: string
+        name_en:
+          type: string
+        target_kind:
+          $ref: "#/components/schemas/WorkflowTargetKind"
+        target_role:
+          oneOf:
+            - $ref: "#/components/schemas/WorkflowTargetRole"
+            - type: "null"
+        min_amount_yen:
+          type: [integer, "null"]
+          minimum: 0
+        approver_user_id:
+          type: string
+          format: uuid
+        approver_name_ja:
+          type: string
+        approver_name_en:
+          type: string
+    PreviewChainResponse:
+      type: object
+      required: [request_type_id, steps]
+      properties:
+        request_type_id:
+          type: string
+          format: uuid
+        amount_yen:
+          type: [integer, "null"]
+          minimum: 0
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResolvedChainStep"
