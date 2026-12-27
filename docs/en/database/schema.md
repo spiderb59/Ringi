@@ -120,3 +120,40 @@ erDiagram
         jsonb metadata
     }
 ```
+
+## Migration `00006_request_types_and_chains.sql` (Unit 3)
+
+Adds data-driven request-type definitions and ordered approval workflow steps (`Q3=A` built-in role targets and optional `min_amount_yen` inclusive threshold rule). Self-approval prohibition (`Q2=B`) is enforced in `internal/catalog`.
+
+```mermaid
+erDiagram
+    REQUEST_TYPES ||--o{ WORKFLOW_STEPS : "has ordered steps"
+    USERS ||--o{ WORKFLOW_STEPS : "optional target_user_id"
+
+    REQUEST_TYPES {
+        uuid id PK
+        text code UK
+        text name_ja
+        text name_en
+        text description_ja
+        text description_en
+        text amount_policy
+        jsonb field_defs
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKFLOW_STEPS {
+        uuid id PK
+        uuid request_type_id FK
+        int position
+        text name_ja
+        text name_en
+        text target_kind
+        uuid target_user_id FK
+        text target_role
+        bigint min_amount_yen
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```

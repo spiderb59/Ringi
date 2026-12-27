@@ -865,3 +865,7 @@
 ## 2026-12-27T15:12+09:00 — `U3-C6`: Admin Request Types & Structured Chain Builder UI (`unit/3-request-types-and-chains`)
 - **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
 - **Action**: Extended `web/src/api/client.ts` with typed catalog methods; added `useAdminRequestTypes.ts`, presentational components (`RequestTypeTable.vue`, `RequestTypeForm.vue`, `ChainStepList.vue`), and thin route views (`RequestTypesView.vue`, `RequestTypeEditView.vue`, `ChainBuilderView.vue`); wired `catalog:manage`-gated routes in `router/index.ts` and sidebar link in `AuthenticatedShell.vue`; added symmetric JA/EN keys in `web/src/i18n/{ja,en}.json`; added `web/src/__tests__/chain-builder.spec.ts` (which caught & fixed Vue `number` coercion on `min_amount_yen` before calling `.trim()`). `lint:tokens` 0 violations, `vue-tsc` clean, Vitest `13/13` (`67/67`), `vite build` clean.
+
+## 2026-12-27T15:14+09:00 — `U3-C7`: Bilingual ER Schema Docs & Close-Out (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Documented `migrations/00006_request_types_and_chains.sql` (`request_types`, `workflow_steps`) in both `docs/en/database/schema.md` and `docs/jp/database/schema.md` (preserving strict file parity); updated `aidlc-docs/aidlc-state.md` marking Unit 3 complete (`U3-C1`–`U3-C7`) and ready for PR review/merge.
