@@ -303,7 +303,7 @@ func TestAuthAndPasskeyEndpoints_SecurityNegatives(t *testing.T) {
 			t.Fatalf("POST /api/v1/auth/login = %d", loginRec.Code)
 		}
 		preCk := findCookie(loginRec.Result().Cookies(), httpapi.PreAuthCookieName)
-		forgedSessCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: preCk.Value}
+		forgedSessCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: preCk.Value} //nolint:gosec // G124: intentionally forged client cookie for security negative test.
 
 		for _, route := range []struct {
 			method string
@@ -335,7 +335,7 @@ func TestAuthAndPasskeyEndpoints_SecurityNegatives(t *testing.T) {
 			body   any
 		}{
 			{http.MethodPut, "/api/v1/auth/me/preferences", map[string]string{"locale": "en"}},
-			{http.MethodPut, "/api/v1/auth/me/password", map[string]string{"current_password": pw, "new_password": "new-valid-password-2026"}},
+			{http.MethodPut, "/api/v1/auth/me/password", map[string]string{"current_password": pw, "new_password": "new-valid-password-2026"}}, //nolint:gosec // G101: synthetic endpoint test password.
 			{http.MethodPost, "/api/v1/auth/me/passkeys/begin", nil},
 			{http.MethodPost, "/api/v1/auth/me/passkeys/finish", map[string]any{"label": "Key", "credential": map[string]any{"id": "x"}}},
 			{http.MethodPut, "/api/v1/auth/me/passkeys/00000000-0000-4000-8000-000000000099", map[string]string{"label": "Key"}},

@@ -90,7 +90,7 @@ func (v *virtualAuthenticator) makeRegistrationResponse(
 	authData = append(authData, flags)
 	authData = binary.BigEndian.AppendUint32(authData, signCount)
 	authData = append(authData, v.aaguid[:]...)
-	authData = binary.BigEndian.AppendUint16(authData, uint16(len(v.credID)))
+	authData = binary.BigEndian.AppendUint16(authData, uint16(len(v.credID))) //nolint:gosec // G115: synthetic test credential ID is 32 bytes.
 	authData = append(authData, v.credID...)
 	authData = append(authData, cosePub...)
 

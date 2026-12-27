@@ -172,7 +172,7 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest, recordFn RecordFun
 	}
 
 	// #nosec G404 -- deterministic PRNG seeded explicitly for reproducible QA test data.
-	rng := rand.New(rand.NewPCG(uint64(req.Seed), uint64(req.Count)))
+	rng := rand.New(rand.NewPCG(uint64(req.Seed), uint64(req.Count))) //nolint:gosec // G115: deterministic non-crypto PRNG seed conversion.
 
 	wrappedRecord := func(rctx context.Context, rec RecordedEntity) error {
 		if err := recordFn(rctx, rec); err != nil {

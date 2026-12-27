@@ -444,7 +444,7 @@ func toWebAuthnUser(u PasskeyUser) webAuthnUserAdapter {
 			},
 			Authenticator: webauthn.Authenticator{
 				AAGUID:    c.AAGUID,
-				SignCount: uint32(c.SignCount),
+				SignCount: clampUint32(c.SignCount),
 			},
 		})
 	}
@@ -454,6 +454,16 @@ func toWebAuthnUser(u PasskeyUser) webAuthnUserAdapter {
 		displayName: u.DisplayName,
 		creds:       creds,
 	}
+}
+
+func clampUint32(v int64) uint32 {
+	if v <= 0 {
+		return 0
+	}
+	if v > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(v)
 }
 
 func (u webAuthnUserAdapter) WebAuthnID() []byte                         { return u.id }

@@ -185,7 +185,7 @@ func (tc *TestdataCoordinator) EnqueueGenerate(ctx context.Context, in testgen.G
 			JobID:          jobUUID,
 			Pattern:        in.Pattern,
 			Seed:           in.Seed,
-			RequestedCount: int32(in.Count),
+			RequestedCount: int32(in.Count), //nolint:gosec // G115: validated testdata generation count is small and bounded.
 			Counts:         initCounts,
 			CreatedBy:      actorUUID,
 		}); err != nil {

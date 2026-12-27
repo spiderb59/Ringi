@@ -605,18 +605,22 @@ func TestConfig_ValidateSessionSecretPolicy(t *testing.T) {
 		secret  string
 		wantErr bool
 	}{
+		//nolint:gosec // G101: synthetic config validation test fixture.
 		{name: "empty app_env rejected", env: "", secret: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", wantErr: true},
 		{name: "empty secret rejected in dev", env: "development", secret: "", wantErr: true},
 		{name: "short secret rejected in dev", env: "development", secret: "too-short-secret", wantErr: true},
 		{name: "low entropy allowed in dev when >=32 chars", env: "development", secret: strings.Repeat("a", 32), wantErr: false},
+		//nolint:gosec // G101: synthetic config validation test fixture.
 		{name: "placeholder marker allowed in dev", env: "development", secret: "dev-local-only-placeholder-secret-ringi-2026", wantErr: false},
 		{name: "low entropy rejected in qa", env: "qa", secret: strings.Repeat("a", 32), wantErr: true},
+		//nolint:gosec // G101: synthetic config validation test fixture.
 		{name: "low entropy rejected in production", env: "production", secret: "ab12ab12ab12ab12ab12ab12ab12ab12", wantErr: true},
 		{name: "placeholder rejected in qa", env: "qa", secret: "ringi-placeholder-secret-value-2026-0001", wantErr: true},
 		{name: "changeme rejected in qa", env: "qa", secret: "ringi-changeme-session-key-value-2026-01", wantErr: true},
 		{name: "dev-only rejected in production", env: "production", secret: "dev-only-session-key-value-ringi-2026-01", wantErr: true},
 		{name: "example rejected in production", env: "production", secret: "example-session-key-value-ringi-2026-001", wantErr: true},
 		{name: "qa compose static secret passes qa policy", env: "qa", secret: "ringi-qa-compose-only-static-session-key-2026-0001", wantErr: false},
+		//nolint:gosec // G101: synthetic config validation test fixture.
 		{name: "random 64-hex passes production", env: "production", secret: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", wantErr: false},
 	}
 

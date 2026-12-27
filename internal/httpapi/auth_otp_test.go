@@ -20,6 +20,7 @@ func TestPreAuthIsolation_NonEnumerationAndOTPLockout(t *testing.T) {
 		Login: &stubLoginFlow{
 			fn: func(_ context.Context, email, password string) (auth.LoginResult, error) {
 				if email == "admin@ringi.local" && password == "CorrectHorseBatteryStaple!1" {
+					//nolint:gosec // G101: synthetic test token.
 					return auth.LoginResult{
 						PreAuthToken:     "r2fa_adminpending",
 						AvailableMethods: []auth.Method{auth.MethodEmailOTP},
@@ -73,7 +74,7 @@ func TestPreAuthIsolation_NonEnumerationAndOTPLockout(t *testing.T) {
 		"email": "admin@ringi.local", "password": "CorrectHorseBatteryStaple!1",
 	}, nil, nil)
 	preCk := findCookie(loginRec.Result().Cookies(), httpapi.PreAuthCookieName)
-	spoofedSessionCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: preCk.Value}
+	spoofedSessionCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: preCk.Value} //nolint:gosec // G124: intentionally spoofed client cookie for negative test.
 
 	for _, path := range []string{"/api/v1/auth/me", "/api/v1/departments", "/api/v1/admin/users", "/api/v1/admin/rbac/roles"} {
 		if rec := srv.do(t, http.MethodGet, path, nil, []*http.Cookie{preCk}, nil); rec.Code != http.StatusUnauthorized {

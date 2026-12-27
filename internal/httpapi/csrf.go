@@ -17,14 +17,14 @@ import (
 const (
 	SessionCookieName    = "ringi_session"
 	PreAuthCookieName    = "ringi_2fa_pending"
-	Passkey2FACookieName = "ringi_2fa_passkey"
-	PasskeyRegCookieName = "ringi_passkey_reg"
+	Passkey2FACookieName = "ringi_2fa_passkey" //nolint:gosec // G101: cookie name constant, not a credential.
+	PasskeyRegCookieName = "ringi_passkey_reg" //nolint:gosec // G101: cookie name constant, not a credential.
 	CSRFHeaderName       = "X-CSRF-Token"
 
 	sessionCookiePath    = "/"
 	preAuthCookiePath    = "/api/v1/auth/2fa"
-	passkey2FACookiePath = "/api/v1/auth/2fa/passkey"
-	passkeyRegCookiePath = "/api/v1/auth/me/passkeys"
+	passkey2FACookiePath = "/api/v1/auth/2fa/passkey" //nolint:gosec // G101: HTTP cookie path constant, not a credential.
+	passkeyRegCookiePath = "/api/v1/auth/me/passkeys" //nolint:gosec // G101: HTTP cookie path constant, not a credential.
 )
 
 // ErrInvalidCSRF indicates a mutating authenticated request omitted or failed X-CSRF-Token verification.
@@ -161,6 +161,7 @@ func writeCookie(c *echo.Context, env, name, value, path string, expiresAt, now 
 	if maxAge < 1 {
 		maxAge = 1
 	}
+	//nolint:gosec // G124: Secure is set dynamically via shouldUseSecureCookie (true in qa/production or HTTPS; false for HTTP localhost dev).
 	c.SetCookie(&http.Cookie{
 		Name:     name,
 		Value:    value,
@@ -180,6 +181,7 @@ func writeSessionCookie(c *echo.Context, env string, issued auth.SessionIssued) 
 }
 
 func clearCookie(c *echo.Context, env, name, path string) {
+	//nolint:gosec // G124: Secure is set dynamically via shouldUseSecureCookie (true in qa/production or HTTPS; false for HTTP localhost dev).
 	c.SetCookie(&http.Cookie{
 		Name:     name,
 		Value:    "",

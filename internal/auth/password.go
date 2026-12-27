@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -166,10 +167,11 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 		return false, ErrMalformedPasswordHash
 	}
 	expected, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(expected) == 0 {
+	if err != nil || len(expected) == 0 || len(expected) > math.MaxUint32 {
 		return false, ErrMalformedPasswordHash
 	}
 
+	// #nosec G115 -- bounds checked against math.MaxUint32 above.
 	keyLen := uint32(len(expected))
 	computed := argon2.IDKey([]byte(password), salt, p.Iterations, p.MemoryKiB, p.Parallelism, keyLen)
 	return subtle.ConstantTimeCompare(computed, expected) == 1, nil

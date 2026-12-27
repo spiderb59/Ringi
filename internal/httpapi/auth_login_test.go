@@ -28,6 +28,7 @@ func TestAuthFlow_HappyPathLoginEmailOTPMePreferencesAndLogout(t *testing.T) {
 				if email != "alice@ringi.local" {
 					return auth.LoginResult{}, auth.ErrInvalidCredentials
 				}
+				//nolint:gosec // G101: synthetic test token.
 				return auth.LoginResult{
 					PreAuthToken:     "r2fa_alicepending",
 					AvailableMethods: []auth.Method{auth.MethodEmailOTP},

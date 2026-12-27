@@ -94,6 +94,7 @@ func TestValidateNewPassword(t *testing.T) {
 		{name: "empty_rejected", password: "", wantErr: true},
 		{name: "eleven_chars_rejected", password: "12345678901", wantErr: true},
 		{name: "twelve_chars_accepted", password: "123456789012", wantErr: false},
+		//nolint:gosec // G101: synthetic password policy test fixture.
 		{name: "twelve_japanese_runes_accepted", password: "稟議承認システム安全暗号", wantErr: false},
 	}
 

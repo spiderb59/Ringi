@@ -37,6 +37,7 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 		},
 		Login: &stubLoginFlow{
 			fn: func(context.Context, string, string) (auth.LoginResult, error) {
+				//nolint:gosec // G101: synthetic test token.
 				return auth.LoginResult{
 					PreAuthToken:     "r2fa_httpspending",
 					AvailableMethods: []auth.Method{auth.MethodPasskey, auth.MethodEmailOTP},
@@ -48,6 +49,7 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 		},
 		PasskeyLogin: &stubPasskeyLoginFlow{
 			beginFn: func(context.Context, auth.PreAuthToken) (auth.PasskeyCeremonyBegin, error) {
+				//nolint:gosec // G101: synthetic test token.
 				return auth.PasskeyCeremonyBegin{
 					OptionsJSON:   []byte(`{"publicKey":{"challenge":"Y2hhbGxlbmdl"}}`),
 					CeremonyToken: "r2fa_pkceremony",
@@ -71,6 +73,7 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 				if in.PreAuthToken != "r2fa_httpspending" || in.Code != "654321" {
 					return auth.SessionIssued{}, auth.ErrInvalidOTP
 				}
+				//nolint:gosec // G101: synthetic test token.
 				return auth.SessionIssued{
 					Token:      "rses_fallback_ok",
 					ExpiresAt:  now.Add(12 * time.Hour),
@@ -81,8 +84,8 @@ func TestPasswordChangeOTPResendSecureCookiesAndPasskeyFallback(t *testing.T) {
 		},
 	}))
 
-	sess1 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_1"}
-	sess2 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_2"}
+	sess1 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_1"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
+	sess2 := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_2"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 
 	// 1. Wrong current password returns 401; valid change returns 204 and revokes other session while keeping acting session valid.
 	if rec := srv.do(t, http.MethodPut, "/api/v1/auth/me/password", map[string]string{

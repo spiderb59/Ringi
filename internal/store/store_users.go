@@ -44,8 +44,8 @@ func (s *OrgStore) ListUserDirectory(ctx context.Context, page org.ListParams) (
 	}
 	rows, err := s.q.ListUsersDirectoryPage(ctx, dbgen.ListUsersDirectoryPageParams{
 		SearchPattern: searchPattern,
-		PageLimit:     int32(page.Limit),
-		PageOffset:    int32(page.Offset),
+		PageLimit:     int32(page.Limit),  //nolint:gosec // G115: ParseListParams bounds Limit to 1..100.
+		PageOffset:    int32(page.Offset), //nolint:gosec // G115: ParseListParams bounds Offset >= 0.
 	})
 	if err != nil {
 		return nil, 0, translateConstraintError(err, false)
@@ -193,8 +193,8 @@ func (s *OrgStore) ListAdminUsersPage(ctx context.Context, filter UserFilter, pa
 		RoleCode:       roleText,
 		SearchPattern:  searchPat,
 		SortBy:         params.Sort,
-		PageLimit:      int32(params.Limit),
-		PageOffset:     int32(params.Offset),
+		PageLimit:      int32(params.Limit),  //nolint:gosec // G115: ParseListParams bounds Limit to 1..100.
+		PageOffset:     int32(params.Offset), //nolint:gosec // G115: ParseListParams bounds Offset >= 0.
 	})
 	if err != nil {
 		return nil, 0, translateConstraintError(err, false)

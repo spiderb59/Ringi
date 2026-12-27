@@ -47,6 +47,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	}
 
 	binPath := filepath.Join(t.TempDir(), "ringi")
+	//nolint:gosec // G204: test builds its own ephemeral binary from the local package.
 	buildCmd := exec.CommandContext(ctx, "go", "build", "-ldflags=-X main.version=0.2.0-smoke", "-o", binPath, ".")
 	if out, buildErr := buildCmd.CombinedOutput(); buildErr != nil {
 		t.Fatalf("go build cmd/ringi: %v\n%s", buildErr, string(out))
@@ -69,6 +70,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	// 1. `ringi migrate` applies embedded goose migrations and seeds RBAC against real PostgreSQL.
 	migCtx, cancelMig := context.WithTimeout(ctx, 20*time.Second)
 	defer cancelMig()
+	//nolint:gosec // G204: test runs the ephemeral binary built above.
 	migCmd := exec.CommandContext(migCtx, binPath, "migrate")
 	migCmd.Env = childEnv
 	if out, migErr := migCmd.CombinedOutput(); migErr != nil {
@@ -78,6 +80,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	// 2. `ringi serve` boots HTTP server + QA worker and answers /readyz and GET /api/v1/meta.
 	serveCtx, cancelServe := context.WithCancel(ctx)
 	defer cancelServe()
+	//nolint:gosec // G204: test runs the ephemeral binary built above.
 	serveCmd := exec.CommandContext(serveCtx, binPath, "serve")
 	serveCmd.Env = childEnv
 	var serveLogs bytes.Buffer

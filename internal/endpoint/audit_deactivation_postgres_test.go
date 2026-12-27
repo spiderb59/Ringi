@@ -126,9 +126,9 @@ func TestAuditEvents_AllReachableOperationsAndNoSecretLeakage(t *testing.T) {
 	const (
 		adminPass    = "audit-admin-password-2026"
 		userPass     = "audit-user-password-2026"
-		newUserPass  = "audit-new-user-password-2026"
+		newUserPass  = "audit-new-user-password-2026" //nolint:gosec // G101: synthetic endpoint test password.
 		wrongPass    = "audit-wrong-password-2026"
-		wrongCurPass = "audit-wrong-current-2026"
+		wrongCurPass = "audit-wrong-current-2026" //nolint:gosec // G101: synthetic endpoint test password.
 	)
 
 	dept := stack.seedDepartment(t, "AUD-HQ", "監査部", "Audit HQ")
@@ -360,7 +360,7 @@ func TestDeactivateUser_KillsLiveSessionWithoutPriorRevoke(t *testing.T) {
 
 	const (
 		adminPass = "deact-admin-password-2026"
-		userPass  = "deact-user-password-2026"
+		userPass  = "deact-user-password-2026" //nolint:gosec // G101: synthetic endpoint test password.
 	)
 
 	dept := stack.seedDepartment(t, "DEACT", "総務部", "General Affairs")

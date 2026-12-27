@@ -39,7 +39,7 @@ func (s *AuthStore) RecordThrottleFailure(ctx context.Context, scope auth.Thrott
 		KeyHash:      keyHash,
 		WindowStart:  toTimestamptz(now),
 		WindowCutoff: toTimestamptz(now.Add(-policy.Window)),
-		MaxFailures:  int32(policy.MaxFailures),
+		MaxFailures:  int32(policy.MaxFailures), //nolint:gosec // G115: MaxFailures is a small bounded retry threshold.
 		LockUntil:    toTimestamptz(now.Add(policy.LockDuration)),
 	})
 	if err != nil {

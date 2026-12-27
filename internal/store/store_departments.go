@@ -176,8 +176,8 @@ func (s *OrgStore) ListAdminDepartmentsPage(ctx context.Context, params org.List
 	depts, err := s.q.ListAdminDepartmentsPage(ctx, dbgen.ListAdminDepartmentsPageParams{
 		SearchPattern: searchPat,
 		SortBy:        params.Sort,
-		PageLimit:     int32(params.Limit),
-		PageOffset:    int32(params.Offset),
+		PageLimit:     int32(params.Limit),  //nolint:gosec // G115: ParseListParams bounds Limit to 1..100.
+		PageOffset:    int32(params.Offset), //nolint:gosec // G115: ParseListParams bounds Offset >= 0.
 	})
 	if err != nil {
 		return nil, 0, translateConstraintError(err, false)

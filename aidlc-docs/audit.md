@@ -776,3 +776,10 @@
 - **User Approval**: *"also fix this"* (`2026-12-27T13:13:51+09:00`).
 - **Action**:
   1. Replaced `"smoke-test-local-ephemeral-secret-key-at-least-32-bytes"` (which contained the `B3`-rejected `"secret-key"` marker) with a 64-hex test secret generated at runtime via `crypto/rand` in `cmd/ringi/smoke_postgres_test.go`.
+
+## 2026-12-27T13:22+09:00 — `B5`: Enable `gosec` in `golangci-lint` and Triage All 22 Findings (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B5."* (`2026-12-27T13:20:22+09:00`).
+- **Action**:
+  1. Enabled `gosec` in `.golangci.yml` with zero blanket excludes.
+  2. Fixed real hardening items: added `clampUint32` for `c.SignCount` in `internal/auth/passkey.go` (G115); added `math.MaxUint32` bounds check before `uint32(len(expected))` in `internal/auth/password.go` (G115); tightened `testdata` permissions to `0o750`/`0o600` in `internal/mail/renderer_test.go` (G301/G306).
+  3. Added concise, justified line-level `//nolint:gosec` annotations for the remaining verified false positives/test fixtures (`cmd/ringi/smoke_postgres_test.go`, `internal/auth/passkey_test.go`, `internal/config/config.go`, `internal/endpoint/auth_passkey_postgres_test.go`, `internal/endpoint/harness_postgres_test.go`, `internal/httpapi/characterize_webauthn_test.go`, `internal/httpapi/csrf.go`, `internal/mail/renderer_test.go`, `internal/org/service_test.go`, `internal/reason/reason.go`, `internal/store/store_departments.go`, `internal/store/store_otp.go`, `internal/testgen/engine.go`).

@@ -37,7 +37,7 @@ func (s *AuthStore) CreateEmailOTPChallenge(ctx context.Context, ch auth.Challen
 			Kind:        string(ch.Kind),
 			TokenHash:   slices.Clone(ch.TokenHash),
 			OtpHash:     slices.Clone(ch.OTPHash),
-			MaxAttempts: int32(ch.MaxAttempts),
+			MaxAttempts: int32(ch.MaxAttempts), //nolint:gosec // G115: MaxAttempts is a small bounded retry count.
 			LastSentAt:  toTimestamptzPtr(ch.LastSentAt),
 			ExpiresAt:   toTimestamptz(ch.ExpiresAt),
 		})

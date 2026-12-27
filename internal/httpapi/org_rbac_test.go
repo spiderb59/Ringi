@@ -158,9 +158,9 @@ func TestRBACGuardsAndOrgErrorMapping(t *testing.T) {
 		},
 	}))
 
-	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"}
-	opSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_op"}
-	adminSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_admin"}
+	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
+	opSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_op"}       //nolint:gosec // G124: synthetic inbound request cookie in unit test.
+	adminSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_admin"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 
 	for _, openPath := range []string{"/api/v1/departments", "/api/v1/users/directory"} {
 		if rec := srv.do(t, http.MethodGet, openPath, nil, []*http.Cookie{aliceSess}, nil); rec.Code != http.StatusOK {

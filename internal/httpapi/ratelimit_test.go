@@ -146,7 +146,7 @@ func TestRateLimiter_PerUserIsolationAndExemptRoutes(t *testing.T) {
 	callLogout := func(token, csrf string) int {
 		req := httptest.NewRequest(http.MethodDelete, "/api/v1/auth/session", nil)
 		req.RemoteAddr = "198.51.100.1:4000"
-		req.AddCookie(&http.Cookie{Name: httpapi.SessionCookieName, Value: token})
+		req.AddCookie(&http.Cookie{Name: httpapi.SessionCookieName, Value: token}) //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 		req.Header.Set(httpapi.CSRFHeaderName, csrf)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
@@ -468,7 +468,7 @@ func TestRateLimiter_TierBurstsEnforcedThroughHelper(t *testing.T) {
 			buildReq: func() *http.Request {
 				req := httptest.NewRequest(http.MethodDelete, "/api/v1/auth/session", nil)
 				req.RemoteAddr = "198.51.100.21:1000"
-				req.AddCookie(&http.Cookie{Name: httpapi.SessionCookieName, Value: "tok-burst"})
+				req.AddCookie(&http.Cookie{Name: httpapi.SessionCookieName, Value: "tok-burst"}) //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 				req.Header.Set(httpapi.CSRFHeaderName, "csrf-burst")
 				return req
 			},

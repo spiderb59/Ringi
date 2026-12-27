@@ -23,7 +23,7 @@ const (
 	qaAdminEmail     = "admin@qa.local"
 	qaApplicantEmail = "applicant@qa.local"
 	// QA-only password satisfying Ringi's 12+ character password policy (for isolated QA stack only).
-	qaSeedPassword = "RingiQA-Local-2026!"
+	qaSeedPassword = "RingiQA-Local-2026!" //nolint:gosec // G101: documented QA-only seed password (gated by TESTDATA_ENABLED=on).
 )
 
 // buildTestdataRegistry constructs the test-data journey registry.

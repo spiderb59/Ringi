@@ -39,11 +39,11 @@ const (
 	RoleInUse                Reason = "role_in_use"
 	SystemRoleProtected      Reason = "system_role_protected"
 	LastActiveAdmin          Reason = "last_active_admin"
-	NoPasskeysEnrolled       Reason = "no_passkeys_enrolled"
+	NoPasskeysEnrolled       Reason = "no_passkeys_enrolled" //nolint:gosec // G101: error reason identifier, not a credential.
 	Conflict                 Reason = "conflict"
 
 	// Authentication and OTP reasons.
-	InvalidCredentials Reason = "invalid_credentials"
+	InvalidCredentials Reason = "invalid_credentials" //nolint:gosec // G101: error reason identifier, not a credential.
 	InvalidCode        Reason = "invalid_code"
 	ChallengeExpired   Reason = "challenge_expired"
 	TooManyAttempts    Reason = "too_many_attempts"

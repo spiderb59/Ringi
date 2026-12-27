@@ -83,6 +83,7 @@ func TestService_ProvisionUser(t *testing.T) {
 		if got.ID != "u-1" {
 			t.Fatalf("got.ID = %q, want u-1", got.ID)
 		}
+		//nolint:gosec // G101: synthetic unit test fixture value.
 		wantIn := org.CreateUserInput{
 			Email:             "sato@ringi.local",
 			PasswordHash:      "hashed:CorrectHorseBatteryStaple!1",

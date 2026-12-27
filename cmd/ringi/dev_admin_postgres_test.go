@@ -62,7 +62,7 @@ func TestSeedDevAdmin_GuardsAndLifecycle(t *testing.T) {
 	const (
 		adminEmail  = "sysadmin@local.test"
 		otherEmail  = "second-admin@local.test"
-		testPassVal = "DevAdmin-Test-Pass-2026!"
+		testPassVal = "DevAdmin-Test-Pass-2026!" //nolint:gosec // G101: synthetic test password.
 	)
 
 	// 1. Refuse non-development environments and invalid/missing env values without creating anything.

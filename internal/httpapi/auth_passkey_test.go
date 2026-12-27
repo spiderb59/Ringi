@@ -64,6 +64,7 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 	srv := newHandlerTestServer(t, verifier, httpapi.NewHandler(httpapi.HandlerDeps{
 		PasskeyReg: &stubPasskeyRegFlow{
 			beginFn: func(context.Context, string) (auth.PasskeyCeremonyBegin, error) {
+				//nolint:gosec // G101: synthetic test token.
 				return auth.PasskeyCeremonyBegin{
 					OptionsJSON:   []byte(`{"publicKey":{"challenge":"dGVzdC1jaGFsbGVuZ2U"}}`),
 					CeremonyToken: "r2fa_regceremony",
@@ -84,6 +85,7 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 		PasskeyManage: mutator,
 		PasskeyLogin: &stubPasskeyLoginFlow{
 			beginFn: func(context.Context, auth.PreAuthToken) (auth.PasskeyCeremonyBegin, error) {
+				//nolint:gosec // G101: synthetic test token.
 				return auth.PasskeyCeremonyBegin{
 					OptionsJSON:   []byte(`{"publicKey":{"challenge":"bG9naW4tY2hhbGxlbmdl"}}`),
 					CeremonyToken: "r2fa_pk2faceremony",
@@ -102,8 +104,8 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 		},
 	}))
 
-	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"}
-	bobSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_bob"}
+	aliceSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_alice"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
+	bobSess := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_bob"}     //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 
 	beginReg := srv.do(t, http.MethodPost, "/api/v1/auth/me/passkeys/begin", nil, []*http.Cookie{aliceSess}, map[string]string{httpapi.CSRFHeaderName: aliceCSRF})
 	if beginReg.Code != http.StatusOK {
@@ -131,7 +133,7 @@ func TestPasskeyHandlers_RegistrationLoginAndCrossUserIDOR404(t *testing.T) {
 	}
 
 	// Passkey 2FA login begin -> finish sets ringi_session and reports auth_method=passkey.
-	preCk := &http.Cookie{Name: httpapi.PreAuthCookieName, Value: "r2fa_alicepending"}
+	preCk := &http.Cookie{Name: httpapi.PreAuthCookieName, Value: "r2fa_alicepending"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 	beginLogin := srv.do(t, http.MethodPost, "/api/v1/auth/2fa/passkey/begin", nil, []*http.Cookie{preCk}, nil)
 	if beginLogin.Code != http.StatusOK {
 		t.Fatalf("POST /auth/2fa/passkey/begin = %d", beginLogin.Code)

@@ -137,14 +137,15 @@ func assertGolden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", name)
 	if *updateGolden {
-		if err := os.MkdirAll("testdata", 0o755); err != nil {
+		if err := os.MkdirAll("testdata", 0o750); err != nil {
 			t.Fatalf("mkdir testdata: %v", err)
 		}
-		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
 			t.Fatalf("write golden %s: %v", path, err)
 		}
 		return
 	}
+	//nolint:gosec // G304: golden test path is constructed from static test names under testdata/.
 	wantBytes, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read golden %s (run with -update to create): %v", path, err)

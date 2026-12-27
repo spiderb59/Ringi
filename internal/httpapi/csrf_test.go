@@ -44,7 +44,7 @@ func TestCSRFMiddleware_Enforces403OnMutatingRoutesAndExemptsSafeMethods(t *test
 		Preferences: &stubPreferencesUpdater{updatedAt: time.Now().UTC()},
 		Sessions:    &stubSessionRevoker{fn: func(context.Context, string, string) error { return nil }},
 	}))
-	adminSessCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_admin"}
+	adminSessCk := &http.Cookie{Name: httpapi.SessionCookieName, Value: "rses_admin"} //nolint:gosec // G124: synthetic inbound request cookie in unit test.
 
 	for _, path := range []string{"/api/v1/auth/me", "/api/v1/departments", "/api/v1/admin/users"} {
 		if rec := srv.do(t, http.MethodGet, path, nil, []*http.Cookie{adminSessCk}, nil); rec.Code != http.StatusOK {
