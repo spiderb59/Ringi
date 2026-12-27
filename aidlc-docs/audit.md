@@ -894,3 +894,7 @@
 ## 2026-12-27T16:02+09:00 — `U4-C3`: Workflow State Machine, `Q1=B` Direct-Resume & Withdrawal Domain (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Added `internal/workflow/{comment_rule,types,lifecycle}.go` and TDD `internal/workflow/lifecycle_test.go` (Red→Green verified) covering UTF-8 rune comment rule (`9` vs `10` Japanese runes, whitespace trimming), `Q1=B` direct-resume vs changed-chain restart, `ValidateFieldValues` against `catalog.FieldDef`, and Rule #9 pagination normalization. `go test -race ./internal/workflow/...` PASS (14 subtests).
+
+## 2026-12-27T16:03+09:00 — `U4-C4`: Department-Chain, Step-Chain & Watcher IDOR Policy (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/workflow/visibility.go` (`CanView`, `CanActOnStep`, `CanManageWatchers`, `CanComment`) and `internal/workflow/visibility_test.go` covering the full multi-department IDOR matrix (draft privacy, peer/subordinate/cross-dept/removed-watcher `404`, active watcher read-only, auditor read-only, step assignee cross-dept access). `go test -race ./internal/workflow/...` PASS (27 subtests).
