@@ -121,7 +121,7 @@ export async function loginWithEmailOTP(
     const code = await qaWorker.waitForOTP(email, 10_000, beforeIDs)
     await page.getByTestId('otp-input').fill(code)
     await page.getByTestId('verify-otp-submit').click()
-    await expect(page.getByTestId('account-security-view')).toBeVisible()
+    await expect(page.getByTestId('authenticated-shell')).toBeVisible()
   })
 }
 

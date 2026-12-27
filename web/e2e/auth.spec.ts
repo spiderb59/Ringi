@@ -14,7 +14,7 @@ test.describe('Authentication & mandatory 2FA', () => {
   }) => {
     await loginWithEmailOTP(page, qaWorker, QA_ADMIN_EMAIL, QA_PASSWORD)
 
-    await expect(page.getByTestId('account-security-view')).toBeVisible()
+    await expect(page.getByTestId('admin-departments-view')).toBeVisible()
     await expect(page.getByTestId('qa-banner')).toBeVisible()
     await expect(page.getByTestId('nav-admin-departments')).toBeVisible()
     await expect(page.getByTestId('nav-admin-users')).toBeVisible()

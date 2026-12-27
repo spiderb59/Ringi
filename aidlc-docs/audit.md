@@ -727,3 +727,10 @@
   3. Wired `cfg.Mail.Username`, `cfg.Mail.Password`, and `cfg.Mail.TLSMode` into `cmd/ringi/mailer.go`.
   4. Documented `SMTP_TLS_MODE`, `SMTP_USERNAME`, and `SMTP_PASSWORD` in `.env.example`, `.env.qa.example`, and `docs/{en,jp}/operations/configuration.md`.
   5. Added `internal/mail/tls_test.go` covering `STARTTLS` refusal, `STARTTLS` upgrade + `AUTH PLAIN`, implicit TLS + `AUTH PLAIN`, plaintext `none` never sending `AUTH`, and semaphore wait timeout.
+
+## 2026-12-27T12:41+09:00 — `P9.1`: Fix CI E2E Post-Login Expectation for Role-Aware Landing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P9.1"* (`2026-12-27T12:39:51+09:00`).
+- **Action**:
+  1. Updated `loginWithEmailOTP` in `web/e2e/fixtures.ts` to wait for the stable `authenticated-shell` testid (from `AuthenticatedShell.vue`) instead of `account-security-view`, since `P9` `landingRoute` sends admins to their first allowed admin section (`/admin/departments`).
+  2. Updated the admin login assertion in `web/e2e/auth.spec.ts` to expect `admin-departments-view` on post-OTP landing; non-admin `applicant` assertions in `auth.spec.ts` and `unauthorized.spec.ts` remain `account-security-view`.
+  3. Confirmed `admin-departments.spec.ts`, `admin-users.spec.ts`, and `admin-roles.spec.ts` already navigate via `nav-admin-*` after `loginWithEmailOTP` and need no change.
