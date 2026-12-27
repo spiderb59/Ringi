@@ -647,3 +647,11 @@
   4. Wired `mail.Renderer` into `cmd/ringi/mailer.go` and `cmd/ringi/serve.go`; added dev/qa-only preview CLI `ringi dev:send-sample-mail --to <addr> [--locale ja|en]` (`cmd/ringi/sample_mail.go`, `cmd/ringi/main.go`).
   5. Added golden tests (`internal/mail/testdata/*.golden`, `-update` flag), escaping/fallback tests, and updated fake-SMTP tests (`mr.NextRawPart()`) asserting MIME order, headers, quoted-printable decoding, and Japanese subject round-trip decoding.
   6. Added bilingual docs `docs/{en,jp}/operations/adding-an-email.md`.
+
+## 2026-12-27T10:15+09:00 — `P4.1`: Fix Dark-Mode Email Body Text Contrast (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P4.1"* (`2026-12-27T10:12:51+09:00`, review finding on `P4` `d9c6acc` Mailpit `ja` dark-mode sample).
+- **Action**:
+  1. In `internal/mail/templates/layout.html.tmpl` dark `@media` block, replaced non-token card hex shades (`#242C2A`, `#3A4743`) with `tokens.css` primitives (`ColorInk`, `ColorMoss`), expanded `.email-text` override to `.email-text, .email-text p, .email-text strong { color: {{.Palette.Paper}} !important; }`, and added `.email-muted { color: {{.Palette.Sand}} !important; }`.
+  2. Added `class="email-text"` (and `email-muted` on expiry) to every body `<p>` in `internal/mail/templates/login_otp/{ja,en}.html.tmpl` so inline `color:{{.Palette.Ink}}` no longer hides text in dark mode. Light-mode rendering, subjects, text parts, MIME, and template structure are unchanged.
+  3. Extended `internal/mail/palette_test.go` with dark-mode contrast checks (`ColorPaper` on `ColorInk` `14.34:1`, `ColorSand` on `ColorInk` `11.70:1`, both `>= 4.5:1`) and `internal/mail/renderer_test.go` asserting dark-mode CSS rules and `email-text` classes on body paragraphs.
+  4. Updated only the two HTML golden files (`internal/mail/testdata/login_otp.{ja,en}.html.golden`).

@@ -84,6 +84,16 @@ func TestRenderer_LoginOTP_GoldenAndInvariants(t *testing.T) {
 			if !strings.Contains(msg.HTML, "DEVELOPMENT") || !strings.Contains(msg.Text, "DEVELOPMENT") {
 				t.Fatal("non-production environment label missing")
 			}
+			// Dark-mode block must override inline body paragraph colors with light palette text.
+			if !strings.Contains(msg.HTML, ".email-text, .email-text p, .email-text strong { color: "+mail.ColorPaper+" !important; }") {
+				t.Fatal("dark-mode CSS missing light text color override for body paragraphs")
+			}
+			if !strings.Contains(msg.HTML, `<p class="email-text"`) {
+				t.Fatal("body paragraph missing email-text class for dark-mode override")
+			}
+			if !strings.Contains(msg.HTML, `.email-muted { color: `+mail.ColorSand+` !important; }`) {
+				t.Fatal("dark-mode CSS missing muted text color override")
+			}
 		})
 	}
 }

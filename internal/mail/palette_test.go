@@ -59,6 +59,8 @@ func TestEmailTextContrast(t *testing.T) {
 		{name: "pine on white", fg: mail.ColorPine, bg: mail.ColorWhite},
 		{name: "pine on paper", fg: mail.ColorPine, bg: mail.ColorPaper},
 		{name: "pine on sand", fg: mail.ColorPine, bg: mail.ColorSand},
+		{name: "dark mode paper on ink", fg: mail.ColorPaper, bg: mail.ColorInk},
+		{name: "dark mode muted sand on ink", fg: mail.ColorSand, bg: mail.ColorInk},
 	}
 
 	for _, p := range pairs {

@@ -13,8 +13,9 @@
     }
     @media (prefers-color-scheme: dark) {
       .email-canvas { background-color: #1C2321 !important; }
-      .email-card { background-color: #242C2A !important; border-color: #3A4743 !important; }
-      .email-text { color: #F6F2EA !important; }
+      .email-card { background-color: #1C2321 !important; border-color: #71835C !important; }
+      .email-text, .email-text p, .email-text strong { color: #F6F2EA !important; }
+      .email-muted { color: #E4DCC6 !important; }
       .email-accent { color: #F6F2EA !important; }
       .email-code-box { background-color: #1C2321 !important; border-color: #71835C !important; }
     }
@@ -38,8 +39,8 @@
           </tr>
           <tr>
             <td class="email-card-body email-text" style="padding:28px 32px;color:#1C2321;font-size:15px;line-height:1.65;">
-              <p style="margin:0 0 16px 0;font-size:15px;color:#1C2321;">山田 太郎 様</p>
-<p style="margin:0 0 20px 0;font-size:15px;color:#1C2321;">Ringi へのログイン確認コードをお送りします。以下の 6 桁のコードを入力してサインインを完了してください。</p>
+              <p class="email-text" style="margin:0 0 16px 0;font-size:15px;color:#1C2321;">山田 太郎 様</p>
+<p class="email-text" style="margin:0 0 20px 0;font-size:15px;color:#1C2321;">Ringi へのログイン確認コードをお送りします。以下の 6 桁のコードを入力してサインインを完了してください。</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px 0;border-collapse:collapse;">
   <tr>
     <td align="center" class="email-code-box" style="padding:20px 16px;background-color:#F6F2EA;border:1px solid #E4DCC6;border-radius:6px;">
@@ -47,7 +48,7 @@
     </td>
   </tr>
 </table>
-<p style="margin:0;font-size:14px;color:#1C2321;">有効期限: <strong>5 分間</strong>（10:30 JST まで）</p>
+<p class="email-text email-muted" style="margin:0;font-size:14px;color:#1C2321;">有効期限: <strong>5 分間</strong>（10:30 JST まで）</p>
             </td>
           </tr>
           <tr>

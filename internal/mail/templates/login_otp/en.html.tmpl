@@ -1,5 +1,5 @@
-{{define "content"}}<p style="margin:0 0 16px 0;font-size:15px;color:{{.Palette.Ink}};">Hello {{if .DisplayName}}{{.DisplayName}}{{else}}there{{end}},</p>
-<p style="margin:0 0 20px 0;font-size:15px;color:{{.Palette.Ink}};">Use the 6-digit verification code below to finish signing in to {{.ProductName}}.</p>
+{{define "content"}}<p class="email-text" style="margin:0 0 16px 0;font-size:15px;color:{{.Palette.Ink}};">Hello {{if .DisplayName}}{{.DisplayName}}{{else}}there{{end}},</p>
+<p class="email-text" style="margin:0 0 20px 0;font-size:15px;color:{{.Palette.Ink}};">Use the 6-digit verification code below to finish signing in to {{.ProductName}}.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px 0;border-collapse:collapse;">
   <tr>
     <td align="center" class="email-code-box" style="padding:20px 16px;background-color:{{.Palette.Paper}};border:1px solid {{.Palette.Sand}};border-radius:6px;">
@@ -7,4 +7,4 @@
     </td>
   </tr>
 </table>
-<p style="margin:0;font-size:14px;color:{{.Palette.Ink}};">Valid for <strong>{{.ValidMins}} minutes</strong> (until {{.ExpiresAt}}).</p>{{end}}
+<p class="email-text email-muted" style="margin:0;font-size:14px;color:{{.Palette.Ink}};">Valid for <strong>{{.ValidMins}} minutes</strong> (until {{.ExpiresAt}}).</p>{{end}}

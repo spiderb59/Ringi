@@ -13,8 +13,9 @@
     }
     @media (prefers-color-scheme: dark) {
       .email-canvas { background-color: {{.Palette.Ink}} !important; }
-      .email-card { background-color: #242C2A !important; border-color: #3A4743 !important; }
-      .email-text { color: {{.Palette.Paper}} !important; }
+      .email-card { background-color: {{.Palette.Ink}} !important; border-color: {{.Palette.Moss}} !important; }
+      .email-text, .email-text p, .email-text strong { color: {{.Palette.Paper}} !important; }
+      .email-muted { color: {{.Palette.Sand}} !important; }
       .email-accent { color: {{.Palette.Paper}} !important; }
       .email-code-box { background-color: {{.Palette.Ink}} !important; border-color: {{.Palette.Moss}} !important; }
     }
