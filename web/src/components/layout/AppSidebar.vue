@@ -10,6 +10,7 @@ export interface SidebarNavItem {
 }
 
 defineProps<{
+  workflowItems?: readonly SidebarNavItem[]
   accountItems: readonly SidebarNavItem[]
   adminItems: readonly SidebarNavItem[]
   userEmail: string
@@ -37,6 +38,26 @@ const { t } = useI18n()
     </div>
 
     <nav class="sidebar-nav" :aria-label="t('app.primaryNavLabel')">
+      <div
+        v-if="workflowItems && workflowItems.length > 0"
+        class="nav-section"
+        data-testid="nav-workflow-section"
+      >
+        <p class="nav-section-title">{{ t('app.navWorkflowSection') }}</p>
+        <a
+          v-for="item in workflowItems"
+          :key="item.id"
+          :href="item.href"
+          class="nav-link"
+          :class="{ 'nav-link-active': item.active }"
+          :aria-current="item.active ? 'page' : undefined"
+          :data-testid="item.testId"
+          @click.left.exact.prevent="emit('navigate', item.href)"
+        >
+          {{ item.label }}
+        </a>
+      </div>
+
       <div class="nav-section">
         <p class="nav-section-title">{{ t('app.navAccountSection') }}</p>
         <a

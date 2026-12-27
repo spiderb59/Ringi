@@ -914,3 +914,24 @@
 ## 2026-12-27T16:13+09:00 — `U4-C8`: Bilingual Docs, READMEs & Unit 4 Close-Out (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Updated `docs/{en,jp}/database/schema.md` for `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances`, `request_watchers`, `comments`), `docs/{en,jp}/architecture/system-architecture.md` (state diagram, IDOR masking, concurrency & audit atomicity), `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md` marking Unit 4 complete (`U4-C1`–`U4-C8`) and ready for PR review/merge.
+
+## 2026-12-27T23:16+09:00 — `U5-C1`: Wait-Time Formatter, Glyph Status Badges & Sidebar Extension (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Skills Audit**: Verified governing skills (`design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `brand`, `go-vue-spa-integration`, `vue-components`) present in `.agents/skills/`.
+- **Action**: Branched `unit/5-core-screens` from merged `main` (`d235c06`, PR #6); added `web/src/utils/waitTime.ts` (JA/EN wait-time formatting, 72h stale flag, `sortOldestWaitingFirst`, `countTrimmedRunes`), `web/src/components/ui/{StatusBadge,DepartmentBadge}.vue` (non-colour glyph-paired badges using `tokens.css`), optional `workflowItems` section in `web/src/components/layout/AppSidebar.vue`, and symmetric `status` / `titles` / `app.navWorkflow*` keys in `web/src/i18n/{ja,en}.json`.
+
+## 2026-12-27T23:18+09:00 — `U5-C2`: DecisionModal & Wait-Time/Glyph/10-Rune Vitest Specs (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Action**: Added `web/src/components/ui/DecisionModal.vue` enforcing trimmed UTF-8 rune count (`>= 10`) on return/reject/withdraw with optional approve comments, symmetric `decisionModal` JA/EN i18n keys, and TDD Vitest specs in `web/src/__tests__/{wait-time,decision-modal}.spec.ts`.
+
+## 2026-12-27T23:26+09:00 — `U5-C3`–`U5-C5`: Pending Dashboard, Scoped Lists, Compose/Preview, Detail Timeline & Print View (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Action**: Extended `web/src/api/client.ts` with typed Unit 4 workflow endpoints; added `web/src/composables/useWorkflow.ts`; built `PendingDashboardView.vue` (oldest-waiting first + quick approve/return/reject modals), `RequestsListView.vue` (`my`/`watched`/`department` scopes with Rule #9 server pagination & uniform search bar), `RequestComposeView.vue` (draft/edit/resubmit with live amount-threshold chain preview), `RequestDetailView.vue` (multi-cycle timeline, withdrawal, watchers, comments), and `RequestPrintView.vue` (A4 `@media print` sheet + undecided `409` guard); wired routes in `web/src/router/index.ts`, permission-gated workflow nav in `AuthenticatedShell.vue`, symmetric JA/EN `workflow` keys, and `web/src/__tests__/print-guard.spec.ts`. `lint:tokens` 0 violations, `vue-tsc` clean, Prettier clean, Vitest `16/16` (`75/75`), `vite build` clean.
+
+## 2026-12-27T23:28+09:00 — `U5-C6`: Playwright E2E Specs for Core Workflow Screens (`unit/5-core-screens`)
+- **User Approval**: *"yes go ahead"* (`2026-12-27T23:26:59+09:00`).
+- **Action**: Added `web/e2e/pending-dashboard.spec.ts`, `web/e2e/lifecycle-decisions.spec.ts`, and `web/e2e/print-view.spec.ts` covering workflow sidebar navigation, pending dashboard, scoped request lists + search controls, compose view + chain preview panel, unknown request detail handling, and print unavailable guard.
+
+## 2026-12-27T23:33+09:00 — `U5-C7`: Bilingual User Screen Design Docs (`USR-WF-01`..`05`), Screenshots & Close-Out (`unit/5-core-screens`)
+- **User Approval**: *"yes go ahead"* (`2026-12-27T23:26:59+09:00`).
+- **Action**: Updated `pending-dashboard.spec.ts` and `lifecycle-decisions.spec.ts` to run as `applicant@qa.local` after live QA confirmed `admin` role intentionally excludes applicant/approver permissions; rebuilt `ringi-qa`, ran `make docs-screens` capturing fresh JA/EN `1280×800` screenshots (`requests-list.png`, `request-compose.png`), added bilingual docs `USR-WF-01`–`USR-WF-05` under `docs/{jp,en}/screens/user/`, updated `docs/{jp,en}/screens/README.md`, `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md`. Verified `check_screen_docs.py` (`20/20`) and `make test-e2e` (**`14 passed (11.2s)`**).

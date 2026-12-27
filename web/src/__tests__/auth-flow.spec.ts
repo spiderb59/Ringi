@@ -200,6 +200,50 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     deleteRequestType: vi.fn(async () => undefined),
     getRequestTypeSteps: vi.fn(async () => ({ steps: [] })),
     replaceRequestTypeSteps: vi.fn(async () => ({ steps: [] })),
+    listRequestTypes: vi.fn(async () => ({ request_types: [], total: 0, limit: 20, offset: 0 })),
+    previewRequestTypeChain: vi.fn(async (typeId) => ({ request_type_id: typeId, steps: [] })),
+    listPendingDashboard: vi.fn(async () => ({ requests: [], total: 0, limit: 20, offset: 0 })),
+    listMyRequests: vi.fn(async () => ({ requests: [], total: 0, limit: 20, offset: 0 })),
+    listWatchedRequests: vi.fn(async () => ({ requests: [], total: 0, limit: 20, offset: 0 })),
+    listDepartmentRequests: vi.fn(async () => ({ requests: [], total: 0, limit: 20, offset: 0 })),
+    getRequestDetail: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    getRequestPrint: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    createRequestDraft: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    updateRequestDraft: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    deleteRequestDraft: vi.fn(async () => undefined),
+    submitRequest: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    resubmitRequest: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    withdrawRequest: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    approveRequestStep: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    returnRequestStep: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    rejectRequestStep: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    listRequestWatchers: vi.fn(async () => ({ watchers: [] })),
+    addRequestWatcher: vi.fn(async () => ({ watchers: [] })),
+    removeRequestWatcher: vi.fn(async () => undefined),
+    listRequestComments: vi.fn(async () => ({ comments: [] })),
+    createRequestComment: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
     ...overrides,
   }
 }

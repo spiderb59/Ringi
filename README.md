@@ -83,7 +83,7 @@ make test-e2e
 - [x] **U2** — Auth, mandatory 2FA (Mailpit OTP + WebAuthn passkeys), multi-dept users, managed RBAC, and `U2.1` Admin UX Foundation (sidebar shell, pagination, separate pages, pre-merge hardening).
 - [x] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data (`55/55` OpenAPI operations, `ADM-CAT-01`..`03` docs & screenshots).
 - [x] **U4** — Lifecycle core: submit → step engine → approve / reject / return / withdraw service, `Q1=B` direct-resume, watchers/CC, comments, decided-only `/print`, dept-chain IDOR (`404`), and `75/75` OpenAPI endpoint coverage (`-race`).
-- [ ] **U5** — Main screens: pending-approvals dashboard, my-requests list, request detail timeline, and comments.
+- [x] **U5** — Main screens: pending-approvals dashboard, scoped request lists (My / Shared CC / Department), compose form with live chain preview, multi-cycle timeline & comments, decided A4 print view, Playwright E2E, and `USR-WF-01`..`05` docs & screenshots.
 - [ ] **U6** — Delegation （代理承認）, in-app notifications, and the scheduled stale-step reminder job.
 - [ ] **U7** — Audit trail: system-wide transition event coverage review and admin audit view.
 - [ ] **U8** — Design + i18n polish pass: design-token audit, UI/UX & accessibility review, full JA/EN coverage, empty / loading / error states, and waiting-time displays.
@@ -92,7 +92,7 @@ make test-e2e
 
 ## Status
 
-Status: Unit 4 (Workflow Lifecycle Core) complete on `unit/4-lifecycle-core` — ready for PR review/merge (Unit 3 merged in PR #5 at `0df8d24`). Next: Unit 5 (Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View).
+Status: Unit 5 (Main Workflow Screens) complete on `unit/5-core-screens` — ready for PR review/merge (Unit 4 merged in PR #6 at `d235c06`). Next: Unit 6 (Delegation, Persistent Notification Bar & Stale-Step Reminder Job).
 
 ## Author
 
