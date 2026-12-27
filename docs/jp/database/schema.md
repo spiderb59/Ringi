@@ -221,3 +221,8 @@ erDiagram
 - `delegations`: 期間限定の代理承認権限（`[starts_at, ends_at)`）。自己委任禁止・終了時刻 > 開始時刻の DB チェックおよび `revoked_at` による即時失効を保持。
 - `step_instances`: `acted_on_behalf_of_id`（代理承認者帰属）と `reminded_at`（滞留リマインダーの冪等送信ガード）を追加。
 - `notifications`: ユーザー別の日英通知ストリーム（未読件数高速取得用 `read_at IS NULL` 部分インデックス付き）。
+
+## 監査ログ検索インデックス（`migrations/00009_audit_indexes.sql`）
+
+- `idx_audit_events_dept_occurred`: 部署別監査ログ検索向けの複合インデックス `(department_id, occurred_at DESC, id DESC)`。
+- `idx_audit_events_entity_occurred`: エンティティ別履歴検索向けの複合インデックス `(entity_type, entity_id, occurred_at DESC, id DESC)`。

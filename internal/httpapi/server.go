@@ -257,6 +257,9 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		if h.hasNotifyRoutes() {
 			registerNotifyRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
 		}
+		if h.hasOpsAuditRoutes() {
+			registerOpsAuditRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
+		}
 	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.

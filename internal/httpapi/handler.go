@@ -49,6 +49,9 @@ type Handler struct {
 
 	// Delegation and notification flows (satisfied by *store.NotifyStore).
 	Notify NotifyFlow
+
+	// Audit explorer, CSV export, and ops dashboard flows (satisfied by *store.OpsAuditStore).
+	OpsAudit OpsAuditFlow
 }
 
 // HandlerDeps carries consumer-sized dependencies (1-3 methods per field) for constructing a Handler.
@@ -92,6 +95,9 @@ type HandlerDeps struct {
 
 	// Delegation and notification flows (satisfied by *store.NotifyStore).
 	Notify NotifyFlow
+
+	// Audit explorer, CSV export, and ops dashboard flows (satisfied by *store.OpsAuditStore).
+	OpsAudit OpsAuditFlow
 }
 
 // Validate reports an error naming every nil dependency field on HandlerDeps (including
@@ -132,6 +138,7 @@ func (d HandlerDeps) Validate() error {
 	check("Catalog", d.Catalog)
 	check("Workflow", d.Workflow)
 	check("Notify", d.Notify)
+	check("OpsAudit", d.OpsAudit)
 
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required handler dependencies: %s", strings.Join(missing, ", "))
@@ -181,5 +188,6 @@ func NewHandler(deps HandlerDeps) *Handler {
 		Catalog:        deps.Catalog,
 		Workflow:       deps.Workflow,
 		Notify:         deps.Notify,
+		OpsAudit:       deps.OpsAudit,
 	}
 }

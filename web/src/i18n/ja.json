@@ -19,6 +19,9 @@
     "navRoles": "ロール・権限",
     "navTierLabels": "役職階層ラベル",
     "navRequestTypes": "申請種別・承認経路",
+    "navOps": "運用ダッシュボード",
+    "navAudit": "監査ログ",
+    "navDocs": "設計ドキュメント",
     "navAccountSection": "アカウント",
     "navAdminSection": "管理",
     "navWorkflowSection": "稟議ワークフロー",
@@ -557,6 +560,36 @@
     "toastCreated": "代理承認を登録しました。",
     "toastRevoked": "代理承認を取り消しました。"
   },
+  "ops": {
+    "title": "運用コマンドダッシュボード",
+    "subtitle": "進行中の稟議、滞留ステップ、組織設定の健全性を監視します。",
+    "sweepReminders": "滞留リマインダー実行",
+    "sweepDone": "{count} 件の滞留リマインダーを送信しました。",
+    "openAudit": "監査ログを開く",
+    "inReview": "承認中の申請",
+    "staleSteps": "滞留ステップ（72h以上）",
+    "missingLeaders": "責任者未設定の部門",
+    "activeUsers": "有効ユーザー数",
+    "auditCount": "監査イベント数"
+  },
+  "audit": {
+    "title": "監査ログエクスプローラー",
+    "subtitle": "追記専用のガバナンス監査証跡（読み取り専用）。",
+    "exportCsv": "CSV出力",
+    "eventTypeLabel": "イベント種別",
+    "eventTypePlaceholder": "例: request.submitted",
+    "empty": "条件に一致する監査イベントはありません。",
+    "colTime": "発生日時",
+    "colEvent": "イベント",
+    "colActor": "実行種別",
+    "colEntity": "対象エンティティ",
+    "colRequestId": "リクエストID"
+  },
+  "docsViewer": {
+    "title": "組み込み設計ドキュメント",
+    "subtitle": "アーキテクチャ・スキーマ・画面設計書（読み取り専用）。",
+    "empty": "ドキュメントを選択してください。"
+  },
   "titles": {
     "login": "サインイン",
     "twoFactor": "二要素認証",
@@ -579,6 +612,9 @@
     "requestDetail": "申請詳細",
     "requestPrint": "稟議書印刷",
     "delegations": "代理承認設定",
+    "opsDashboard": "運用ダッシュボード",
+    "auditExplorer": "監査ログ閲覧",
+    "designDocs": "設計ドキュメント",
     "notFound": "ページが見つかりません"
   },
   "errors": {

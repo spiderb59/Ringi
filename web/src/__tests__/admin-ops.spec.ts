@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n } from '../i18n'
+import { setActiveApiClient, type ApiClient } from '../api/client'
+import OpsDashboardView from '../views/admin/OpsDashboardView.vue'
+import DesignDocsView from '../views/admin/DesignDocsView.vue'
+
+describe('Unit 7 admin ops & docs views', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('renders ops summary metrics and triggers reminder sweep', async () => {
+    const sweep = vi.fn().mockResolvedValue({ dispatched: 2 })
+    setActiveApiClient({
+      getOpsSummary: vi.fn().mockResolvedValue({
+        in_review_requests: 5,
+        stale_steps: 2,
+        departments_missing_leaders: 1,
+        active_users: 12,
+        audit_event_count: 99,
+      }),
+      triggerReminderSweep: sweep,
+    } as unknown as ApiClient)
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/admin', component: OpsDashboardView },
+        { path: '/admin/audit', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/admin')
+    await router.isReady()
+
+    const w = mount(OpsDashboardView, { global: { plugins: [i18n, router] } })
+    await flushPromises()
+    expect(w.text()).toContain('99')
+    await w.get('[data-testid="ops-sweep-btn"]').trigger('click')
+    await flushPromises()
+    expect(sweep).toHaveBeenCalledTimes(1)
+  })
+
+  it('switches language in embedded docs viewer', async () => {
+    const listAdminDocs = vi
+      .fn()
+      .mockImplementation(async (lang: 'en' | 'jp') => ({ docs: [{ lang, path: 'README.md' }] }))
+    const getAdminDocContent = vi
+      .fn()
+      .mockImplementation(async (lang: 'en' | 'jp', path: string) => ({
+        lang,
+        path,
+        content: lang === 'jp' ? '# 日本語' : '# English',
+      }))
+    setActiveApiClient({ listAdminDocs, getAdminDocContent } as unknown as ApiClient)
+
+    const w = mount(DesignDocsView, { global: { plugins: [i18n] } })
+    await flushPromises()
+    await w.get('[data-testid="docs-lang-en"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="docs-content"]').text()).toContain('# English')
+  })
+})

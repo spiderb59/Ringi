@@ -19,6 +19,9 @@
     "navRoles": "Roles & RBAC",
     "navTierLabels": "Tier labels",
     "navRequestTypes": "Request types",
+    "navOps": "Ops dashboard",
+    "navAudit": "Audit explorer",
+    "navDocs": "Design docs",
     "navAccountSection": "Account",
     "navAdminSection": "Administration",
     "navWorkflowSection": "Workflow",
@@ -557,6 +560,36 @@
     "toastCreated": "Delegation created.",
     "toastRevoked": "Delegation revoked."
   },
+  "ops": {
+    "title": "Operational Command Dashboard",
+    "subtitle": "Monitor active requests, stale approvals, and governance readiness.",
+    "sweepReminders": "Run reminder sweep",
+    "sweepDone": "Dispatched {count} stale-step reminder(s).",
+    "openAudit": "Open audit explorer",
+    "inReview": "In review",
+    "staleSteps": "Stale steps (>= 72h)",
+    "missingLeaders": "Depts missing leaders",
+    "activeUsers": "Active users",
+    "auditCount": "Audit events"
+  },
+  "audit": {
+    "title": "Audit Explorer",
+    "subtitle": "Append-only governance log (strictly read-only).",
+    "exportCsv": "Export CSV",
+    "eventTypeLabel": "Event type",
+    "eventTypePlaceholder": "e.g. request.submitted",
+    "empty": "No audit events match your filter.",
+    "colTime": "Occurred at",
+    "colEvent": "Event",
+    "colActor": "Actor",
+    "colEntity": "Entity",
+    "colRequestId": "Request ID"
+  },
+  "docsViewer": {
+    "title": "Embedded Design Docs",
+    "subtitle": "Read-only living architecture, schema, and screen design docs.",
+    "empty": "Select a document to view."
+  },
   "titles": {
     "login": "Sign in",
     "twoFactor": "Two-factor verification",
@@ -579,6 +612,9 @@
     "requestDetail": "Request Detail",
     "requestPrint": "Print Request",
     "delegations": "Delegations",
+    "opsDashboard": "Ops Dashboard",
+    "auditExplorer": "Audit Explorer",
+    "designDocs": "Design Docs",
     "notFound": "Not found"
   },
   "errors": {

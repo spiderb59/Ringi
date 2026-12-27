@@ -253,6 +253,17 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     getUnreadNotificationCount: vi.fn(async () => ({ unread_count: 0 })),
     markNotificationRead: vi.fn(async () => undefined),
     markAllNotificationsRead: vi.fn(async () => ({ unread_count: 0 })),
+    listAuditEvents: vi.fn(async () => ({ events: [], total: 0, limit: 20, offset: 0 })),
+    getOpsSummary: vi.fn(async () => ({
+      in_review_requests: 0,
+      stale_steps: 0,
+      departments_missing_leaders: 0,
+      active_users: 0,
+      audit_event_count: 0,
+    })),
+    triggerReminderSweep: vi.fn(async () => ({ dispatched: 0 })),
+    listAdminDocs: vi.fn(async () => ({ docs: [] })),
+    getAdminDocContent: vi.fn(async (lang, path) => ({ lang, path, content: '' })),
     ...overrides,
   }
 }

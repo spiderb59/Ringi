@@ -2,7 +2,7 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 6 (`unit/6-delegation-notifications-reminders`, `U6-C1`–`U6-C9` complete — ready for PR review/merge)**
+- **Current Phase**: **CONSTRUCTION — Unit 7 (`unit/7-audit-and-ops-dashboard`, `U7-C1`–`U7-C8` complete — ready for PR review/merge)**
 - **Active Branch**: `unit/4-lifecycle-core`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
@@ -40,8 +40,8 @@
 - [x] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — `U4-C1`–`U4-C8` complete, `75/75` OpenAPI operations)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
 - [x] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — merged in PR #7 at `0ef61f4`)
-- [x] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — `U6-C1`–`U6-C9` complete, `83/83` OpenAPI operations, Vitest `17/17` `77/77`)
-- [ ] **U7 — Append-Only Audit Coverage, Auditor Explorer, Ops Dashboard & `/admin/docs`** (`unit/7-audit-and-ops-dashboard` — chunks `U7-C1`..`U7-C8`, `not fed`)
+- [x] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — merged in PR #8 at `8d35670`)
+- [x] **U7 — Append-Only Audit Coverage, Auditor Explorer, Ops Dashboard & `/admin/docs`** (`unit/7-audit-and-ops-dashboard` — `U7-C1`–`U7-C8` complete, `89/89` OpenAPI operations)
 - [ ] **U8 — Design System & JA/EN i18n Polish Pass** (`unit/8-design-and-i18n-polish` — chunks `U8-C1`..`U8-C5`, `not fed`)
 - [ ] **U9 — Hardening (2FA/RBAC/Dept-Chain IDOR), Demo Seed Preset & Full E2E CI Gate** (`unit/9-hardening-and-demo-seed` — chunks `U9-C1`..`U9-C6`, `not fed`)
 - [ ] **U10 — Product Docs (`README.md` + `README.ja.md`), `CHANGELOG.md` & Final Audit** (`unit/10-docs-and-closeout` — chunks `U10-C1`..`U10-C4`, `not fed`)

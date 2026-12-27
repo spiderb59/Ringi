@@ -221,3 +221,8 @@ erDiagram
 - `delegations`: Time-bounded proxy grants (`[starts_at, ends_at)`), DB checks forbidding self-delegation and inverted windows, soft revocation via `revoked_at`.
 - `step_instances`: Extended with `acted_on_behalf_of_id` (proxy attribution) and `reminded_at` (idempotent stale-step reminder guard).
 - `notifications`: Per-user persistent bilingual notification stream with partial index on `read_at IS NULL` for fast unread counts.
+
+## Audit Explorer Indexes (`migrations/00009_audit_indexes.sql`)
+
+- `idx_audit_events_dept_occurred`: Composite index `(department_id, occurred_at DESC, id DESC)` supporting departmental Audit Explorer pagination.
+- `idx_audit_events_entity_occurred`: Composite index `(entity_type, entity_id, occurred_at DESC, id DESC)` supporting entity timeline lookups.

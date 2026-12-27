@@ -85,14 +85,14 @@ make test-e2e
 - [x] **U4** — Lifecycle core: submit → step engine → approve / reject / return / withdraw service, `Q1=B` direct-resume, watchers/CC, comments, decided-only `/print`, dept-chain IDOR (`404`), and `75/75` OpenAPI endpoint coverage (`-race`).
 - [x] **U5** — Main screens: pending-approvals dashboard, scoped request lists (My / Shared CC / Department), compose form with live chain preview, multi-cycle timeline & comments, decided A4 print view, Playwright E2E, and `USR-WF-01`..`05` docs & screenshots.
 - [x] **U6** — Delegation （代理承認）, persistent notification drawer, and `testing/synctest`-verified 72h stale-step reminder worker (`83/83` OpenAPI operations).
-- [ ] **U7** — Audit trail: system-wide transition event coverage review and admin audit view.
+- [x] **U7** — Audit trail: composite indexes, read-only Audit Explorer, streaming UTF-8 BOM CSV export with formula-injection sanitization, Ops Command Dashboard, manual reminder sweep, and traversal-protected `/admin/docs` viewer (`89/89` OpenAPI operations).
 - [ ] **U8** — Design + i18n polish pass: design-token audit, UI/UX & accessibility review, full JA/EN coverage, empty / loading / error states, and waiting-time displays.
 - [ ] **U9** — Hardening: `go-security` authorisation audit across all handlers, `testcontainers` PostgreSQL integration tests, and end-to-end persona verification against demo seed data.
 - [ ] **U10** — Docs + close-out: evolve planning README into product `README.md` + `README.ja.md`, screenshots, architecture & skill attribution, `CHANGELOG.md`, and final AIDLC audit.
 
 ## Status
 
-Status: Unit 6 (Delegation, Notifications & Stale-Step Reminders) complete on `unit/6-delegation-notifications-reminders` — ready for PR review/merge (Unit 5 merged in PR #7 at `0ef61f4`). Next: Unit 7 (Audit Explorer, Ops Dashboard & `/admin/docs`).
+Status: Unit 7 (Audit Explorer, CSV Export, Ops Dashboard & `/admin/docs`) complete on `unit/7-audit-and-ops-dashboard` — ready for PR review/merge (Unit 6 merged in PR #8 at `8d35670`). Next: Unit 8 (Design System & JA/EN i18n Polish Pass).
 
 ## Author
 

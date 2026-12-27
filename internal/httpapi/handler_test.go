@@ -7,10 +7,12 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/spiderb59/ringi/internal/audit"
 	"github.com/spiderb59/ringi/internal/auth"
 	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/notify"
+	"github.com/spiderb59/ringi/internal/opsdash"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/workflow"
 )
@@ -149,6 +151,19 @@ func (stubNotifyFlow) UnreadCount(context.Context, string) (int64, error) { retu
 func (stubNotifyFlow) MarkRead(context.Context, string, string) error     { return nil }
 func (stubNotifyFlow) MarkAllRead(context.Context, string) (int64, error) { return 0, nil }
 
+type stubOpsAuditFlow struct{}
+
+func (stubOpsAuditFlow) ListAuditEvents(context.Context, string, string, string, string, int, int) (opsdash.AuditEventPage, error) {
+	return opsdash.AuditEventPage{}, nil
+}
+func (stubOpsAuditFlow) ExportAuditEvents(context.Context, string, string, string, string, string) ([]audit.EventRow, error) {
+	return nil, nil
+}
+func (stubOpsAuditFlow) GetOpsSummary(context.Context) (opsdash.OpsSummary, error) {
+	return opsdash.OpsSummary{}, nil
+}
+func (stubOpsAuditFlow) TriggerReminderSweep(context.Context) (int, error) { return 0, nil }
+
 func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 	t.Helper()
 	return httpapi.HandlerDeps{
@@ -178,6 +193,7 @@ func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 		Catalog:        stubCatalogFlow{},
 		Workflow:       stubWorkflowFlow{},
 		Notify:         stubNotifyFlow{},
+		OpsAudit:       stubOpsAuditFlow{},
 	}
 }
 
@@ -224,6 +240,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 			{field: "Catalog", clear: func(d *httpapi.HandlerDeps) { d.Catalog = nil }},
 			{field: "Workflow", clear: func(d *httpapi.HandlerDeps) { d.Workflow = nil }},
 			{field: "Notify", clear: func(d *httpapi.HandlerDeps) { d.Notify = nil }},
+			{field: "OpsAudit", clear: func(d *httpapi.HandlerDeps) { d.OpsAudit = nil }},
 		}
 
 		numFields := reflect.TypeFor[httpapi.HandlerDeps]().NumField()
@@ -285,7 +302,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 		if allNilErr == nil {
 			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
 		}
-		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels, Catalog, Workflow, Notify"
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels, Catalog, Workflow, Notify, OpsAudit"
 		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
 			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
 		}
