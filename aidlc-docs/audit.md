@@ -877,3 +877,7 @@
 ## 2026-12-27T15:44+09:00 — `U3-C7b`: Unify Request Types UI & Search Bar with Departments/Users/Roles (`unit/3-request-types-and-chains`)
 - **User Approval**: *"thje UI and serach bars are not same as users or department make them uniform / if api needs to me modified, fix them to"* (`2026-12-27T15:20:24+09:00`) + *"yes, ad add it as a design rule"*.
 - **Action**: Aligned `RequestTypesView.vue`, `RequestTypeTable.vue`, `RequestTypeEditView.vue`, and `ChainBuilderView.vue` verbatim with `DepartmentsView.vue` / `DepartmentTable.vue` / `DepartmentEditView.vue` (labelled debounced search bar with Apply filters + Clear filters, `var(--font-size-xl)` serif heading, uniform table padding/empty-state/buttons, `ConfirmDialog` `tone="danger"`, and uniform breadcrumb styling); verified API already supports identical `search`/`sort`/`limit`/`offset` contract (no API change needed). Codified as Rule 10 (+ checklist item) in `.agents/skills/vue-components/SKILL.md` and `SKILL.ja.md`. Rebuilt QA and recaptured JA/EN `1280×800` screenshots.
+
+## 2026-12-27T15:49+09:00 — `U3-C7c`: Update Bilingual README Roadmap & Status (`unit/3-request-types-and-chains`)
+- **User Approval**: *"dont we need to updte main readme"* (`2026-12-27T15:48:48+09:00`).
+- **Action**: Updated `README.md` and `README.ja.md` roadmap checkboxes (`U3` marked complete) and Status section to reflect Unit 2 merged (PR #4) and Unit 3 ready for PR review/merge.
