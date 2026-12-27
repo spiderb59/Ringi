@@ -17,11 +17,13 @@ jobs:
           go-version: "1.26.x"
           check-latest: true
 
-      - name: Run mechanical Go skill checks (gofmt, Go version sync, stored ctx)
+      - name: Run mechanical Go skill checks (gofmt, Go version sync, stored ctx, config docs drift)
         run: |
           test -z "$(gofmt -l .)"
           python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
           python3 .agents/skills/go-context/scripts/check_ctx.py .
+          python3 scripts/check_config_docs.py .
+          python3 -m unittest scripts/test_check_config_docs.py
 
       - name: Run go vet
         run: go vet ./...

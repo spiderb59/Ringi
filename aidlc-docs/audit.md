@@ -655,3 +655,11 @@
   2. Added `class="email-text"` (and `email-muted` on expiry) to every body `<p>` in `internal/mail/templates/login_otp/{ja,en}.html.tmpl` so inline `color:{{.Palette.Ink}}` no longer hides text in dark mode. Light-mode rendering, subjects, text parts, MIME, and template structure are unchanged.
   3. Extended `internal/mail/palette_test.go` with dark-mode contrast checks (`ColorPaper` on `ColorInk` `14.34:1`, `ColorSand` on `ColorInk` `11.70:1`, both `>= 4.5:1`) and `internal/mail/renderer_test.go` asserting dark-mode CSS rules and `email-text` classes on body paragraphs.
   4. Updated only the two HTML golden files (`internal/mail/testdata/login_otp.{ja,en}.html.golden`).
+
+## 2026-12-27T10:39+09:00 — `P5`: Bilingual Configuration Reference & Env-Variable Drift Check (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P5"* (`2026-12-27T10:35:19+09:00`).
+- **Action**:
+  1. Added bilingual configuration reference `docs/en/operations/configuration.md` and `docs/jp/operations/configuration.md` documenting every environment variable grouped by Core, Database, HTTP Server & Security, WebAuthn, Mail/SMTP, Dev Tools & QA, CLI Inputs (`DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`, `RECOVER_ADMIN_CONFIRM`), Compose-Only Host Variables (including `POSTGRES_*`, `SWAGGER_JSON`, `WITH_CREDENTIALS`), and Test Fixtures (`TESTCONTAINERS_SKIP`, `PATH`), with secrets marked.
+  2. Added stdlib-only `scripts/check_config_docs.py` verifying sync between Go code (`internal/config` reads + allowlisted CLI inputs; fails on any unexpected `os.Getenv`/`os.LookupEnv` outside `internal/config`), `.env*.example`, `compose*.yaml`, and both `docs/{en,jp}/operations/configuration.md` (fails on undocumented or unused variables).
+  3. Added unit tests in `scripts/test_check_config_docs.py` covering clean repo, undocumented code var, documented-but-unused var, unexpected `os.Getenv` outside `internal/config`, and allowlisted CLI input.
+  4. Wired both scripts into `Makefile` (`lint` target) and `.github/workflows/ci.yml` (`lint` job).
