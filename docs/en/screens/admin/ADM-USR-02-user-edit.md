@@ -59,6 +59,8 @@ Shared create (`create`) and edit (`edit`) screen for provisioning new users and
 
 Breadcrumb, credentials section (create mode), profile/org/role section, save and cancel buttons.
 
+![ADM-USR-02 User Create](./images/user-new.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

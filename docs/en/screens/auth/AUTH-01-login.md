@@ -42,8 +42,13 @@ End-user sign-in screen performing primary email/password authentication before 
 
 Centered single-column card inside `CenteredAuthShell` (`SYS-02`) containing heading, description, alert region (`role="alert"`), and form fields (email, password, submit button).
 
-- Default state: `docs/en/screens/user/images/login.png` (refreshed via `make docs-screens` in `D6`)
-- Validation-error state: planned in `D6` via `make docs-screens`
+- Default state: `docs/en/screens/user/images/login.png`
+
+![AUTH-01 Sign In (default state)](../user/images/login.png)
+
+- Validation-error state: `docs/en/screens/user/images/login-error.png`
+
+![AUTH-01 Sign In (validation-error state)](../user/images/login-error.png)
 
 ## 4. Item Definitions
 

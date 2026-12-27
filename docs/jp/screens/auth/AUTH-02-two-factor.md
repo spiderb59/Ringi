@@ -54,6 +54,8 @@ audit_events:
 
 `CenteredAuthShell`（`SYS-02`）内にモード切替（メール OTP / パスキー）、エラー／通知領域、検証フォーム、再送ボタン、「ログインに戻る」ボタンを配置します。
 
+![AUTH-02 二要素認証（メール OTP）](../user/images/two-factor-email.png)
+
 ## 4. 項目定義
 
 | 項目名 | 種別 | `mode` | 必須 | 初期値 | 制約・バリデーション | `data-testid` | i18n キー |

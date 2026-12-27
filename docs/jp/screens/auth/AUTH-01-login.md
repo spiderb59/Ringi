@@ -42,8 +42,13 @@ audit_events:
 
 `CenteredAuthShell`（`SYS-02`）の中央カード内に見出し・説明・エラー領域（`role="alert"`）・入力フォーム（メール、パスワード、送信ボタン）を縦一列で配置します。
 
-- デフォルト状態: `docs/jp/screens/user/images/login.png`（`D6` で `make docs-screens` により最新化予定）
-- バリデーションエラー状態: `D6` で `make docs-screens` により追加予定
+- デフォルト状態: `docs/jp/screens/user/images/login.png`
+
+![AUTH-01 サインイン（デフォルト状態）](../user/images/login.png)
+
+- バリデーションエラー状態: `docs/jp/screens/user/images/login-error.png`
+
+![AUTH-01 サインイン（バリデーションエラー状態）](../user/images/login-error.png)
 
 ## 4. 項目定義
 

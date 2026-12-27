@@ -62,6 +62,8 @@ Self-service screen for authenticated users to view their profile, register/rena
 
 Rendered inside `AuthenticatedShell` (`SYS-01`) with profile summary, passkey management section, and password change form stacked vertically.
 
+![ACCT-01 Account & Security](../user/images/account-security.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

@@ -59,6 +59,8 @@ Admin screen displaying paginated, searchable, filterable (department/tier/statu
 
 Header row, filter bar, data table (Edit button + `⋯` overflow menu), and pagination bar.
 
+![ADM-USR-01 Users List](./images/users.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

@@ -53,6 +53,8 @@ Shared create (`create`) and edit (`edit`) screen for RBAC roles with a searchab
 
 Breadcrumb, basic info form (code, JA/EN names), searchable permission matrix with selected count, save and cancel buttons.
 
+![ADM-ROL-02 Role Create](./images/role-new.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

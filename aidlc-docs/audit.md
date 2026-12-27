@@ -836,3 +836,7 @@
 ## 2026-12-27T13:45+09:00 — `B7`: Prettier Write & ESLint Fixes (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"B6/B7 now"* (`2026-12-27T13:41:47+09:00`).
 - **Action**: Ran `npm run format` across `web/` and resolved the 2 ESLint errors (`no-empty-pattern` on Playwright fixture signature in `web/e2e/fixtures.ts`, redundant `false ? ... : ...` ternary in `web/src/__tests__/tokens-i18n.spec.ts`). Zero behavior change.
+
+## 2026-12-27T14:02+09:00 — `D6.1`: Capture and Embed JA/EN 1280×800 Screenshots (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D6.1"* (`2026-12-27T13:58:32+09:00`).
+- **Action**: Updated `web/scripts/capture-docs-screens.mjs` to explicitly toggle/verify `document.documentElement.lang` (`ja`/`en`) after login, wait for loading indicators and `networkidle`, and restore `admin@qa.local` locale to `ja`; ran `make docs-screens` against rebuilt & seeded QA (`:8090`) to capture 22 PNG screenshots (11 per locale, all `1280×800`, 39–135 KB, QA seed accounts only); embedded screenshots into all 12 JP/EN screen design docs under `docs/{jp,en}/screens/` (including `login-error.png` on `AUTH-01`); extended `scripts/check_screen_docs.py` to assert every referenced markdown image file exists on disk.

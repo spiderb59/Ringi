@@ -52,6 +52,8 @@ audit_events:
 
 パンくず、見出し、エラー領域、フォーム（コード・名称JA/EN・課長／部長選択）、保存・キャンセルボタン。
 
+![ADM-DEP-02 部署作成](./images/department-new.png)
+
 ## 4. 項目定義
 
 | 項目名 | 種別 | `mode` | 必須 | 初期値 | 制約・バリデーション | `data-testid` | i18n キー |

@@ -35,6 +35,8 @@ Centered shell wrapping sign-in (`AUTH-01`) and two-factor verification (`AUTH-0
 
 Centered card layout without sidebar: header with brand and locale toggle, main slot, and compact footer status line.
 
+![SYS-02 Centered Auth Shell (Sign In view)](../user/images/login.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

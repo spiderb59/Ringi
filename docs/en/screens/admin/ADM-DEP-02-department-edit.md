@@ -52,6 +52,8 @@ Shared create (`create`) and edit (`edit`) screen for managing department metada
 
 Breadcrumb, heading, error region, form (code, JA/EN names, section chief/department head pickers), save and cancel buttons.
 
+![ADM-DEP-02 Department Create](./images/department-new.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

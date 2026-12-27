@@ -62,6 +62,8 @@ audit_events:
 
 `AuthenticatedShell`（`SYS-01`）内にプロフィールカード、パスキー管理セクション、パスワード変更フォームを縦に配置します。
 
+![ACCT-01 アカウントとセキュリティ](../user/images/account-security.png)
+
 ## 4. 項目定義
 
 | 項目名 | 種別 | `mode` | 必須 | 初期値 | 制約・バリデーション | `data-testid` | i18n キー |

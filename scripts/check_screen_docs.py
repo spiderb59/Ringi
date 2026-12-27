@@ -233,6 +233,16 @@ def validate_repo(root: Path) -> list[str]:
             if ev not in audit_events:
                 errors.append(f"{rel}: unknown backend audit_event: {ev}")
 
+        for lang, doc_path, body in (("jp", jp_path, jp_body), ("en", en_path, en_body if en_path is not None else "")):
+            if doc_path is None:
+                continue
+            for img in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", body):
+                if img.startswith(("http://", "https://")):
+                    continue
+                target = (doc_path.parent / img).resolve()
+                if not target.is_file():
+                    errors.append(f"{rel} ({lang}): missing image file: {img}")
+
     return errors
 
 

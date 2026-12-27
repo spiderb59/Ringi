@@ -42,6 +42,8 @@ Admin screen to override or reset bilingual display labels for department tiers 
 
 Breadcrumb, heading, error/notice regions, 3 tier rows (default label, JA/EN inputs, reset button), and save button.
 
+![ADM-DEP-03 Tier Labels](./images/tier-labels.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

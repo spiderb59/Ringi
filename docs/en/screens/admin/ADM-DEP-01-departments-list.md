@@ -48,6 +48,8 @@ Admin screen displaying paginated, searchable, and sortable departments with nav
 
 Header row (title, New Department, Tier Labels), search bar, data table, and pagination bar.
 
+![ADM-DEP-01 Departments List](./images/departments.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

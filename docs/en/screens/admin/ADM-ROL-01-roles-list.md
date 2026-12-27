@@ -48,6 +48,8 @@ Admin screen displaying paginated, searchable, and sortable system/custom RBAC r
 
 Header row, search bar, role table, and pagination bar.
 
+![ADM-ROL-01 Roles List](./images/roles.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

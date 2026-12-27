@@ -51,6 +51,8 @@ audit_events:
 
 左固定サイドバー（`AppSidebar`）＋右メインコンテンツ領域（`main#main-content`）。`900px` 以下では上部バー＋開閉ドロワーへ切替。
 
+![SYS-01 認証済み共通シェル（部署一覧表示）](../admin/images/departments.png)
+
 ## 4. 項目定義
 
 | 項目名 | 種別 | `mode` | 必須 | 初期値 | 制約・バリデーション | `data-testid` | i18n キー |

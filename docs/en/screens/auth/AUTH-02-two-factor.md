@@ -54,6 +54,8 @@ Mandatory second-factor verification screen for users in `preauth` state after `
 
 Rendered inside `CenteredAuthShell` (`SYS-02`) with method switch tabs (Email OTP / Passkey), error/notice regions, verification form, resend button, and back-to-login control.
 
+![AUTH-02 Two-Factor Auth (Email OTP)](../user/images/two-factor-email.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |

@@ -51,6 +51,8 @@ Application shell wrapping all authenticated views with a left sidebar, permissi
 
 Fixed left sidebar (`AppSidebar`) and main content area (`main#main-content`). Below `900px`, collapses to a top bar and slide-over drawer.
 
+![SYS-01 Authenticated Shell (Departments view)](../admin/images/departments.png)
+
 ## 4. Item Definitions
 
 | Field | Type | `mode` | Required | Default | Constraints / Validation | `data-testid` | i18n Key |
