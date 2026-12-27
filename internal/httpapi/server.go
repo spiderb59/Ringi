@@ -458,6 +458,7 @@ var sentinelMappings = []sentinelErrorRule{
 	{ErrInvalidCSRF, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
 	{auth.ErrInvalidCSRFToken, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
 	{ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
+	{org.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 
 	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
 	{auth.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},

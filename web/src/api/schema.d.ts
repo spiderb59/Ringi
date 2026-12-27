@@ -938,6 +938,8 @@ export interface components {
             is_active: boolean;
             roles: string[];
             passkey_count: number;
+            /** @description Whether the authenticated caller holds a superset of this user's privileged (administrative) permissions. */
+            manageable: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */

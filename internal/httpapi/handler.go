@@ -27,6 +27,7 @@ type Handler struct {
 	// Org multi-step orchestration flows (satisfied by *org.Service).
 	UserProvision UserProvisioner
 	UserRoles     UserRoleAssigner
+	AdminAuth     AdminAuthorizer
 
 	// Org single-call persistence dependencies (satisfied directly by *store.OrgStore).
 	ActiveDepts    ActiveDepartmentLister
@@ -60,6 +61,7 @@ type HandlerDeps struct {
 	// Org multi-step orchestration flows (satisfied by *org.Service).
 	UserProvision UserProvisioner
 	UserRoles     UserRoleAssigner
+	AdminAuth     AdminAuthorizer
 
 	// Org single-call persistence dependencies (satisfied directly by *store.OrgStore).
 	ActiveDepts    ActiveDepartmentLister
@@ -98,6 +100,7 @@ func (d HandlerDeps) Validate() error {
 	check("UserSecurity", d.UserSecurity)
 	check("UserProvision", d.UserProvision)
 	check("UserRoles", d.UserRoles)
+	check("AdminAuth", d.AdminAuth)
 	check("ActiveDepts", d.ActiveDepts)
 	check("AdminDeptRead", d.AdminDeptRead)
 	check("AdminDeptWrite", d.AdminDeptWrite)
@@ -143,6 +146,7 @@ func NewHandler(deps HandlerDeps) *Handler {
 		UserSecurity:   deps.UserSecurity,
 		UserProvision:  deps.UserProvision,
 		UserRoles:      deps.UserRoles,
+		AdminAuth:      deps.AdminAuth,
 		ActiveDepts:    deps.ActiveDepts,
 		AdminDeptRead:  deps.AdminDeptRead,
 		AdminDeptWrite: deps.AdminDeptWrite,

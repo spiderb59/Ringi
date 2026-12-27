@@ -230,6 +230,7 @@ func newCharacterizeServer(t *testing.T, env string, testdataEnabled bool) (*cha
 			UserSecurity:   h,
 			UserProvision:  orgSvc,
 			UserRoles:      orgSvc,
+			AdminAuth:      orgSvc,
 			ActiveDepts:    h,
 			AdminDeptRead:  h,
 			AdminDeptWrite: h,

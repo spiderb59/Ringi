@@ -137,7 +137,8 @@ func newEndpointStack(t *testing.T) *endpointStack {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore).
+		WithAuthorization(orgStore, orgStore)
 
 	reg := testgen.NewRegistry()
 	eng := testgen.NewEngine(reg, clock.Now)
@@ -165,6 +166,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		UserSecurity:   authStore,
 		UserProvision:  orgSvc,
 		UserRoles:      orgSvc,
+		AdminAuth:      orgSvc,
 		ActiveDepts:    orgStore,
 		AdminDeptRead:  orgStore,
 		AdminDeptWrite: orgStore,

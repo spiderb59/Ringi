@@ -26,6 +26,18 @@ func (stubPasskeyLister) ListPasskeysByUser(context.Context, string) ([]auth.Pas
 	return nil, nil
 }
 
+type stubAdminAuthorizer struct{}
+
+func (*stubAdminAuthorizer) AuthorizeTargetUser(context.Context, string, []org.Permission, string, string) error {
+	return nil
+}
+func (*stubAdminAuthorizer) AuthorizeRoleAssignment(context.Context, string, []org.Permission, string, []string, string) error {
+	return nil
+}
+func (*stubAdminAuthorizer) AuthorizeRolePermissions(context.Context, string, []org.Permission, string, []org.Permission, string) error {
+	return nil
+}
+
 func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 	t.Helper()
 	return httpapi.HandlerDeps{
@@ -41,6 +53,7 @@ func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 		UserSecurity:   &stubAdminUserSecurity{},
 		UserProvision:  &stubUserProvisioner{},
 		UserRoles:      &stubUserRoleAssigner{},
+		AdminAuth:      &stubAdminAuthorizer{},
 		ActiveDepts:    &stubActiveDeptLister{},
 		AdminDeptRead:  &stubAdminDeptReader{},
 		AdminDeptWrite: &stubAdminDeptWriter{},
@@ -83,6 +96,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 			{field: "UserSecurity", clear: func(d *httpapi.HandlerDeps) { d.UserSecurity = nil }},
 			{field: "UserProvision", clear: func(d *httpapi.HandlerDeps) { d.UserProvision = nil }},
 			{field: "UserRoles", clear: func(d *httpapi.HandlerDeps) { d.UserRoles = nil }},
+			{field: "AdminAuth", clear: func(d *httpapi.HandlerDeps) { d.AdminAuth = nil }},
 			{field: "ActiveDepts", clear: func(d *httpapi.HandlerDeps) { d.ActiveDepts = nil }},
 			{field: "AdminDeptRead", clear: func(d *httpapi.HandlerDeps) { d.AdminDeptRead = nil }},
 			{field: "AdminDeptWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminDeptWrite = nil }},
@@ -154,7 +168,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 		if allNilErr == nil {
 			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
 		}
-		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels"
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels"
 		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
 			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
 		}

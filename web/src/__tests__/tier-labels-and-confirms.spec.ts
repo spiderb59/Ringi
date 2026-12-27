@@ -85,6 +85,7 @@ const sampleUser: AdminUserDetail = {
   is_active: true,
   roles: ['applicant'],
   passkey_count: 2,
+  manageable: true,
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
 }
@@ -185,7 +186,7 @@ describe('UsersView confirmations and autocomplete', () => {
     i18n.global.locale.value = 'en'
   })
 
-  async function mountUsersView(mutatingCalls: string[]) {
+  async function mountUsersView(mutatingCalls: string[], users: AdminUserDetail[] = [sampleUser]) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = (init?.method ?? 'GET').toUpperCase()
@@ -198,7 +199,7 @@ describe('UsersView confirmations and autocomplete', () => {
         return jsonResponse({ roles: [], total: 0, limit: 100, offset: 0 })
       }
       if (url.startsWith('/api/v1/admin/users') && method === 'GET') {
-        return jsonResponse({ users: [sampleUser], total: 1, limit: 20, offset: 0 })
+        return jsonResponse({ users, total: users.length, limit: 20, offset: 0 })
       }
       if (url.endsWith('/sessions') || url.endsWith('/passkeys')) {
         return jsonResponse({ revoked_count: 1 })
@@ -358,6 +359,17 @@ describe('UsersView confirmations and autocomplete', () => {
       await wrapper.find(confirmSelector).trigger('click')
       await flushPromises()
       expect(mutatingCalls).toEqual([`DELETE /api/v1/admin/users/${sampleUser.id}/passkeys`])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('hides destructive overflow actions when manageable is false', async () => {
+    const wrapper = await mountUsersView([], [{ ...sampleUser, manageable: false }])
+    try {
+      await flushPromises()
+      expect(wrapper.find(`[data-testid="user-row-${sampleUser.email}"]`).exists()).toBe(true)
+      expect(wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`).exists()).toBe(false)
     } finally {
       wrapper.unmount()
     }

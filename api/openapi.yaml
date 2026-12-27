@@ -2002,6 +2002,7 @@ components:
         - is_active
         - roles
         - passkey_count
+        - manageable
         - created_at
         - updated_at
       properties:
@@ -2036,6 +2037,9 @@ components:
         passkey_count:
           type: integer
           minimum: 0
+        manageable:
+          type: boolean
+          description: Whether the authenticated caller holds a superset of this user's privileged (administrative) permissions.
         created_at:
           type: string
           format: date-time

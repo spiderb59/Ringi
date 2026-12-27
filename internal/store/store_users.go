@@ -215,6 +215,25 @@ func (s *OrgStore) ListAdminUsersPage(ctx context.Context, filter UserFilter, pa
 	if err != nil {
 		return nil, 0, translateConstraintError(err, false)
 	}
+	allRoles, err := s.q.ListRoles(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+	allRolePerms, err := s.q.ListAllRolePermissions(ctx)
+	if err != nil {
+		return nil, 0, translateConstraintError(err, false)
+	}
+
+	roleCodeByID := make(map[pgtype.UUID]string, len(allRoles))
+	for _, role := range allRoles {
+		roleCodeByID[role.ID] = role.Code
+	}
+	permsByRoleCode := make(map[string][]org.Permission, len(allRoles))
+	for _, rp := range allRolePerms {
+		if code, ok := roleCodeByID[rp.RoleID]; ok {
+			permsByRoleCode[code] = append(permsByRoleCode[code], org.Permission(rp.PermissionCode))
+		}
+	}
 
 	rolesByUser := make(map[pgtype.UUID][]string, len(rows))
 	for _, rp := range rolePairs {
@@ -231,6 +250,18 @@ func (s *OrgStore) ListAdminUsersPage(ctx context.Context, filter UserFilter, pa
 		if roles == nil {
 			roles = []string{}
 		}
+		var perms []org.Permission
+		seenPerms := make(map[org.Permission]struct{})
+		for _, rc := range roles {
+			for _, perm := range permsByRoleCode[rc] {
+				if _, dup := seenPerms[perm]; dup {
+					continue
+				}
+				seenPerms[perm] = struct{}{}
+				perms = append(perms, perm)
+			}
+		}
+		slices.Sort(perms)
 		out = append(out, AdminUserRecord{
 			ID:                r.ID.String(),
 			Email:             r.Email,
@@ -243,6 +274,7 @@ func (s *OrgStore) ListAdminUsersPage(ctx context.Context, filter UserFilter, pa
 			Locale:            r.Locale,
 			IsActive:          r.IsActive,
 			Roles:             roles,
+			Permissions:       perms,
 			PasskeyCount:      passkeysByUser[r.ID],
 			CreatedAt:         r.CreatedAt.Time,
 			UpdatedAt:         r.UpdatedAt.Time,
@@ -657,10 +689,19 @@ func loadAdminUserTx(ctx context.Context, q storeQueries, userUUID pgtype.UUID) 
 	if err != nil {
 		return AdminUserRecord{}, translateConstraintError(err, false)
 	}
+	permCodes, err := q.ListPermissionCodesByUser(ctx, userUUID)
+	if err != nil {
+		return AdminUserRecord{}, translateConstraintError(err, false)
+	}
 	roleCodes := make([]string, 0, len(roles))
 	for _, r := range roles {
 		roleCodes = append(roleCodes, r.Code)
 	}
+	perms := make([]org.Permission, 0, len(permCodes))
+	for _, code := range permCodes {
+		perms = append(perms, org.Permission(code))
+	}
+	slices.Sort(perms)
 	return AdminUserRecord{
 		ID:                u.ID.String(),
 		Email:             u.Email,
@@ -673,10 +714,84 @@ func loadAdminUserTx(ctx context.Context, q storeQueries, userUUID pgtype.UUID) 
 		Locale:            u.Locale,
 		IsActive:          u.IsActive,
 		Roles:             roleCodes,
+		Permissions:       perms,
 		PasskeyCount:      int(passkeys),
 		CreatedAt:         u.CreatedAt.Time,
 		UpdatedAt:         u.UpdatedAt.Time,
 	}, nil
+}
+
+// GetUserPermissions returns the deduplicated effective permissions held by userID.
+// Returns ErrNotFound if userID is invalid or does not exist.
+func (s *OrgStore) GetUserPermissions(ctx context.Context, userID string) ([]org.Permission, error) {
+	uid, err := ParseUUID(userID)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	if _, err := s.q.GetUserByID(ctx, uid); err != nil {
+		return nil, translateConstraintError(err, false)
+	}
+	codes, err := s.q.ListPermissionCodesByUser(ctx, uid)
+	if err != nil {
+		return nil, translateConstraintError(err, false)
+	}
+	perms := make([]org.Permission, 0, len(codes))
+	for _, code := range codes {
+		perms = append(perms, org.Permission(code))
+	}
+	slices.Sort(perms)
+	return perms, nil
+}
+
+// GetRolePermissions returns the deduplicated union of permissions granted by roleIDs.
+// Unparseable or nonexistent role IDs are skipped so downstream validation reports 422.
+func (s *OrgStore) GetRolePermissions(ctx context.Context, roleIDs []string) ([]org.Permission, error) {
+	if len(roleIDs) == 0 {
+		return nil, nil
+	}
+	seen := make(map[org.Permission]struct{})
+	var perms []org.Permission
+	for _, rawID := range roleIDs {
+		rid, err := ParseUUID(strings.TrimSpace(rawID))
+		if err != nil {
+			continue
+		}
+		codes, err := s.q.ListPermissionCodesByRole(ctx, rid)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			return nil, translateConstraintError(err, false)
+		}
+		for _, code := range codes {
+			p := org.Permission(code)
+			if _, dup := seen[p]; dup {
+				continue
+			}
+			seen[p] = struct{}{}
+			perms = append(perms, p)
+		}
+	}
+	slices.Sort(perms)
+	return perms, nil
+}
+
+// RecordActionDenied appends an admin.action_denied audit event when an actor-vs-target check rejects an operation.
+func (s *OrgStore) RecordActionDenied(ctx context.Context, actorID, targetType, targetID, action string, missing []org.Permission) error {
+	missingStrs := make([]string, 0, len(missing))
+	for _, p := range missing {
+		missingStrs = append(missingStrs, string(p))
+	}
+	return translateConstraintError(insertAuditEntry(ctx, s.q, AuditEntry{
+		ActorID:    actorID,
+		EventType:  "admin.action_denied",
+		EntityType: targetType,
+		EntityID:   targetID,
+		Metadata: map[string]any{
+			"action":              action,
+			"missing_permissions": missingStrs,
+		},
+	}), false)
 }
 func inspectActiveAdminStateTx(ctx context.Context, q storeQueries, u dbgen.User) (bool, int64, error) {
 	if !u.IsActive {

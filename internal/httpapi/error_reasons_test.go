@@ -117,6 +117,7 @@ func TestSentinelMappings_CoversAllExportedDomainErrors(t *testing.T) {
 		"org.ErrRoleInUse":                   org.ErrRoleInUse,
 		"org.ErrSystemRoleProtected":         org.ErrSystemRoleProtected,
 		"org.ErrLastActiveAdmin":             org.ErrLastActiveAdmin,
+		"org.ErrForbidden":                   org.ErrForbidden,
 	}
 
 	fset := token.NewFileSet()

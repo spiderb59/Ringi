@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/spiderb59/ringi/internal/locale"
@@ -32,12 +33,25 @@ type UserRoleStore interface {
 	GetAdminUser(ctx context.Context, userID string) (AdminUser, error)
 }
 
+// PermissionReader loads effective permissions for a user or a set of roles.
+type PermissionReader interface {
+	GetUserPermissions(ctx context.Context, userID string) ([]Permission, error)
+	GetRolePermissions(ctx context.Context, roleIDs []string) ([]Permission, error)
+}
+
+// DeniedActionAuditor records append-only admin.action_denied audit events when actor-vs-target checks fail.
+type DeniedActionAuditor interface {
+	RecordActionDenied(ctx context.Context, actorID, targetType, targetID, action string, missing []Permission) error
+}
+
 // Service orchestrates multi-step organisation operations (user provisioning with password hashing,
-// and user role replacement with profile reload). Single-call CRUD needs no service wrapper.
+// user role replacement with profile reload, and actor-vs-target subset authorization).
 type Service struct {
 	hasher  PasswordHasher
 	creator UserCreator
 	roles   UserRoleStore
+	perms   PermissionReader
+	auditor DeniedActionAuditor
 }
 
 // NewService constructs a concrete organisation domain Service.
@@ -47,6 +61,75 @@ func NewService(hasher PasswordHasher, creator UserCreator, roles UserRoleStore)
 		creator: creator,
 		roles:   roles,
 	}
+}
+
+// WithAuthorization configures actor-vs-target subset checks and admin.action_denied audit logging.
+func (s *Service) WithAuthorization(perms PermissionReader, auditor DeniedActionAuditor) *Service {
+	s.perms = perms
+	s.auditor = auditor
+	return s
+}
+
+func (s *Service) enforceSubset(
+	ctx context.Context,
+	actorID string,
+	actorPerms []Permission,
+	requiredPerms []Permission,
+	targetType string,
+	targetID string,
+	action string,
+) error {
+	missing := MissingPrivilegedPermissions(requiredPerms, actorPerms)
+	if len(missing) == 0 {
+		return nil
+	}
+	if s.auditor != nil {
+		if err := s.auditor.RecordActionDenied(ctx, actorID, targetType, targetID, action, missing); err != nil {
+			slog.ErrorContext(ctx, "failed to record admin.action_denied audit event",
+				slog.String("actor_id", actorID),
+				slog.String("target_type", targetType),
+				slog.String("target_id", targetID),
+				slog.String("action", action),
+				slog.Any("err", err),
+			)
+		}
+	}
+	return ErrForbidden
+}
+
+// AuthorizeTargetUser verifies that the target user's effective permissions are a subset of actorPerms.
+// If the check fails, it records admin.action_denied and returns ErrForbidden.
+func (s *Service) AuthorizeTargetUser(ctx context.Context, actorID string, actorPerms []Permission, targetUserID, action string) error {
+	if s.perms == nil {
+		return nil
+	}
+	targetPerms, err := s.perms.GetUserPermissions(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	return s.enforceSubset(ctx, actorID, actorPerms, targetPerms, "user", targetUserID, action)
+}
+
+// AuthorizeRoleAssignment verifies that all permissions granted by roleIDs are a subset of actorPerms.
+// If the check fails, it records admin.action_denied and returns ErrForbidden.
+func (s *Service) AuthorizeRoleAssignment(ctx context.Context, actorID string, actorPerms []Permission, targetUserID string, roleIDs []string, action string) error {
+	if s.perms == nil || len(roleIDs) == 0 {
+		return nil
+	}
+	rolePerms, err := s.perms.GetRolePermissions(ctx, roleIDs)
+	if err != nil {
+		return err
+	}
+	return s.enforceSubset(ctx, actorID, actorPerms, rolePerms, "user", targetUserID, action)
+}
+
+// AuthorizeRolePermissions verifies that all permissions in perms are a subset of actorPerms.
+// If the check fails, it records admin.action_denied and returns ErrForbidden.
+func (s *Service) AuthorizeRolePermissions(ctx context.Context, actorID string, actorPerms []Permission, roleID string, perms []Permission, action string) error {
+	if len(perms) == 0 {
+		return nil
+	}
+	return s.enforceSubset(ctx, actorID, actorPerms, perms, "role", roleID, action)
 }
 
 // ProvisionUser hashes the initial password, applies default locale and active status, and persists the user.

@@ -23,6 +23,7 @@ func (h *Handler) hasAuthRoutes() bool {
 func (h *Handler) hasOrgRoutes() bool {
 	return h.UserProvision != nil ||
 		h.UserRoles != nil ||
+		h.AdminAuth != nil ||
 		h.ActiveDepts != nil ||
 		h.AdminDeptRead != nil ||
 		h.AdminDeptWrite != nil ||

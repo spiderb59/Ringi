@@ -476,7 +476,7 @@ func TestCharacterize_GoldenJSONAndErrorWireShapes(t *testing.T) {
 	assertMapKeys(t, "AdminUserDetail", adminUsers.Users[0], []string{
 		"created_at", "department_id", "department_tier", "display_name_en",
 		"display_name_ja", "email", "id", "is_active", "is_finance_approver",
-		"locale", "passkey_count", "reports_to_id", "roles", "updated_at",
+		"locale", "manageable", "passkey_count", "reports_to_id", "roles", "updated_at",
 	})
 
 	rolesRec := srv.do(t, http.MethodGet, "/api/v1/admin/rbac/roles", nil, []*http.Cookie{adminSess}, nil)

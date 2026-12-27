@@ -78,6 +78,7 @@ const sampleUser: AdminUserDetail = {
   is_active: true,
   roles: ['applicant'],
   passkey_count: 1,
+  manageable: true,
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
 }

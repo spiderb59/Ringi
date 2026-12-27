@@ -84,7 +84,8 @@ func runServe(cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("init auth service: %w", err)
 	}
-	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore)
+	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore).
+		WithAuthorization(orgStore, orgStore)
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -119,6 +120,7 @@ func runServe(cfg config.Config) error {
 		UserSecurity:   authStore,
 		UserProvision:  orgSvc,
 		UserRoles:      orgSvc,
+		AdminAuth:      orgSvc,
 		ActiveDepts:    orgStore,
 		AdminDeptRead:  orgStore,
 		AdminDeptWrite: orgStore,

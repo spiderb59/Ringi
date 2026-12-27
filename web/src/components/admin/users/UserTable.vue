@@ -48,6 +48,7 @@ function setMenuPanelRef(el: Element | ComponentPublicInstance | null): void {
 }
 
 function hasOverflowActions(user: AdminUserDetail): boolean {
+  if (!user.manageable) return false
   return props.canManageUsers || props.canManage2FA || (props.canManageUsers && user.is_active)
 }
 

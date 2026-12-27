@@ -179,6 +179,11 @@ func (h *Handler) createRole(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeRolePermissions(c.Request().Context(), p.UserID, p.Permissions, "", req.Permissions, "role.create"); err != nil {
+			return err
+		}
+	}
 	created, err := h.AdminRoleWrite.CreateRole(c.Request().Context(), org.CreateRoleInput{
 		Code:          strings.TrimSpace(req.Code),
 		NameJA:        strings.TrimSpace(req.NameJA),
@@ -236,8 +241,23 @@ func (h *Handler) updateRole(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
+	roleID := c.Param("roleId")
+	if h.AdminAuth != nil {
+		if h.AdminRoleRead != nil {
+			existing, err := h.AdminRoleRead.GetRole(c.Request().Context(), roleID)
+			if err != nil {
+				return err
+			}
+			if err := h.AdminAuth.AuthorizeRolePermissions(c.Request().Context(), p.UserID, p.Permissions, roleID, existing.Permissions, "role.update"); err != nil {
+				return err
+			}
+		}
+		if err := h.AdminAuth.AuthorizeRolePermissions(c.Request().Context(), p.UserID, p.Permissions, roleID, req.Permissions, "role.update"); err != nil {
+			return err
+		}
+	}
 	updated, err := h.AdminRoleWrite.UpdateRole(c.Request().Context(), org.UpdateRoleInput{
-		ID:            c.Param("roleId"),
+		ID:            roleID,
 		NameJA:        strings.TrimSpace(req.NameJA),
 		NameEN:        strings.TrimSpace(req.NameEN),
 		DescriptionJA: *req.DescriptionJA,
@@ -259,7 +279,17 @@ func (h *Handler) deleteRole(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := h.AdminRoleWrite.DeleteRole(c.Request().Context(), c.Param("roleId"), p.UserID); err != nil {
+	roleID := c.Param("roleId")
+	if h.AdminAuth != nil && h.AdminRoleRead != nil {
+		existing, err := h.AdminRoleRead.GetRole(c.Request().Context(), roleID)
+		if err != nil {
+			return err
+		}
+		if err := h.AdminAuth.AuthorizeRolePermissions(c.Request().Context(), p.UserID, p.Permissions, roleID, existing.Permissions, "role.delete"); err != nil {
+			return err
+		}
+	}
+	if err := h.AdminRoleWrite.DeleteRole(c.Request().Context(), roleID, p.UserID); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusNoContent)

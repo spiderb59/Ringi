@@ -25,6 +25,13 @@ type UserRoleAssigner interface {
 	AssignUserRoles(ctx context.Context, targetUserID string, roleIDs []string, actorID string) (org.AdminUser, error)
 }
 
+// AdminAuthorizer enforces actor-vs-target permission subset checks and records admin.action_denied on reject.
+type AdminAuthorizer interface {
+	AuthorizeTargetUser(ctx context.Context, actorID string, actorPerms []org.Permission, targetUserID, action string) error
+	AuthorizeRoleAssignment(ctx context.Context, actorID string, actorPerms []org.Permission, targetUserID string, roleIDs []string, action string) error
+	AuthorizeRolePermissions(ctx context.Context, actorID string, actorPerms []org.Permission, roleID string, perms []org.Permission, action string) error
+}
+
 // UserDirectoryLister lists active users for safe directory pickers.
 type UserDirectoryLister interface {
 	ListUserDirectory(ctx context.Context, page org.ListParams) ([]org.UserDirectoryItem, int, error)
@@ -61,11 +68,12 @@ type adminUserResp struct {
 	IsActive          bool      `json:"is_active"`
 	Roles             []string  `json:"roles"`
 	PasskeyCount      int       `json:"passkey_count"`
+	Manageable        bool      `json:"manageable"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
-func toAdminUserResp(u org.AdminUser) adminUserResp {
+func toAdminUserResp(u org.AdminUser, actorPerms []org.Permission) adminUserResp {
 	roles := u.Roles
 	if roles == nil {
 		roles = []string{}
@@ -83,6 +91,7 @@ func toAdminUserResp(u org.AdminUser) adminUserResp {
 		IsActive:          u.IsActive,
 		Roles:             roles,
 		PasskeyCount:      u.PasskeyCount,
+		Manageable:        org.IsPrivilegedPermissionSubset(u.Permissions, actorPerms),
 		CreatedAt:         u.CreatedAt,
 		UpdatedAt:         u.UpdatedAt,
 	}
@@ -157,13 +166,17 @@ func (h *Handler) listAdminUsers(c *echo.Context) error {
 		return err
 	}
 
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
 	users, total, err := h.AdminUserRead.ListAdminUsersPage(c.Request().Context(), filter, params)
 	if err != nil {
 		return err
 	}
 	items := make([]adminUserResp, 0, len(users))
 	for _, u := range users {
-		items = append(items, toAdminUserResp(u))
+		items = append(items, toAdminUserResp(u, p.Permissions))
 	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"users":  items,
@@ -177,11 +190,15 @@ func (h *Handler) getAdminUser(c *echo.Context) error {
 	if h.AdminUserRead == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "users unavailable")
 	}
+	p, err := mustPrincipal(c)
+	if err != nil {
+		return err
+	}
 	user, err := h.AdminUserRead.GetAdminUser(c.Request().Context(), c.Param("userId"))
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toAdminUserResp(user))
+	return c.JSON(http.StatusOK, toAdminUserResp(user, p.Permissions))
 }
 
 type createUserReq struct {
@@ -240,6 +257,11 @@ func (h *Handler) createAdminUser(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeRoleAssignment(c.Request().Context(), p.UserID, p.Permissions, "", req.RoleIDs, "user.create"); err != nil {
+			return err
+		}
+	}
 	created, err := h.UserProvision.ProvisionUser(c.Request().Context(), org.ProvisionUserInput{
 		Email:             req.Email,
 		Password:          req.Password,
@@ -256,7 +278,7 @@ func (h *Handler) createAdminUser(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusCreated, toAdminUserResp(created))
+	return c.JSON(http.StatusCreated, toAdminUserResp(created, p.Permissions))
 }
 
 type updateUserReq struct {
@@ -306,8 +328,14 @@ func (h *Handler) updateAdminUser(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
+	targetID := c.Param("userId")
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeTargetUser(c.Request().Context(), p.UserID, p.Permissions, targetID, "user.update"); err != nil {
+			return err
+		}
+	}
 	updated, err := h.AdminUserWrite.UpdateUser(c.Request().Context(), org.UpdateUserInput{
-		ID:                c.Param("userId"),
+		ID:                targetID,
 		DisplayNameJA:     strings.TrimSpace(req.DisplayNameJA),
 		DisplayNameEN:     strings.TrimSpace(req.DisplayNameEN),
 		DepartmentID:      strings.TrimSpace(req.DepartmentID),
@@ -320,7 +348,7 @@ func (h *Handler) updateAdminUser(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toAdminUserResp(updated))
+	return c.JSON(http.StatusOK, toAdminUserResp(updated, p.Permissions))
 }
 
 func (h *Handler) deactivateAdminUser(c *echo.Context) error {
@@ -331,7 +359,13 @@ func (h *Handler) deactivateAdminUser(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := h.AdminUserWrite.DeactivateUser(c.Request().Context(), c.Param("userId"), p.UserID); err != nil {
+	targetID := c.Param("userId")
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeTargetUser(c.Request().Context(), p.UserID, p.Permissions, targetID, "user.deactivate"); err != nil {
+			return err
+		}
+	}
+	if _, err := h.AdminUserWrite.DeactivateUser(c.Request().Context(), targetID, p.UserID); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -363,11 +397,20 @@ func (h *Handler) replaceUserRoles(c *echo.Context) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
-	updated, err := h.UserRoles.AssignUserRoles(c.Request().Context(), c.Param("userId"), req.RoleIDs, p.UserID)
+	targetID := c.Param("userId")
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeTargetUser(c.Request().Context(), p.UserID, p.Permissions, targetID, "user.assign_roles"); err != nil {
+			return err
+		}
+		if err := h.AdminAuth.AuthorizeRoleAssignment(c.Request().Context(), p.UserID, p.Permissions, targetID, req.RoleIDs, "user.assign_roles"); err != nil {
+			return err
+		}
+	}
+	updated, err := h.UserRoles.AssignUserRoles(c.Request().Context(), targetID, req.RoleIDs, p.UserID)
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toAdminUserResp(updated))
+	return c.JSON(http.StatusOK, toAdminUserResp(updated, p.Permissions))
 }
 
 func (h *Handler) revokeUserSessions(c *echo.Context) error {
@@ -378,7 +421,13 @@ func (h *Handler) revokeUserSessions(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	revoked, err := h.UserSecurity.AdminRevokeUserSessions(c.Request().Context(), c.Param("userId"), p.UserID)
+	targetID := c.Param("userId")
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeTargetUser(c.Request().Context(), p.UserID, p.Permissions, targetID, "user.revoke_sessions"); err != nil {
+			return err
+		}
+	}
+	revoked, err := h.UserSecurity.AdminRevokeUserSessions(c.Request().Context(), targetID, p.UserID)
 	if err != nil {
 		return err
 	}
@@ -393,7 +442,13 @@ func (h *Handler) resetUserPasskeys(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	deleted, err := h.UserSecurity.AdminResetUserPasskeys(c.Request().Context(), c.Param("userId"), p.UserID)
+	targetID := c.Param("userId")
+	if h.AdminAuth != nil {
+		if err := h.AdminAuth.AuthorizeTargetUser(c.Request().Context(), p.UserID, p.Permissions, targetID, "user.reset_passkeys"); err != nil {
+			return err
+		}
+	}
+	deleted, err := h.UserSecurity.AdminResetUserPasskeys(c.Request().Context(), targetID, p.UserID)
 	if err != nil {
 		return err
 	}

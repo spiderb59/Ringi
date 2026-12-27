@@ -88,6 +88,7 @@ type AdminUser struct {
 	Locale            string
 	IsActive          bool
 	Roles             []string
+	Permissions       []Permission
 	PasskeyCount      int
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
