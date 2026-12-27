@@ -762,3 +762,12 @@
   3. Updated `Makefile` `env-init` to generate a random 256-bit `SESSION_SECRET` when the line is empty or contains `placeholder-secret`.
   4. Updated `docs/en/operations/configuration.md` and `docs/jp/operations/configuration.md` for required `APP_ENV`/`SESSION_SECRET` semantics.
   5. Added `TestConfig_ValidateSessionSecretPolicy` and empty-default check in `internal/config/config_test.go`.
+
+## 2026-12-27T13:14+09:00 — `B4`: Central Frontend 401 Hook, Request Timeout & Guarded JSON Parsing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B4."* (`2026-12-27T13:13:00+09:00`).
+- **Action**:
+  1. Extended `web/src/api/client.ts` with `DEFAULT_REQUEST_TIMEOUT_MS = 20_000`, `ApiTimeoutError` (`name: 'TimeoutError'`, mapped to `errors.timeout` in `web/src/i18n/errors.ts`), `onUnauthorized` option + `bindDefaultUnauthorizedHandler`, `AbortController` timeout per request, and guarded `res.json()` throwing typed `ApiClientError(status, 'invalid_json', ...)`.
+  2. Opted out credential/bootstrap/logout endpoints (`getMeta`, `login`, `verifyEmailOTP`, `finishPasskeyLogin`, `getMe`, `logout`) from `onUnauthorized`.
+  3. Wired `bindDefaultUnauthorizedHandler` in `web/src/main.ts` to call `auth.clearSession()` and redirect via `loginRedirectLocation(current)` (`P9` helper) when not already on `/login` or `/login/2fa`.
+  4. Removed duplicated `err.status === 401` checks from `web/src/composables/useAccountSecurity.ts` (4) and `web/src/stores/auth.ts` (2 pre-auth handlers), keeping `clearSession` exported on the auth store.
+  5. Added `web/src/__tests__/api-client-session.spec.ts` (4 tests covering central 401, opt-outs, timeout → `errors.timeout`, and guarded `res.json()`).

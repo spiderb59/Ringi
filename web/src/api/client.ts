@@ -70,6 +70,19 @@ export interface ListPageFilter {
 
 export const BASE_DOCUMENT_TITLE = 'Ringi — 稟議システム'
 export const CSRF_HEADER_NAME = 'X-CSRF-Token'
+export const DEFAULT_REQUEST_TIMEOUT_MS = 20_000
+
+export class ApiTimeoutError extends Error {
+  readonly path: string
+  readonly timeoutMs: number
+
+  constructor(path: string, timeoutMs: number) {
+    super(`Request to ${path} timed out after ${timeoutMs}ms`)
+    this.name = 'TimeoutError'
+    this.path = path
+    this.timeoutMs = timeoutMs
+  }
+}
 
 export function isQAEnvironment(meta: MetaResponse | null | undefined): boolean {
   return meta?.environment === 'qa'
@@ -122,6 +135,8 @@ export class ApiClientError extends Error {
 export interface ApiClientOptions {
   fetchImpl?: typeof fetch
   getCsrfToken?: () => string | null
+  onUnauthorized?: (path: string) => void
+  timeoutMs?: number
 }
 
 function isMutatingMethod(method: string): boolean {
@@ -191,11 +206,16 @@ function parseErrorPayload(
 export function createApiClient(options: ApiClientOptions = {}) {
   const getFetch = (): typeof fetch => options.fetchImpl ?? globalThis.fetch
   const getCsrf = (): string | null => (options.getCsrfToken ? options.getCsrfToken() : null)
+  const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
+  const notifyUnauthorized = (path: string): void => {
+    options.onUnauthorized?.(path)
+  }
 
   async function requestJson<TResponse>(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,
+    reqOptions: { notifyUnauthorized?: boolean } = {},
   ): Promise<TResponse> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -210,12 +230,25 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }
     }
 
-    const res = await getFetch()(path, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    })
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    let res: Response
+    try {
+      res = await getFetch()(path, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      })
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ApiTimeoutError(path, timeoutMs)
+      }
+      throw err
+    } finally {
+      clearTimeout(timer)
+    }
 
     if (!res.ok) {
       let parsed: unknown = null
@@ -224,24 +257,42 @@ export function createApiClient(options: ApiClientOptions = {}) {
       } catch {
         parsed = null
       }
-      throw parseErrorPayload(res.status, parsed, parseRetryAfter(res.headers.get('Retry-After')))
+      const apiErr = parseErrorPayload(
+        res.status,
+        parsed,
+        parseRetryAfter(res.headers.get('Retry-After')),
+      )
+      if (res.status === 401 && reqOptions.notifyUnauthorized !== false) {
+        notifyUnauthorized(path)
+      }
+      throw apiErr
     }
 
     if (res.status === 204) {
       return undefined as TResponse
     }
-    return (await res.json()) as TResponse
+    try {
+      return (await res.json()) as TResponse
+    } catch {
+      throw new ApiClientError(res.status, 'invalid_json', 'Server returned invalid JSON response')
+    }
   }
 
   return {
     getMeta(): Promise<MetaResponse> {
-      return requestJson<MetaResponse>('GET', '/api/v1/meta')
+      return requestJson<MetaResponse>('GET', '/api/v1/meta', undefined, {
+        notifyUnauthorized: false,
+      })
     },
     login(payload: LoginRequest): Promise<LoginChallengeResponse> {
-      return requestJson<LoginChallengeResponse>('POST', '/api/v1/auth/login', payload)
+      return requestJson<LoginChallengeResponse>('POST', '/api/v1/auth/login', payload, {
+        notifyUnauthorized: false,
+      })
     },
     verifyEmailOTP(payload: VerifyEmailOTPRequest): Promise<AuthCompleteResponse> {
-      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/email/verify', payload)
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/email/verify', payload, {
+        notifyUnauthorized: false,
+      })
     },
     resendEmailOTP(): Promise<ResendEmailOTPResponse> {
       return requestJson<ResendEmailOTPResponse>('POST', '/api/v1/auth/2fa/email/resend')
@@ -250,13 +301,22 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/2fa/passkey/begin')
     },
     finishPasskeyLogin(payload: WebAuthnAssertionRequest): Promise<AuthCompleteResponse> {
-      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/passkey/finish', payload)
+      return requestJson<AuthCompleteResponse>(
+        'POST',
+        '/api/v1/auth/2fa/passkey/finish',
+        payload,
+        { notifyUnauthorized: false },
+      )
     },
     getMe(): Promise<AuthMeResponse> {
-      return requestJson<AuthMeResponse>('GET', '/api/v1/auth/me')
+      return requestJson<AuthMeResponse>('GET', '/api/v1/auth/me', undefined, {
+        notifyUnauthorized: false,
+      })
     },
     logout(): Promise<void> {
-      return requestJson<void>('DELETE', '/api/v1/auth/session')
+      return requestJson<void>('DELETE', '/api/v1/auth/session', undefined, {
+        notifyUnauthorized: false,
+      })
     },
     updatePreferences(payload: UpdatePreferencesRequest): Promise<UserPreferencesResponse> {
       return requestJson<UserPreferencesResponse>('PUT', '/api/v1/auth/me/preferences', payload)
@@ -419,13 +479,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
 export type ApiClient = ReturnType<typeof createApiClient>
 
 let csrfTokenGetter: () => string | null = () => null
+let unauthorizedHandler: ((path: string) => void) | null = null
 
 export function bindDefaultCsrfTokenGetter(getter: () => string | null): void {
   csrfTokenGetter = getter
 }
 
+export function bindDefaultUnauthorizedHandler(handler: ((path: string) => void) | null): void {
+  unauthorizedHandler = handler
+}
+
 export const defaultApiClient: ApiClient = createApiClient({
   getCsrfToken: () => csrfTokenGetter(),
+  onUnauthorized: (path) => unauthorizedHandler?.(path),
 })
 
 let activeApiClient: ApiClient = defaultApiClient

@@ -59,11 +59,7 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
       const res = await getApi().listMyPasskeys()
       passkeys.value = res.passkeys
       listStatus.value = 'ready'
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        await auth.refreshProfile()
-        return
-      }
+    } catch {
       listStatus.value = 'error'
     }
   }
@@ -107,8 +103,6 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
         }
       } else if (err instanceof ApiClientError && err.status === 409) {
         passkeyErrorKey.value = 'security.passkeyDuplicateError'
-      } else if (err instanceof ApiClientError && err.status === 401) {
-        await auth.refreshProfile()
       } else {
         passkeyErrorKey.value = 'security.passkeyActionError'
       }
@@ -148,12 +142,8 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
       editingLabel.value = ''
       passkeyNoticeKey.value = 'security.passkeyRenamedNotice'
       return true
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        await auth.refreshProfile()
-      } else {
-        passkeyErrorKey.value = 'security.passkeyActionError'
-      }
+    } catch {
+      passkeyErrorKey.value = 'security.passkeyActionError'
       return false
     } finally {
       savingRenameId.value = null
@@ -182,12 +172,8 @@ export function useAccountSecurity(options: UseAccountSecurityOptions = {}) {
       passkeyNoticeKey.value = 'security.passkeyDeletedNotice'
       await auth.refreshProfile()
       return true
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        await auth.refreshProfile()
-      } else {
-        passkeyErrorKey.value = 'security.passkeyActionError'
-      }
+    } catch {
+      passkeyErrorKey.value = 'security.passkeyActionError'
       return false
     } finally {
       deletingId.value = null

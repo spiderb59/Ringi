@@ -105,39 +105,22 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function resendOtp(): Promise<void> {
-    try {
-      const res = await getActiveApiClient().resendEmailOTP()
-      if (preAuth.value) {
-        preAuth.value = {
-          ...preAuth.value,
-          emailOtpSent: res.email_otp_sent,
-          expiresAt: res.expires_at,
-          resendAvailableAt: res.resend_available_at,
-        }
+    const res = await getActiveApiClient().resendEmailOTP()
+    if (preAuth.value) {
+      preAuth.value = {
+        ...preAuth.value,
+        emailOtpSent: res.email_otp_sent,
+        expiresAt: res.expires_at,
+        resendAvailableAt: res.resend_available_at,
       }
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        clearToAnonymous()
-      }
-      throw err
     }
   }
 
   async function completePasskeyLogin(
     assertionRunner: PasskeyAssertionRunner = runBrowserPasskeyAssertion,
   ): Promise<AuthMeResponse> {
-    let optionsWrapper: Record<string, unknown>
-    try {
-      const beginRes = await getActiveApiClient().beginPasskeyLogin()
-      optionsWrapper = beginRes.options
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 401) {
-        clearToAnonymous()
-      }
-      throw err
-    }
-
-    const credential = await assertionRunner(optionsWrapper)
+    const beginRes = await getActiveApiClient().beginPasskeyLogin()
+    const credential = await assertionRunner(beginRes.options)
 
     await getActiveApiClient().finishPasskeyLogin({ credential })
     return hydrateAuthenticatedSession()
@@ -194,6 +177,7 @@ export const useAuthStore = defineStore('auth', () => {
     preAuth,
     isAuthenticated,
     isPreAuth,
+    clearSession: clearToAnonymous,
     bootstrap,
     startLogin,
     completeEmailOtp,
