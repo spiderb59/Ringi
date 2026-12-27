@@ -775,4 +775,4 @@
 ## 2026-12-27T13:15+09:00 — `B3.1`: Use Non-Placeholder `SESSION_SECRET` in Entrypoint Smoke Test (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"also fix this"* (`2026-12-27T13:13:51+09:00`).
 - **Action**:
-  1. Replaced `"smoke-test-local-ephemeral-secret-key-at-least-32-bytes"` (which contained the `B3`-rejected `"secret-key"` marker) with a 64-hex test secret in `cmd/ringi/smoke_postgres_test.go`.
+  1. Replaced `"smoke-test-local-ephemeral-secret-key-at-least-32-bytes"` (which contained the `B3`-rejected `"secret-key"` marker) with a 64-hex test secret generated at runtime via `crypto/rand` in `cmd/ringi/smoke_postgres_test.go`.

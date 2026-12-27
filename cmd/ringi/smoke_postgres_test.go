@@ -3,6 +3,8 @@ package main_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -51,12 +53,16 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	}
 
 	httpAddr := reserveLocalAddr(t)
+	secretBytes := make([]byte, 32)
+	if _, err := rand.Read(secretBytes); err != nil {
+		t.Fatalf("generate ephemeral SESSION_SECRET: %v", err)
+	}
 	childEnv := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"APP_ENV=qa",
 		"HTTP_ADDR=" + httpAddr,
 		"DATABASE_URL=" + dbURL,
-		"SESSION_SECRET=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+		"SESSION_SECRET=" + hex.EncodeToString(secretBytes),
 		"TESTDATA_ENABLED=on",
 	}
 
