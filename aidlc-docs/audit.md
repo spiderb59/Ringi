@@ -849,3 +849,7 @@
 ## 2026-12-27T14:43+09:00 — `U3-C2`: OpenAPI 3.1 Contract & TypeScript Schema Sync (`unit/3-request-types-and-chains`)
 - **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
 - **Action**: Added the `Catalog` tag, `TypeIdParam`, 10 dedicated endpoints (`/api/v1/request-types`, `/{typeId}`, `/{typeId}/preview-chain`, `/api/v1/admin/request-types`, `/{typeId}`, `/{typeId}/steps` — paginated per Rule #9, all carrying `429`), and schemas to `api/openapi.yaml`; regenerated `web/src/api/schema.d.ts` via `npm run gen:api`. Registered `TestRateLimiter_RouteCoverage` (fixed in `U3-C4`) and `TestOpenAPIEndpointChecklistAndQAWorkflow` (fixed in `U3-C5`) in the Known Failures Register.
+
+## 2026-12-27T14:45+09:00 — `U3-C3`: Data-Driven Chain Resolver Domain & Unit Tests (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/catalog/{types,chain,service}.go` and TDD table-driven `internal/catalog/chain_test.go` (Red→Green verified) covering amount policy validation (`required`/`optional`/`none`, negative Yen), inclusive `min_amount_yen` boundaries (`99_999`/`100_000`/`100_001`), deterministic multi-Department-Head resolution, zero-holder errors, inactive named user rejection, and strict `Q2=B` self-approval ban (`ErrSelfApproval`). `go test -race ./internal/catalog/...` PASS (20 subtests).
