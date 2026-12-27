@@ -132,6 +132,7 @@ export function uniqueSuffix(workerIndex: number): string {
 
 export const test = base.extend<object, { qaWorker: WorkerQAIdentity }>({
   qaWorker: [
+    // eslint-disable-next-line no-empty-pattern
     async ({}, use, workerInfo) => {
       const idx = workerInfo.parallelIndex
       const email = `worker${idx}@qa.local`

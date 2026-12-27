@@ -21,10 +21,7 @@ test.describe('Authentication & mandatory 2FA', () => {
     await expect(page.getByTestId('nav-admin-roles')).toBeVisible()
   })
 
-  test('wrong OTP is rejected and a subsequent valid OTP succeeds', async ({
-    page,
-    qaWorker,
-  }) => {
+  test('wrong OTP is rejected and a subsequent valid OTP succeeds', async ({ page, qaWorker }) => {
     // Provision a dedicated user for this test so concurrent logins never collide on its OTP mailbox.
     await loginWithEmailOTP(page, qaWorker, QA_ADMIN_EMAIL, QA_PASSWORD)
     const suffix = uniqueSuffix(qaWorker.workerIndex)

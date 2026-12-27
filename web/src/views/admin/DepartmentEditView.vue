@@ -88,9 +88,7 @@ onMounted(load)
 
     <header class="view-header">
       <h1>
-        {{
-          isEdit ? t('admin.departments.editHeading') : t('admin.departments.createHeading')
-        }}
+        {{ isEdit ? t('admin.departments.editHeading') : t('admin.departments.createHeading') }}
       </h1>
     </header>
 

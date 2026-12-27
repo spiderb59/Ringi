@@ -33,9 +33,7 @@ const otpInputRef = ref<HTMLInputElement | null>(null)
 const passkeyButtonRef = ref<HTMLButtonElement | null>(null)
 const errorRegionRef = ref<HTMLDivElement | null>(null)
 
-const isPending = computed(
-  () => verifyingOtp.value || resendingOtp.value || verifyingPasskey.value,
-)
+const isPending = computed(() => verifyingOtp.value || resendingOtp.value || verifyingPasskey.value)
 
 useInitialFocus(otpInputRef)
 
@@ -147,7 +145,9 @@ async function handlePasskeyVerify(): Promise<void> {
 async function handleBackToLogin(): Promise<void> {
   auth.cancelPreAuth()
   const safeRedirect = sanitizeRedirect(route.query.redirect)
-  await router.push(safeRedirect ? { name: 'login', query: { redirect: safeRedirect } } : { name: 'login' })
+  await router.push(
+    safeRedirect ? { name: 'login', query: { redirect: safeRedirect } } : { name: 'login' },
+  )
 }
 </script>
 

@@ -202,11 +202,7 @@ async function onUpdatePassword(): Promise<void> {
         </button>
       </div>
 
-      <p
-        v-else-if="sec.passkeys.value.length === 0"
-        class="state-box"
-        data-testid="passkeys-empty"
-      >
+      <p v-else-if="sec.passkeys.value.length === 0" class="state-box" data-testid="passkeys-empty">
         {{ t('security.passkeysEmpty') }}
       </p>
 

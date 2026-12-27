@@ -16,11 +16,7 @@ export function sanitizeRedirect(raw: unknown): string | null {
   }
   const pathOnly = raw.split(/[?#]/, 1)[0] ?? ''
   if (pathOnly.includes(':')) return null
-  if (
-    pathOnly === '/login' ||
-    pathOnly === '/login/2fa' ||
-    pathOnly.startsWith('/login/')
-  ) {
+  if (pathOnly === '/login' || pathOnly === '/login/2fa' || pathOnly.startsWith('/login/')) {
     return null
   }
   return raw

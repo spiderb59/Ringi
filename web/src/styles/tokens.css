@@ -3,17 +3,19 @@
 /* === LAYER 1: PRIMITIVES (Raw Design Values) === */
 :root {
   /* Named Brand Palette (Prompt Section 2) */
-  --primitive-paper: #F6F2EA;
-  --primitive-ink: #1C2321;
-  --primitive-pine: #2F4A3C;
-  --primitive-moss: #71835C;
-  --primitive-vermillion: #D9481C;
-  --primitive-sand: #E4DCC6;
-  --primitive-white: #FFFFFF;
+  --primitive-paper: #f6f2ea;
+  --primitive-ink: #1c2321;
+  --primitive-pine: #2f4a3c;
+  --primitive-moss: #71835c;
+  --primitive-vermillion: #d9481c;
+  --primitive-sand: #e4dcc6;
+  --primitive-white: #ffffff;
 
   /* Typography Families */
   --primitive-font-display: 'Fraunces', Georgia, serif;
-  --primitive-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --primitive-font-ui:
+    'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP',
+    sans-serif;
   --primitive-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Typography Scale */

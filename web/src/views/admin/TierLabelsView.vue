@@ -31,7 +31,9 @@ onMounted(admin.loadTierLabels)
 
     <div v-else-if="admin.loadError.value" class="panel" role="alert">
       <p>{{ admin.loadError.value }}</p>
-      <button type="button" class="btn" @click="admin.loadTierLabels">{{ t('admin.retry') }}</button>
+      <button type="button" class="btn" @click="admin.loadTierLabels">
+        {{ t('admin.retry') }}
+      </button>
     </div>
 
     <TierLabelsForm

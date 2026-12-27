@@ -1,10 +1,5 @@
 import { ref } from 'vue'
-import {
-  ApiClientError,
-  getActiveApiClient,
-  type ApiClient,
-  type PasskeyItem,
-} from '../api/client'
+import { ApiClientError, getActiveApiClient, type ApiClient, type PasskeyItem } from '../api/client'
 import {
   WebAuthnCeremonyError,
   isWebAuthnSupported,

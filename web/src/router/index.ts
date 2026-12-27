@@ -21,7 +21,10 @@ import RolesView from '../views/admin/RolesView.vue'
 import RoleEditView from '../views/admin/RoleEditView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
-function hasAnyPermission(perms: readonly string[] | undefined, required: readonly string[]): boolean {
+function hasAnyPermission(
+  perms: readonly string[] | undefined,
+  required: readonly string[],
+): boolean {
   if (!perms || required.length === 0) return false
   return required.some((code) => perms.includes(code))
 }

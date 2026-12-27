@@ -1,12 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  LOCALE_STORAGE_KEY,
-  detectBrowserLocale,
-  parseLocale,
-  resolveLocale,
-} from '../i18n/locale'
+import { LOCALE_STORAGE_KEY, detectBrowserLocale, parseLocale, resolveLocale } from '../i18n/locale'
 import { pickLocalized } from '../composables/useLocalized'
 import {
   DEFAULT_PAGE_SIZE,
@@ -92,7 +87,10 @@ describe('shared limits drift against api/openapi.yaml', () => {
     const yaml = fs.readFileSync(openapiPath, 'utf-8')
 
     // TierLabelEntry ja/en maxLength: 40
-    const tierBlock = yaml.slice(yaml.indexOf('TierLabelEntry:'), yaml.indexOf('TierLabelEntry:') + 300)
+    const tierBlock = yaml.slice(
+      yaml.indexOf('TierLabelEntry:'),
+      yaml.indexOf('TierLabelEntry:') + 300,
+    )
     expect(tierBlock).toContain(`maxLength: ${TIER_LABEL_MAX_LENGTH}`)
 
     // Passkey label maxLength: 100

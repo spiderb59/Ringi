@@ -12,7 +12,9 @@ test.describe('Admin departments & tier labels', () => {
     page,
     qaWorker,
   }) => {
-    const suffix = uniqueSuffix(qaWorker.workerIndex).toUpperCase().replace(/[^A-Z0-9-]/g, '')
+    const suffix = uniqueSuffix(qaWorker.workerIndex)
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
     const code = `E2E-${suffix}`.slice(0, 20)
 
     await loginWithEmailOTP(page, qaWorker, QA_ADMIN_EMAIL, QA_PASSWORD)

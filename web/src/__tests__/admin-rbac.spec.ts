@@ -300,7 +300,12 @@ describe('U2-C10 admin RBAC views and route guards', () => {
         return jsonResponse({ departments: [sampleDept], total: 1, limit: 100, offset: 0 })
       }
       if (url.startsWith('/api/v1/admin/rbac/roles') && method === 'GET') {
-        return jsonResponse({ roles: sampleRoles, total: sampleRoles.length, limit: 100, offset: 0 })
+        return jsonResponse({
+          roles: sampleRoles,
+          total: sampleRoles.length,
+          limit: 100,
+          offset: 0,
+        })
       }
       if (url.startsWith('/api/v1/admin/users') && method === 'GET') {
         return jsonResponse({ users: [sampleUser], total: 1, limit: 20, offset: 0 })
@@ -416,8 +421,7 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     await flushPromises()
     expect(
       calls.some(
-        (c) =>
-          c.method === 'DELETE' && c.url === `/api/v1/admin/rbac/roles/${sampleRoles[1].id}`,
+        (c) => c.method === 'DELETE' && c.url === `/api/v1/admin/rbac/roles/${sampleRoles[1].id}`,
       ),
     ).toBe(true)
     listWrapper.unmount()

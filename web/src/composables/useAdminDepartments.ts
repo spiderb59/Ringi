@@ -152,9 +152,7 @@ export function useAdminDepartments() {
     try {
       await getActiveApiClient().deleteDepartment(deptId)
       toast.showSuccess(
-        code
-          ? t('admin.departments.deletedToast', { code })
-          : t('admin.departments.deletedNotice'),
+        code ? t('admin.departments.deletedToast', { code }) : t('admin.departments.deletedNotice'),
       )
       await fetchDepartments()
       return true

@@ -152,20 +152,10 @@ onMounted(() => {
         <p class="view-description">{{ t('admin.departments.description') }}</p>
       </div>
       <div class="header-actions">
-        <button
-          type="button"
-          class="btn"
-          data-testid="tier-labels-button"
-          @click="goTierLabels"
-        >
+        <button type="button" class="btn" data-testid="tier-labels-button" @click="goTierLabels">
           {{ t('app.navTierLabels') }}
         </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          data-testid="dept-new-button"
-          @click="goNew"
-        >
+        <button type="button" class="btn btn-primary" data-testid="dept-new-button" @click="goNew">
           {{ t('admin.departments.newButton') }}
         </button>
       </div>

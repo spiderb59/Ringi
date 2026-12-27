@@ -167,8 +167,7 @@ function parseErrorPayload(
 ): ApiClientError {
   if (isRecord(raw) && isRecord(raw.error)) {
     const code = typeof raw.error.code === 'string' ? raw.error.code : `http_${status}`
-    const reason =
-      typeof raw.error.reason === 'string' ? (raw.error.reason as ErrorReason) : null
+    const reason = typeof raw.error.reason === 'string' ? (raw.error.reason as ErrorReason) : null
     const message =
       typeof raw.error.message === 'string' ? raw.error.message : `Request failed (${status})`
     const rawDetails = Array.isArray(raw.error.details) ? raw.error.details : []
@@ -301,12 +300,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return requestJson<WebAuthnOptionsResponse>('POST', '/api/v1/auth/2fa/passkey/begin')
     },
     finishPasskeyLogin(payload: WebAuthnAssertionRequest): Promise<AuthCompleteResponse> {
-      return requestJson<AuthCompleteResponse>(
-        'POST',
-        '/api/v1/auth/2fa/passkey/finish',
-        payload,
-        { notifyUnauthorized: false },
-      )
+      return requestJson<AuthCompleteResponse>('POST', '/api/v1/auth/2fa/passkey/finish', payload, {
+        notifyUnauthorized: false,
+      })
     },
     getMe(): Promise<AuthMeResponse> {
       return requestJson<AuthMeResponse>('GET', '/api/v1/auth/me', undefined, {

@@ -23,10 +23,16 @@ describe('PaginationBar', () => {
     const wrapper = mountBar({ total: 35, limit: 10, offset: 0 })
 
     expect(wrapper.get('[data-testid="pagination-summary"]').text()).toBe('Showing 1-10 of 35')
-    expect((wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled).toBe(true)
-    expect((wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
     expect(wrapper.get('[data-testid="pagination-page-1"]').attributes('aria-current')).toBe('page')
-    expect(wrapper.get('[data-testid="pagination-page-2"]').attributes('aria-current')).toBeUndefined()
+    expect(
+      wrapper.get('[data-testid="pagination-page-2"]').attributes('aria-current'),
+    ).toBeUndefined()
 
     await wrapper.get('[data-testid="pagination-next"]').trigger('click')
     expect(wrapper.emitted('update:page')).toEqual([[2]])
@@ -36,8 +42,12 @@ describe('PaginationBar', () => {
     const wrapper = mountBar({ total: 35, limit: 10, offset: 30 })
 
     expect(wrapper.get('[data-testid="pagination-summary"]').text()).toBe('Showing 31-35 of 35')
-    expect((wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled).toBe(false)
-    expect((wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
     expect(wrapper.get('[data-testid="pagination-page-4"]').attributes('aria-current')).toBe('page')
 
     await wrapper.get('[data-testid="pagination-prev"]').trigger('click')
@@ -48,8 +58,12 @@ describe('PaginationBar', () => {
     const wrapper = mountBar({ total: 0, limit: 10, offset: 0 })
 
     expect(wrapper.get('[data-testid="pagination-summary"]').text()).toBe('Showing 0 results')
-    expect((wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled).toBe(true)
-    expect((wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="pagination-prev"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="pagination-next"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
     expect(wrapper.get('[data-testid="pagination-page-1"]').attributes('aria-current')).toBe('page')
   })
 

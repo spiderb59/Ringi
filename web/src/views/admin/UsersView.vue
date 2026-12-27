@@ -33,7 +33,9 @@ function readQueryState() {
   return {
     search: typeof q.search === 'string' ? q.search : '',
     department_id: typeof q.department_id === 'string' ? q.department_id : '',
-    department_tier: (rawTier === 'employee' || rawTier === 'manager' || rawTier === 'department_head'
+    department_tier: (rawTier === 'employee' ||
+    rawTier === 'manager' ||
+    rawTier === 'department_head'
       ? rawTier
       : '') as '' | DepartmentTier,
     status: (rawStatus === 'active' || rawStatus === 'inactive' ? rawStatus : '') as

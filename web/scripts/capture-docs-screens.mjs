@@ -15,7 +15,9 @@ if (BASE_URL.includes(':8080')) {
 async function fetchOTP(sinceIds) {
   const deadline = Date.now() + 10_000
   while (Date.now() < deadline) {
-    const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`)
+    const res = await fetch(
+      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`,
+    )
     if (res.ok) {
       const body = await res.json()
       for (const msg of body.messages ?? []) {
@@ -32,7 +34,9 @@ async function fetchOTP(sinceIds) {
 }
 
 async function snapshotMailIds() {
-  const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`)
+  const res = await fetch(
+    `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`,
+  )
   if (!res.ok) return new Set()
   const body = await res.json()
   return new Set((body.messages ?? []).map((m) => m.ID).filter(Boolean))

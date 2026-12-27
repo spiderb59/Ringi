@@ -832,3 +832,7 @@
 ## 2026-12-27T13:44+09:00 — `B6`: ESLint & Prettier Flat Config Tooling + CI (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"B6/B7 now"* (`2026-12-27T13:41:47+09:00`).
 - **Action**: Installed exact mature dev dependencies (`eslint@9.20.1`, `prettier@3.5.2`, `eslint-plugin-vue@9.32.0`, `typescript-eslint@8.25.0`, `eslint-config-prettier@10.0.1`, `globals@15.15.0`), added `web/eslint.config.js`, `web/.prettierrc.json`, `web/.prettierignore`, npm scripts (`lint`, `format`, `format:check`), and CI steps in `.github/workflows/ci.yml` (`frontend` job). No reformat applied in `B6`.
+
+## 2026-12-27T13:45+09:00 — `B7`: Prettier Write & ESLint Fixes (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"B6/B7 now"* (`2026-12-27T13:41:47+09:00`).
+- **Action**: Ran `npm run format` across `web/` and resolved the 2 ESLint errors (`no-empty-pattern` on Playwright fixture signature in `web/e2e/fixtures.ts`, redundant `false ? ... : ...` ternary in `web/src/__tests__/tokens-i18n.spec.ts`). Zero behavior change.

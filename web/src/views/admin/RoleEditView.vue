@@ -75,7 +75,9 @@ onMounted(load)
       </RouterLink>
       <span aria-hidden="true">/</span>
       <span>
-        {{ isEdit ? (editingRole?.code ?? t('admin.roles.editTitle')) : t('admin.roles.newButton') }}
+        {{
+          isEdit ? (editingRole?.code ?? t('admin.roles.editTitle')) : t('admin.roles.newButton')
+        }}
       </span>
     </nav>
 

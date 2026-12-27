@@ -143,12 +143,7 @@ onMounted(() => {
         <h1>{{ t('admin.roles.heading') }}</h1>
         <p class="view-description">{{ t('admin.roles.description') }}</p>
       </div>
-      <button
-        type="button"
-        class="btn btn-primary"
-        data-testid="role-new-button"
-        @click="goNew"
-      >
+      <button type="button" class="btn btn-primary" data-testid="role-new-button" @click="goNew">
         {{ t('admin.roles.newButton') }}
       </button>
     </header>

@@ -8,9 +8,7 @@ export function extractOTPFromText(text: string | undefined): string | null {
 
 export function extractOTPFromHTML(html: string | undefined): string | null {
   if (!html) return null
-  const stripped = html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+  const stripped = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ')
   return extractOTPFromText(stripped)
 }
 

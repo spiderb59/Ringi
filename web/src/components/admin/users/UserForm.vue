@@ -196,12 +196,7 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form
-    class="panel form-grid"
-    novalidate
-    data-testid="user-form"
-    @submit.prevent="handleSubmit"
-  >
+  <form class="panel form-grid" novalidate data-testid="user-form" @submit.prevent="handleSubmit">
     <p class="required-hint">{{ t('common.requiredHint') }}</p>
 
     <UserCredentialsSection
@@ -225,11 +220,7 @@ function handleSubmit(): void {
     <div class="sticky-actions">
       <button type="submit" class="btn btn-primary" :disabled="saving" data-testid="user-submit">
         {{
-          saving
-            ? t('admin.saving')
-            : editingUser
-              ? t('admin.save')
-              : t('admin.users.createButton')
+          saving ? t('admin.saving') : editingUser ? t('admin.save') : t('admin.users.createButton')
         }}
       </button>
       <button type="button" class="btn" data-testid="user-cancel" @click="emit('cancel')">

@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type {
-  AdminDepartmentDetail,
-  DepartmentTier,
-  UserDirectoryItem,
-} from '../../../api/client'
+import type { AdminDepartmentDetail, DepartmentTier, UserDirectoryItem } from '../../../api/client'
 import type { DepartmentSavePayload } from '../../../composables/useAdminDepartments'
 
 const props = defineProps<{

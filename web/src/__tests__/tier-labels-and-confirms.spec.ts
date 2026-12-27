@@ -159,7 +159,9 @@ describe('TierLabelsForm', () => {
     await wrapper.find('[data-testid="tier-input-manager-en"]').setValue('Team Lead')
     await wrapper.find('[data-testid="tier-labels-form"]').trigger('submit')
 
-    expect(wrapper.emitted('save')).toEqual([[{ version: 1, manager: { ja: '', en: 'Team Lead' } }]])
+    expect(wrapper.emitted('save')).toEqual([
+      [{ version: 1, manager: { ja: '', en: 'Team Lead' } }],
+    ])
   })
 
   it('reset-to-default clears an overridden tier from the emitted payload', async () => {
@@ -262,7 +264,6 @@ describe('UsersView confirmations and autocomplete', () => {
       const menuTrigger = wrapper.find(`[data-testid="user-actions-${sampleUser.email}"]`)
       expect(menuTrigger.attributes('aria-haspopup')).toBe('menu')
       expect(menuTrigger.attributes('aria-expanded')).toBe('false')
-
       ;(menuTrigger.element as HTMLButtonElement).focus()
       await menuTrigger.trigger('click')
       await flushPromises()

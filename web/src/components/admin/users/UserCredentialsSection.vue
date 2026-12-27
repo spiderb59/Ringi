@@ -25,14 +25,19 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const showPassword = ref(false)
 
-function update<K extends keyof UserCredentialsValue>(key: K, value: UserCredentialsValue[K]): void {
+function update<K extends keyof UserCredentialsValue>(
+  key: K,
+  value: UserCredentialsValue[K],
+): void {
   emit('update:modelValue', { ...props.modelValue, [key]: value })
 }
 </script>
 
 <template>
   <label class="field">
-    <span>{{ t('admin.users.emailLabel') }} <span v-if="!isEditing" aria-hidden="true">*</span></span>
+    <span
+      >{{ t('admin.users.emailLabel') }} <span v-if="!isEditing" aria-hidden="true">*</span></span
+    >
     <input
       :value="modelValue.email"
       type="email"

@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type {
-  AdminDepartmentDetail,
-  AdminUserDetail,
-  DepartmentTier,
-} from '../../../api/client'
+import type { AdminDepartmentDetail, AdminUserDetail, DepartmentTier } from '../../../api/client'
 import type { UserSort } from '../../../composables/useAdminUsers'
 
 const props = defineProps<{

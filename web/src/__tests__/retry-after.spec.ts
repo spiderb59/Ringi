@@ -59,16 +59,22 @@ describe('Retry-After cooldown handling', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="login-error"]').text()).toContain('2 seconds')
-    expect((wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
 
     vi.advanceTimersByTime(1000)
     await flushPromises()
     expect(wrapper.get('[data-testid="login-error"]').text()).toContain('1 seconds')
-    expect((wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
 
     vi.advanceTimersByTime(1000)
     await flushPromises()
-    expect((wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
     wrapper.unmount()
   })
 
@@ -99,13 +105,21 @@ describe('Retry-After cooldown handling', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="two-factor-error"]').text()).toContain('3 seconds')
-    expect((wrapper.get('[data-testid="verify-otp-submit"]').element as HTMLButtonElement).disabled).toBe(true)
-    expect((wrapper.get('[data-testid="resend-otp-button"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="verify-otp-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="resend-otp-button"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
 
     vi.advanceTimersByTime(3000)
     await flushPromises()
-    expect((wrapper.get('[data-testid="verify-otp-submit"]').element as HTMLButtonElement).disabled).toBe(false)
-    expect((wrapper.get('[data-testid="resend-otp-button"]').element as HTMLButtonElement).disabled).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="verify-otp-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="resend-otp-button"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
     wrapper.unmount()
   })
 
@@ -138,11 +152,15 @@ describe('Retry-After cooldown handling', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="password-error"]').text()).toContain('4 seconds')
-    expect((wrapper.get('[data-testid="update-password-button"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="update-password-button"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
 
     vi.advanceTimersByTime(4000)
     await flushPromises()
-    expect((wrapper.get('[data-testid="update-password-button"]').element as HTMLButtonElement).disabled).toBe(false)
+    expect(
+      (wrapper.get('[data-testid="update-password-button"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
     wrapper.unmount()
   })
 })

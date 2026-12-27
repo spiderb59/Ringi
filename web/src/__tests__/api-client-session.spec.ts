@@ -1,19 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  ApiClientError,
-  ApiTimeoutError,
-  createApiClient,
-} from '../api/client'
+import { ApiClientError, ApiTimeoutError, createApiClient } from '../api/client'
 import { localizeApiError } from '../i18n/errors'
 
 describe('API client session handling (B4)', () => {
   it('invokes onUnauthorized on 401 for protected endpoints', async () => {
     const onUnauthorized = vi.fn()
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { code: 'unauthenticated', message: 'expired' } }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { code: 'unauthenticated', message: 'expired' } }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
     const client = createApiClient({
       fetchImpl: fetchImpl as typeof fetch,
@@ -35,20 +32,25 @@ describe('API client session handling (B4)', () => {
 
   it('opts out credential, bootstrap, and logout endpoints from onUnauthorized', async () => {
     const onUnauthorized = vi.fn()
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ error: { code: 'unauthenticated', message: 'bad creds' } }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { code: 'unauthenticated', message: 'bad creds' } }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
     const client = createApiClient({
       fetchImpl: fetchImpl as typeof fetch,
       onUnauthorized,
     })
 
-    await expect(client.login({ email: 'a@b.c', password: 'pw' })).rejects.toBeInstanceOf(ApiClientError)
+    await expect(client.login({ email: 'a@b.c', password: 'pw' })).rejects.toBeInstanceOf(
+      ApiClientError,
+    )
     await expect(client.verifyEmailOTP({ code: '123456' })).rejects.toBeInstanceOf(ApiClientError)
-    await expect(client.finishPasskeyLogin({ credential: {} })).rejects.toBeInstanceOf(ApiClientError)
+    await expect(client.finishPasskeyLogin({ credential: {} })).rejects.toBeInstanceOf(
+      ApiClientError,
+    )
     await expect(client.getMe()).rejects.toBeInstanceOf(ApiClientError)
     await expect(client.logout()).rejects.toBeInstanceOf(ApiClientError)
     await expect(client.getMeta()).rejects.toBeInstanceOf(ApiClientError)
@@ -57,14 +59,15 @@ describe('API client session handling (B4)', () => {
   })
 
   it('aborts hung requests and throws ApiTimeoutError mapped to errors.timeout', async () => {
-    const fetchImpl = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          const err = new Error('aborted')
-          err.name = 'AbortError'
-          reject(err)
-        })
-      }),
+    const fetchImpl = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const err = new Error('aborted')
+            err.name = 'AbortError'
+            reject(err)
+          })
+        }),
     )
     const client = createApiClient({
       fetchImpl: fetchImpl as typeof fetch,
@@ -85,11 +88,12 @@ describe('API client session handling (B4)', () => {
   })
 
   it('guards res.json() on ok responses and throws typed ApiClientError', async () => {
-    const fetchImpl = vi.fn(async () =>
-      new Response('not-json{{{', {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response('not-json{{{', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
     const client = createApiClient({ fetchImpl: fetchImpl as typeof fetch })
 

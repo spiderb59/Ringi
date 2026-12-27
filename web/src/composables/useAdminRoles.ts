@@ -26,7 +26,9 @@ export type RoleSavePayload =
 const OPTION_FETCH_LIMIT = 100
 
 export function isRoleSort(value: unknown): value is RoleSort {
-  return value === '' || value === 'code' || value === '-code' || value === 'name' || value === '-name'
+  return (
+    value === '' || value === 'code' || value === '-code' || value === 'name' || value === '-name'
+  )
 }
 
 export function useAdminRoles() {

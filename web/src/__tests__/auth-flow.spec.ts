@@ -405,11 +405,23 @@ describe('auth Pinia store state machine & router guards', () => {
     const sessionSetItem = vi.fn()
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
-      value: { setItem: localSetItem, getItem: vi.fn(() => null), removeItem: vi.fn(), clear: vi.fn(), length: 0 },
+      value: {
+        setItem: localSetItem,
+        getItem: vi.fn(() => null),
+        removeItem: vi.fn(),
+        clear: vi.fn(),
+        length: 0,
+      },
     })
     Object.defineProperty(window, 'sessionStorage', {
       configurable: true,
-      value: { setItem: sessionSetItem, getItem: vi.fn(() => null), removeItem: vi.fn(), clear: vi.fn(), length: 0 },
+      value: {
+        setItem: sessionSetItem,
+        getItem: vi.fn(() => null),
+        removeItem: vi.fn(),
+        clear: vi.fn(),
+        length: 0,
+      },
     })
 
     let loggedIn = false
@@ -804,7 +816,9 @@ describe('LoginView, TwoFactorView, AccountSecurityView, and App QA shell', () =
     await flushPromises()
 
     expect(wrapper.get('[data-testid="login-error"]').text()).toContain('Too many sign-in attempts')
-    expect((wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (wrapper.get('[data-testid="login-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(true)
     expect(wrapper.get('#login-password').attributes('maxlength')).toBe('256')
     wrapper.unmount()
   })

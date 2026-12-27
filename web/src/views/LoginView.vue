@@ -40,7 +40,9 @@ async function handleSubmit(): Promise<void> {
     password.value = ''
     const safeRedirect = sanitizeRedirect(route.query.redirect)
     await router.push(
-      safeRedirect ? { name: 'two-factor', query: { redirect: safeRedirect } } : { name: 'two-factor' },
+      safeRedirect
+        ? { name: 'two-factor', query: { redirect: safeRedirect } }
+        : { name: 'two-factor' },
     )
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 429) {

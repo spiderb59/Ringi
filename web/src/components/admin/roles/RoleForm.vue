@@ -134,12 +134,7 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form
-    class="panel form-grid"
-    novalidate
-    data-testid="role-form"
-    @submit.prevent="handleSubmit"
-  >
+  <form class="panel form-grid" novalidate data-testid="role-form" @submit.prevent="handleSubmit">
     <p class="required-hint">{{ t('common.requiredHint') }}</p>
 
     <label class="field">
@@ -264,11 +259,7 @@ function handleSubmit(): void {
     <div class="sticky-actions">
       <button type="submit" class="btn btn-primary" :disabled="saving" data-testid="role-submit">
         {{
-          saving
-            ? t('admin.saving')
-            : editingRole
-              ? t('admin.save')
-              : t('admin.roles.createButton')
+          saving ? t('admin.saving') : editingRole ? t('admin.save') : t('admin.roles.createButton')
         }}
       </button>
       <button type="button" class="btn" data-testid="role-cancel" @click="emit('cancel')">

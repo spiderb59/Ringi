@@ -78,7 +78,9 @@ onMounted(load)
         {{ t('app.navUsers') }}
       </RouterLink>
       <span aria-hidden="true">/</span>
-      <span>{{ isEdit ? (editingUser?.email ?? t('admin.users.editTitle')) : t('admin.users.newButton') }}</span>
+      <span>{{
+        isEdit ? (editingUser?.email ?? t('admin.users.editTitle')) : t('admin.users.newButton')
+      }}</span>
     </nav>
 
     <header class="view-header">

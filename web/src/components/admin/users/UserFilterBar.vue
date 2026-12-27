@@ -95,11 +95,7 @@ onBeforeUnmount(() => {
     </label>
     <label class="field">
       <span>{{ t('admin.users.filterTierLabel') }}</span>
-      <select
-        v-model="filters.department_tier"
-        data-testid="users-filter-tier"
-        @change="emitNow"
-      >
+      <select v-model="filters.department_tier" data-testid="users-filter-tier" @change="emitNow">
         <option value="">{{ t('admin.users.filterAll') }}</option>
         <option value="employee">{{ t('security.tierEmployee') }}</option>
         <option value="manager">{{ t('security.tierManager') }}</option>
