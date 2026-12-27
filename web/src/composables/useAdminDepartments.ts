@@ -11,6 +11,7 @@ import {
   type UserDirectoryItem,
 } from '../api/client'
 import { useToast } from './useToast'
+import { localizeApiError } from '../i18n/errors'
 
 export type DepartmentSort = 'code' | '-code' | 'name' | '-name'
 
@@ -54,7 +55,7 @@ export function useAdminDepartments() {
 
   function errorMessage(err: unknown, fallbackKey: string): string {
     if (err instanceof ApiClientError) {
-      return err.message
+      return localizeApiError(err, t).banner
     }
     return t(fallbackKey)
   }

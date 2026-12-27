@@ -231,10 +231,8 @@ export async function runBrowserPasskeyRegistration(
   try {
     created = await navigator.credentials.create({ publicKey })
   } catch (err) {
-    throw new WebAuthnCeremonyError(
-      classifyWebAuthnError(err),
-      err instanceof Error ? err.message : 'Passkey registration ceremony failed',
-    )
+    const kind = classifyWebAuthnError(err)
+    throw new WebAuthnCeremonyError(kind, kind)
   }
   if (!created || created.type !== 'public-key') {
     throw new WebAuthnCeremonyError('failed', 'No public-key credential returned')
@@ -253,10 +251,8 @@ export async function runBrowserPasskeyAssertion(
   try {
     asserted = await navigator.credentials.get({ publicKey })
   } catch (err) {
-    throw new WebAuthnCeremonyError(
-      classifyWebAuthnError(err),
-      err instanceof Error ? err.message : 'Passkey assertion ceremony failed',
-    )
+    const kind = classifyWebAuthnError(err)
+    throw new WebAuthnCeremonyError(kind, kind)
   }
   if (!asserted || asserted.type !== 'public-key') {
     throw new WebAuthnCeremonyError('failed', 'No public-key assertion returned')

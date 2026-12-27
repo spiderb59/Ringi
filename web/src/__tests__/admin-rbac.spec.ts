@@ -217,7 +217,13 @@ describe('U2-C10 admin RBAC views and route guards', () => {
       }
       if (url === `/api/v1/admin/departments/${sampleDept.id}` && method === 'DELETE') {
         return jsonResponse(
-          { error: { code: 'conflict', message: 'department still has members' } },
+          {
+            error: {
+              code: 'conflict',
+              reason: 'department_in_use',
+              message: 'department still has members',
+            },
+          },
           409,
         )
       }
@@ -248,7 +254,13 @@ describe('U2-C10 admin RBAC views and route guards', () => {
     await listWrapper.find('[data-testid="dept-delete-HQ"]').trigger('click')
     await listWrapper.find('[data-testid="dept-confirm-delete-HQ"]').trigger('click')
     await flushPromises()
-    expect(useToast().toasts.value.some((toast) => toast.message.includes('department still has members'))).toBe(true)
+    expect(
+      useToast().toasts.value.some(
+        (toast) =>
+          toast.message.includes('cannot be deleted while users belong to it') &&
+          !toast.message.includes('department still has members'),
+      ),
+    ).toBe(true)
     listWrapper.unmount()
 
     await router.push('/admin/departments/new')

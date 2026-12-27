@@ -12,6 +12,7 @@ import {
 } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from './useToast'
+import { localizeApiError } from '../i18n/errors'
 
 export type UserSort = 'email' | '-email' | 'name' | '-name'
 
@@ -68,7 +69,7 @@ export function useAdminUsers() {
 
   function errorMessage(err: unknown, fallbackKey: string): string {
     if (err instanceof ApiClientError) {
-      return err.message
+      return localizeApiError(err, t).banner
     }
     return t(fallbackKey)
   }

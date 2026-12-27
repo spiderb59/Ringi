@@ -690,3 +690,12 @@
   1. Extracted `web/e2e/otp-parser.ts` (`extractOTP`, `extractOTPFromText`, `extractOTPFromHTML`) preferring decoded plain-text body, then stripped HTML (ignoring `<style>` blocks), then legacy `Snippet`.
   2. Updated `web/e2e/fixtures.ts` to fetch `GET /api/v1/message/<ID>` for each new Mailpit message and pass `detail.Text`, `detail.HTML`, and `msg.Snippet` to `extractOTP`.
   3. Added Vitest unit tests in `web/src/__tests__/e2e-otp-parser.spec.ts` covering the truncated `ja` snippet failure mode, full `ja`/`en` `P4` text bodies, HTML fallback ignoring `<style>` hex colors, and legacy snippet fallback.
+
+## 2026-12-27T11:59+09:00 — `P7`: Localized Error Messages in the UI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"run commit p7"* (`2026-12-27T11:55:53+09:00`).
+- **Action**:
+  1. Exported `ErrorReason` and added `readonly reason: ErrorReason | null` to `ApiClientError` (`web/src/api/client.ts`), parsed from `raw.error.reason`.
+  2. Added `web/src/i18n/errors.ts` with exhaustive `ERROR_REASON_KEYS: Record<ErrorReason, string>` (compile-time error if any backend reason is missing) and `localizeApiError(error, t)` returning `{ banner, fields }`. Handles `422` field interpolation (`{field}`, `{min}`, `{max}`), status fallbacks (`400`/`401`/`403`/`404`/`409`/`422`/`429`/`5xx`), network (`TypeError`), timeout (`AbortError`/`TimeoutError`), and unknown errors. Raw server `error.message` is never returned.
+  3. Added identical `fields.*` and `errors.*` key sets (all 38 reasons + statuses + network/timeout/unknown) to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  4. Replaced raw `err.message` in `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` with `localizeApiError(err, t).banner`, and replaced raw DOM/English fallback strings in `useWebAuthn.ts` with typed error kind codes.
+  5. Added `web/src/__tests__/error-localization.spec.ts` verifying every reason in `en` and `ja`, interpolation, unknown-reason status fallback (never leaking server text), and network/timeout mapping.

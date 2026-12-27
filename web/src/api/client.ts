@@ -7,6 +7,7 @@ export type AuthMethod = components['schemas']['AuthMethod']
 export type Locale = components['schemas']['Locale']
 export type DepartmentTier = components['schemas']['DepartmentTier']
 export type ErrorDetail = components['schemas']['ErrorDetail']
+export type ErrorReason = components['schemas']['ErrorReason']
 export type ErrorResponse = components['schemas']['ErrorResponse']
 
 export type LoginRequest = components['schemas']['LoginRequest']
@@ -96,6 +97,7 @@ export async function fetchSystemMeta(fetchImpl: typeof fetch = fetch): Promise<
 export class ApiClientError extends Error {
   readonly status: number
   readonly code: string
+  readonly reason: ErrorReason | null
   readonly details: readonly ErrorDetail[]
   readonly retryAfterSeconds: number | null
 
@@ -105,11 +107,13 @@ export class ApiClientError extends Error {
     message: string,
     details: readonly ErrorDetail[] = [],
     retryAfterSeconds: number | null = null,
+    reason: ErrorReason | null = null,
   ) {
     super(message)
     this.name = 'ApiClientError'
     this.status = status
     this.code = code
+    this.reason = reason
     this.details = details
     this.retryAfterSeconds = retryAfterSeconds
   }
@@ -148,6 +152,8 @@ function parseErrorPayload(
 ): ApiClientError {
   if (isRecord(raw) && isRecord(raw.error)) {
     const code = typeof raw.error.code === 'string' ? raw.error.code : `http_${status}`
+    const reason =
+      typeof raw.error.reason === 'string' ? (raw.error.reason as ErrorReason) : null
     const message =
       typeof raw.error.message === 'string' ? raw.error.message : `Request failed (${status})`
     const rawDetails = Array.isArray(raw.error.details) ? raw.error.details : []
@@ -167,7 +173,7 @@ function parseErrorPayload(
         details.push(detail)
       }
     }
-    return new ApiClientError(status, code, message, details, retryAfterSeconds)
+    return new ApiClientError(status, code, message, details, retryAfterSeconds, reason)
   }
   if (isRecord(raw) && typeof raw.detail === 'string') {
     const code = typeof raw.type === 'string' ? raw.type : `http_${status}`
