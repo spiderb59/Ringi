@@ -881,3 +881,8 @@
 ## 2026-12-27T15:49+09:00 — `U3-C7c`: Update Bilingual README Roadmap & Status (`unit/3-request-types-and-chains`)
 - **User Approval**: *"dont we need to updte main readme"* (`2026-12-27T15:48:48+09:00`).
 - **Action**: Updated `README.md` and `README.ja.md` roadmap checkboxes (`U3` marked complete) and Status section to reflect Unit 2 merged (PR #4) and Unit 3 ready for PR review/merge.
+
+## 2026-12-27T15:57+09:00 — `U4 Step 0` & `U4-C1`: Skills Audit + Workflow Lifecycle Schema (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Skills Audit**: Verified all governing skills for Unit 4 (`go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-security`, `go-testing`, `go-postgres-testing`) are already present in `.agents/skills/`; no manufactured `chore(skills)` commit required.
+- **Action**: Branched `unit/4-lifecycle-core` from merged `main` (`0df8d24`, PR #5); added `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances` with DB check enforcing `char_length(btrim(comment)) >= 10` on `returned`/`rejected` and `withdraw_reason >= 10` on `withdrawn`, `request_watchers`, `comments`; numbered `00007` because `00004`–`00006` exist on `main`) and `internal/store/queries/workflow.sql`; ran `make sqlc` (`vet` + `generate`).

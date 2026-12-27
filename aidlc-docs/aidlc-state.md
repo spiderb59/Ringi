@@ -2,8 +2,8 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 3 (`unit/3-request-types-and-chains`) Complete (`U3-C1`–`U3-C7`), Ready for PR Review/Merge**
-- **Active Branch**: `unit/3-request-types-and-chains`
+- **Current Phase**: **CONSTRUCTION — Unit 4 (`unit/4-lifecycle-core`, `U4-C1` complete)**
+- **Active Branch**: `unit/4-lifecycle-core`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
 
@@ -36,8 +36,8 @@
 - [x] **U1-QA — QA Foundation** (`unit/1-scaffold`, separate commit) — Added isolated `ringi-qa` stack (`compose.qa.yaml`, `.env.example` + `.env.qa.example`, `:8090` / PG `:5435` / Mailpit `:8026`+`:1026`), `00002_qa_foundation.sql` (`audit_events` with FK-free UUID snapshot columns + append-only trigger, `jobs`, `testdata_batches`, `testdata_records`), `internal/testgen` (`Clock`-injected journey engine + worker), `/api/openapi.yaml` + `/api/v1/meta.environment` + `/api/v1/admin/dev-tools/testdata/*`, CLI `app:generate-test-data`, backend-driven vermillion `QA ENVIRONMENT` banner + `(QA)` title suffix, `make qa-*`/`fe-*`/`test-*`, and Playwright smoke (`web/e2e/smoke.spec.ts`).
 - [x] **U2 — Mandatory 2FA (Mailpit OTP + Passkeys), Multi-Dept Users & Managed RBAC** (`unit/2-auth-2fa-users-rbac` — **COMPLETE**, Draft PR #4 ready for author review/merge)
 - [x] **U2.1 — Admin UX Foundation: Sidebar Shell, Pagination & Separate Pages** (`unit/2-auth-2fa-users-rbac`, merged in PR #4 at `3091444`)
-- [x] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — `U3-C1`–`U3-C7` complete, `55/55` OpenAPI operations, ready for PR review/merge)
-- [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — chunks `U4-C1`..`U4-C8`, `not fed`)
+- [x] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — merged in PR #5 at `0df8d24`)
+- [ ] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — `U4-C1` done, `U4-C2`..`U4-C8` next)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
 - [ ] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — chunks `U5-C1`..`U5-C7`, `not fed`)
 - [ ] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — chunks `U6-C1`..`U6-C9`, `not fed`)
