@@ -919,3 +919,7 @@
 - **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
 - **Skills Audit**: Verified governing skills (`design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `brand`, `go-vue-spa-integration`, `vue-components`) present in `.agents/skills/`.
 - **Action**: Branched `unit/5-core-screens` from merged `main` (`d235c06`, PR #6); added `web/src/utils/waitTime.ts` (JA/EN wait-time formatting, 72h stale flag, `sortOldestWaitingFirst`, `countTrimmedRunes`), `web/src/components/ui/{StatusBadge,DepartmentBadge}.vue` (non-colour glyph-paired badges using `tokens.css`), optional `workflowItems` section in `web/src/components/layout/AppSidebar.vue`, and symmetric `status` / `titles` / `app.navWorkflow*` keys in `web/src/i18n/{ja,en}.json`.
+
+## 2026-12-27T23:18+09:00 — `U5-C2`: DecisionModal & Wait-Time/Glyph/10-Rune Vitest Specs (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Action**: Added `web/src/components/ui/DecisionModal.vue` enforcing trimmed UTF-8 rune count (`>= 10`) on return/reject/withdraw with optional approve comments, symmetric `decisionModal` JA/EN i18n keys, and TDD Vitest specs in `web/src/__tests__/{wait-time,decision-modal}.spec.ts`.

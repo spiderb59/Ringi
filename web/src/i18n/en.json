@@ -439,6 +439,27 @@
     "active": "Pending",
     "cancelled": "Cancelled"
   },
+  "decisionModal": {
+    "approveTitle": "Approve request",
+    "approveConfirm": "Approve",
+    "approveLabel": "Comment (optional)",
+    "approvePlaceholder": "Optional approval note…",
+    "returnTitle": "Return for revision",
+    "returnConfirm": "Return request",
+    "returnLabel": "Reason for return",
+    "returnPlaceholder": "Explain what needs to be revised (min 10 characters)…",
+    "rejectTitle": "Reject request",
+    "rejectConfirm": "Reject request",
+    "rejectLabel": "Reason for rejection",
+    "rejectPlaceholder": "Provide a substantive reason for rejection (min 10 characters)…",
+    "withdrawTitle": "Withdraw request",
+    "withdrawConfirm": "Withdraw request",
+    "withdrawLabel": "Reason for withdrawal",
+    "withdrawPlaceholder": "Explain why you are withdrawing this request (min 10 characters)…",
+    "runeCountRequired": "{count} / {min} characters minimum",
+    "runeCountOptional": "{count} characters",
+    "minRunesError": "Please enter at least {min} characters."
+  },
   "titles": {
     "login": "Sign in",
     "twoFactor": "Two-factor verification",

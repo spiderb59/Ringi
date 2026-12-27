@@ -439,6 +439,27 @@
     "active": "承認待ち",
     "cancelled": "キャンセル"
   },
+  "decisionModal": {
+    "approveTitle": "申請を承認",
+    "approveConfirm": "承認する",
+    "approveLabel": "コメント（任意）",
+    "approvePlaceholder": "承認時のメモ（任意）…",
+    "returnTitle": "申請を差し戻し",
+    "returnConfirm": "差し戻す",
+    "returnLabel": "差し戻し理由",
+    "returnPlaceholder": "修正が必要な内容を具体的に入力してください（10文字以上）…",
+    "rejectTitle": "申請を却下",
+    "rejectConfirm": "却下する",
+    "rejectLabel": "却下理由",
+    "rejectPlaceholder": "却下の具体的な理由を入力してください（10文字以上）…",
+    "withdrawTitle": "申請を取り下げ",
+    "withdrawConfirm": "取り下げる",
+    "withdrawLabel": "取り下げ理由",
+    "withdrawPlaceholder": "取り下げる理由を入力してください（10文字以上）…",
+    "runeCountRequired": "{count} / {min} 文字以上",
+    "runeCountOptional": "{count} 文字",
+    "minRunesError": "{min}文字以上入力してください。"
+  },
   "titles": {
     "login": "サインイン",
     "twoFactor": "二要素認証",
