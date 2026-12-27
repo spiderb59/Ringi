@@ -255,7 +255,7 @@ INSERT INTO step_instances (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 )
-RETURNING id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at
+RETURNING id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at, acted_on_behalf_of_id, reminded_at
 `
 
 type CreateStepInstanceParams struct {
@@ -304,6 +304,8 @@ func (q *Queries) CreateStepInstance(ctx context.Context, arg CreateStepInstance
 		&i.DecidedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ActedOnBehalfOfID,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -413,7 +415,7 @@ func (q *Queries) GetRequestForUpdate(ctx context.Context, id pgtype.UUID) (Requ
 }
 
 const getStepInstanceForUpdate = `-- name: GetStepInstanceForUpdate :one
-SELECT id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at FROM step_instances
+SELECT id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at, acted_on_behalf_of_id, reminded_at FROM step_instances
 WHERE id = $1 AND request_id = $2
 FOR UPDATE
 `
@@ -443,6 +445,8 @@ func (q *Queries) GetStepInstanceForUpdate(ctx context.Context, arg GetStepInsta
 		&i.DecidedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ActedOnBehalfOfID,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -755,7 +759,7 @@ func (q *Queries) ListRequestWatchers(ctx context.Context, requestID pgtype.UUID
 }
 
 const listStepInstancesByRequest = `-- name: ListStepInstancesByRequest :many
-SELECT id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at FROM step_instances
+SELECT id, request_id, cycle, position, name_ja, name_en, target_kind, target_role, assignee_user_id, acted_by_user_id, status, comment, activated_at, decided_at, created_at, updated_at, acted_on_behalf_of_id, reminded_at FROM step_instances
 WHERE request_id = $1
 ORDER BY cycle ASC, position ASC
 `
@@ -786,6 +790,8 @@ func (q *Queries) ListStepInstancesByRequest(ctx context.Context, requestID pgty
 			&i.DecidedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ActedOnBehalfOfID,
+			&i.RemindedAt,
 		); err != nil {
 			return nil, err
 		}

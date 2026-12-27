@@ -354,6 +354,7 @@ func TestRateLimiter_RouteCoverage(t *testing.T) {
 			ActiveDepts: &stubActiveDeptLister{},
 			Catalog:     stubCatalogFlow{},
 			Workflow:    stubWorkflowFlow{},
+			Notify:      stubNotifyFlow{},
 		}),
 	})
 

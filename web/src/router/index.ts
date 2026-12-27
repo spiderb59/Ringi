@@ -27,6 +27,7 @@ import RequestsListView from '../views/RequestsListView.vue'
 import RequestComposeView from '../views/RequestComposeView.vue'
 import RequestDetailView from '../views/RequestDetailView.vue'
 import RequestPrintView from '../views/RequestPrintView.vue'
+import DelegationSettingsView from '../views/DelegationSettingsView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 function hasAnyPermission(
@@ -111,6 +112,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         name: 'requests-detail',
         component: RequestDetailView,
         meta: { titleKey: 'titles.requestDetail' },
+      },
+      {
+        path: '/account/delegations',
+        name: 'delegations',
+        component: DelegationSettingsView,
+        meta: { titleKey: 'titles.delegations' },
       },
       {
         path: '/account/security',

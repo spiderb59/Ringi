@@ -84,7 +84,7 @@ make test-e2e
 - [x] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data (`55/55` OpenAPI operations, `ADM-CAT-01`..`03` docs & screenshots).
 - [x] **U4** — Lifecycle core: submit → step engine → approve / reject / return / withdraw service, `Q1=B` direct-resume, watchers/CC, comments, decided-only `/print`, dept-chain IDOR (`404`), and `75/75` OpenAPI endpoint coverage (`-race`).
 - [x] **U5** — Main screens: pending-approvals dashboard, scoped request lists (My / Shared CC / Department), compose form with live chain preview, multi-cycle timeline & comments, decided A4 print view, Playwright E2E, and `USR-WF-01`..`05` docs & screenshots.
-- [ ] **U6** — Delegation （代理承認）, in-app notifications, and the scheduled stale-step reminder job.
+- [x] **U6** — Delegation （代理承認）, persistent notification drawer, and `testing/synctest`-verified 72h stale-step reminder worker (`83/83` OpenAPI operations).
 - [ ] **U7** — Audit trail: system-wide transition event coverage review and admin audit view.
 - [ ] **U8** — Design + i18n polish pass: design-token audit, UI/UX & accessibility review, full JA/EN coverage, empty / loading / error states, and waiting-time displays.
 - [ ] **U9** — Hardening: `go-security` authorisation audit across all handlers, `testcontainers` PostgreSQL integration tests, and end-to-end persona verification against demo seed data.
@@ -92,7 +92,7 @@ make test-e2e
 
 ## Status
 
-Status: Unit 5 (Main Workflow Screens) complete on `unit/5-core-screens` — ready for PR review/merge (Unit 4 merged in PR #6 at `d235c06`). Next: Unit 6 (Delegation, Persistent Notification Bar & Stale-Step Reminder Job).
+Status: Unit 6 (Delegation, Notifications & Stale-Step Reminders) complete on `unit/6-delegation-notifications-reminders` — ready for PR review/merge (Unit 5 merged in PR #7 at `0ef61f4`). Next: Unit 7 (Audit Explorer, Ops Dashboard & `/admin/docs`).
 
 ## Author
 

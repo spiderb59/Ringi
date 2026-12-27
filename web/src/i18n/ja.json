@@ -13,6 +13,7 @@
     "qaBannerNotice": "隔離された QA 環境に接続中 — データはテスト専用でリセット可能です",
     "bootLoading": "セッション状態を確認しています…",
     "navSecurity": "アカウント・セキュリティ",
+    "navDelegations": "代理承認設定",
     "navDepartments": "部署管理",
     "navUsers": "ユーザー管理",
     "navRoles": "ロール・権限",
@@ -535,6 +536,27 @@
     "toastWatcherRemoved": "参考共有者を削除しました。",
     "toastCommentAdded": "コメントを投稿しました。"
   },
+  "notifications": {
+    "title": "通知",
+    "empty": "通知はありません。",
+    "markRead": "既読にする",
+    "markAllRead": "すべて既読にする"
+  },
+  "delegations": {
+    "title": "代理承認設定",
+    "subtitle": "不在期間中の代理承認者を設定します。",
+    "delegateLabel": "代理承認者",
+    "selectPlaceholder": "担当者を選択…",
+    "startsAtLabel": "開始日時",
+    "endsAtLabel": "終了日時",
+    "reasonLabel": "理由",
+    "createBtn": "代理承認を登録",
+    "revokeBtn": "取り消す",
+    "revoked": "取消済み",
+    "empty": "登録された代理承認はありません。",
+    "toastCreated": "代理承認を登録しました。",
+    "toastRevoked": "代理承認を取り消しました。"
+  },
   "titles": {
     "login": "サインイン",
     "twoFactor": "二要素認証",
@@ -556,6 +578,7 @@
     "requestCompose": "新規申請",
     "requestDetail": "申請詳細",
     "requestPrint": "稟議書印刷",
+    "delegations": "代理承認設定",
     "notFound": "ページが見つかりません"
   },
   "errors": {

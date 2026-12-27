@@ -346,6 +346,9 @@ func TestOpenAPIEndpointChecklistAndQAWorkflow(t *testing.T) {
 	// 6. Exercise all 19 workflow lifecycle, queue, watcher, comment, print, race & IDOR operations.
 	exerciseWorkflowChecklist(t, stack, doc, markCovered, adminCookies[0], adminCSRF)
 
+	// 7. Exercise all 8 delegation and notification operations against real Postgres.
+	exerciseNotifyChecklist(t, stack, doc, markCovered)
+
 	totalOps := countOpenAPIOperations(doc)
 	t.Logf("OpenAPI checklist coverage: %d/%d operations covered", len(coveredOps), totalOps)
 

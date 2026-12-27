@@ -77,3 +77,8 @@ stateDiagram-v2
 - **Visibility (`404` IDOR masking)**: Drafts are applicant-only. Submitted requests are visible only to the applicant, assigned step approvers (even cross-department), active watchers/CC, higher-tier leaders inside the applicant's department, and read-all auditors. All other probes return `404 Not Found`.
 - **Concurrency safety**: Step transitions run inside PostgreSQL transactions using `SELECT ... FOR UPDATE` and `:execrows` guards; concurrent double-approvals return `409 Conflict` with exactly one winner.
 - **Audit atomicity**: Every transition records an `audit_events` row inside the same transaction.
+
+## 6. Delegation & Stale-Step Reminder Worker (`U6`)
+
+- **Delegation window semantics**: Active strictly during `[starts_at, ends_at)` when `revoked_at IS NULL`. Proxy self-approval (`delegate == applicant`) is forbidden (`403`), and expired/revoked grants mask as `404`.
+- **Reminder worker**: `notify.ReminderWorker` runs inside `cmd/ringi/serve.go`, sweeps active steps waiting `>= 72h` with `reminded_at IS NULL` idempotently inside PostgreSQL transactions, creates bilingual `notifications` + `audit_events` rows, and drains cleanly on `ctx.Done()`. Verified deterministically with `testing/synctest`.

@@ -104,6 +104,13 @@ const accountItems = computed<SidebarNavItem[]>(() => [
     testId: 'nav-account-security',
     active: route.path.startsWith('/account/security'),
   },
+  {
+    id: 'account-delegations',
+    label: t('app.navDelegations'),
+    href: '/account/delegations',
+    testId: 'nav-delegations',
+    active: route.path.startsWith('/account/delegations'),
+  },
 ])
 
 const adminItems = computed<SidebarNavItem[]>(() => {

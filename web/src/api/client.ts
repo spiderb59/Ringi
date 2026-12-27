@@ -75,6 +75,11 @@ export type PendingRequestItem = components['schemas']['PendingRequestItem']
 export type RequestDetail = components['schemas']['RequestDetail']
 export type RequestListResponse = components['schemas']['RequestListResponse']
 export type PendingRequestListResponse = components['schemas']['PendingRequestListResponse']
+export type DelegationItem = components['schemas']['DelegationItem']
+export type DelegationListResponse = components['schemas']['DelegationListResponse']
+export type NotificationItem = components['schemas']['NotificationItem']
+export type NotificationListResponse = components['schemas']['NotificationListResponse']
+export type UnreadCountResponse = components['schemas']['UnreadCountResponse']
 
 export interface WorkflowListFilter {
   status?: RequestStatus
@@ -727,6 +732,49 @@ export function createApiClient(options: ApiClientOptions = {}) {
         `/api/v1/requests/${encodeURIComponent(requestId)}/comments`,
         { body },
       )
+    },
+    listDelegations(
+      filter: { limit?: number; offset?: number } = {},
+    ): Promise<DelegationListResponse> {
+      const qs = new URLSearchParams()
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<DelegationListResponse>('GET', `/api/v1/delegations${suffix}`)
+    },
+    createDelegation(payload: {
+      principal_id?: string
+      delegate_id: string
+      starts_at: string
+      ends_at: string
+      reason?: string
+    }): Promise<DelegationItem> {
+      return requestJson<DelegationItem>('POST', '/api/v1/delegations', payload)
+    },
+    revokeDelegation(delegationId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/delegations/${encodeURIComponent(delegationId)}`)
+    },
+    listNotifications(
+      filter: { unread_only?: boolean; limit?: number; offset?: number } = {},
+    ): Promise<NotificationListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.unread_only) qs.set('unread_only', 'true')
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<NotificationListResponse>('GET', `/api/v1/notifications${suffix}`)
+    },
+    getUnreadNotificationCount(): Promise<UnreadCountResponse> {
+      return requestJson<UnreadCountResponse>('GET', '/api/v1/notifications/unread-count')
+    },
+    markNotificationRead(notificationId: string): Promise<void> {
+      return requestJson<void>(
+        'PUT',
+        `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+      )
+    },
+    markAllNotificationsRead(): Promise<UnreadCountResponse> {
+      return requestJson<UnreadCountResponse>('PUT', '/api/v1/notifications/read-all')
     },
   }
 }

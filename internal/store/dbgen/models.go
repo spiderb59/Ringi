@@ -55,6 +55,19 @@ type Comment struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Delegation struct {
+	ID          pgtype.UUID
+	PrincipalID pgtype.UUID
+	DelegateID  pgtype.UUID
+	StartsAt    pgtype.Timestamptz
+	EndsAt      pgtype.Timestamptz
+	Reason      string
+	RevokedAt   pgtype.Timestamptz
+	CreatedBy   pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type Department struct {
 	ID                      pgtype.UUID
 	Code                    string
@@ -79,6 +92,19 @@ type Job struct {
 	CompletedAt pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type Notification struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	EventType string
+	RequestID pgtype.UUID
+	TitleJa   string
+	TitleEn   string
+	BodyJa    string
+	BodyEn    string
+	ReadAt    pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
 }
 
 type Permission struct {
@@ -163,22 +189,24 @@ type Session struct {
 }
 
 type StepInstance struct {
-	ID             pgtype.UUID
-	RequestID      pgtype.UUID
-	Cycle          int32
-	Position       int32
-	NameJa         string
-	NameEn         string
-	TargetKind     string
-	TargetRole     pgtype.Text
-	AssigneeUserID pgtype.UUID
-	ActedByUserID  pgtype.UUID
-	Status         string
-	Comment        pgtype.Text
-	ActivatedAt    pgtype.Timestamptz
-	DecidedAt      pgtype.Timestamptz
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
+	ID                pgtype.UUID
+	RequestID         pgtype.UUID
+	Cycle             int32
+	Position          int32
+	NameJa            string
+	NameEn            string
+	TargetKind        string
+	TargetRole        pgtype.Text
+	AssigneeUserID    pgtype.UUID
+	ActedByUserID     pgtype.UUID
+	Status            string
+	Comment           pgtype.Text
+	ActivatedAt       pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	ActedOnBehalfOfID pgtype.UUID
+	RemindedAt        pgtype.Timestamptz
 }
 
 type SystemMetum struct {

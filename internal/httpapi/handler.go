@@ -46,6 +46,9 @@ type Handler struct {
 
 	// Workflow lifecycle orchestration flows (satisfied by *store.WorkflowStore).
 	Workflow WorkflowFlow
+
+	// Delegation and notification flows (satisfied by *store.NotifyStore).
+	Notify NotifyFlow
 }
 
 // HandlerDeps carries consumer-sized dependencies (1-3 methods per field) for constructing a Handler.
@@ -86,6 +89,9 @@ type HandlerDeps struct {
 
 	// Workflow lifecycle orchestration flows (satisfied by *store.WorkflowStore).
 	Workflow WorkflowFlow
+
+	// Delegation and notification flows (satisfied by *store.NotifyStore).
+	Notify NotifyFlow
 }
 
 // Validate reports an error naming every nil dependency field on HandlerDeps (including
@@ -125,6 +131,7 @@ func (d HandlerDeps) Validate() error {
 	check("TierLabels", d.TierLabels)
 	check("Catalog", d.Catalog)
 	check("Workflow", d.Workflow)
+	check("Notify", d.Notify)
 
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required handler dependencies: %s", strings.Join(missing, ", "))
@@ -173,5 +180,6 @@ func NewHandler(deps HandlerDeps) *Handler {
 		TierLabels:     deps.TierLabels,
 		Catalog:        deps.Catalog,
 		Workflow:       deps.Workflow,
+		Notify:         deps.Notify,
 	}
 }

@@ -147,6 +147,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		t.Fatalf("catalog.NewService: %v", err)
 	}
 	workflowStore := store.NewWorkflowStore(pool, catalogStore)
+	notifyStore := store.NewNotifyStore(pool)
 
 	reg := testgen.NewRegistry()
 	eng := testgen.NewEngine(reg, clock.Now)
@@ -187,6 +188,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		TierLabels:     orgStore,
 		Catalog:        catalogSvc,
 		Workflow:       workflowStore,
+		Notify:         notifyStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		t.Fatalf("handlerDeps.Validate(): %v", err)
