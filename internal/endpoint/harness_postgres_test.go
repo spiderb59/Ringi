@@ -146,6 +146,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 	if err != nil {
 		t.Fatalf("catalog.NewService: %v", err)
 	}
+	workflowStore := store.NewWorkflowStore(pool, catalogStore)
 
 	reg := testgen.NewRegistry()
 	eng := testgen.NewEngine(reg, clock.Now)
@@ -185,6 +186,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		AdminRoleWrite: orgStore,
 		TierLabels:     orgStore,
 		Catalog:        catalogSvc,
+		Workflow:       workflowStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		t.Fatalf("handlerDeps.Validate(): %v", err)

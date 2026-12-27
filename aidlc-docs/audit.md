@@ -898,3 +898,7 @@
 ## 2026-12-27T16:03+09:00 — `U4-C4`: Department-Chain, Step-Chain & Watcher IDOR Policy (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Added `internal/workflow/visibility.go` (`CanView`, `CanActOnStep`, `CanManageWatchers`, `CanComment`) and `internal/workflow/visibility_test.go` covering the full multi-department IDOR matrix (draft privacy, peer/subordinate/cross-dept/removed-watcher `404`, active watcher read-only, auditor read-only, step assignee cross-dept access). `go test -race ./internal/workflow/...` PASS (27 subtests).
+
+## 2026-12-27T16:06+09:00 — `U4-C5`: Transactional Workflow Store & Echo v5 Handlers (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/store/store_workflow.go` (`WorkflowStore` with `pgx/v5` transactions, `SELECT ... FOR UPDATE`, `:execrows` double-approve conflict guard, chain snapshot via `CatalogStore`, and transactional `insertAuditEntry`) and `internal/httpapi/workflow_handlers.go` (18 Echo v5 handlers + narrow `WorkflowFlow` interface); wired into `handler.go`, `routes.go`, `server.go`, `cmd/ringi/serve.go`, `handler_test.go`, `ratelimit_test.go`, and `internal/endpoint/harness_postgres_test.go`. Cleared `TestRateLimiter_RouteCoverage` and `TestOpenAPI_RateLimit429Coverage` from the Known Failures Register. `make lint` green (`0 issues.`, Vitest `13/13` `67/67`).

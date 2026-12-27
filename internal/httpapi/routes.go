@@ -7,6 +7,7 @@ import (
 
 	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/workflow"
 )
 
 func (h *Handler) hasAuthRoutes() bool {
@@ -40,6 +41,10 @@ func (h *Handler) hasOrgRoutes() bool {
 
 func (h *Handler) hasCatalogRoutes() bool {
 	return h.Catalog != nil
+}
+
+func (h *Handler) hasWorkflowRoutes() bool {
+	return h.Workflow != nil
 }
 
 func registerAuthRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
@@ -127,4 +132,36 @@ func registerCatalogRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard e
 	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodDelete, "/:typeId", RateLimitTierMutation, h.deleteRequestType)
 	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodGet, "/:typeId/steps", RateLimitTierRead, h.getRequestTypeSteps)
 	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodPut, "/:typeId/steps", RateLimitTierMutation, h.replaceRequestTypeSteps)
+}
+
+func registerWorkflowRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
+	stepsAct := requirePermissionMiddleware(workflow.PermStepsActAssigned)
+	readOwn := requirePermissionMiddleware(workflow.PermRequestsReadOwn)
+	createReq := requirePermissionMiddleware(workflow.PermRequestsCreate)
+	readDept := requirePermissionMiddleware(workflow.PermRequestsReadDeptSubordinates)
+
+	// Pending dashboard (§4.1).
+	rl.route(v1, "/api/v1", http.MethodGet, "/dashboard/pending", RateLimitTierRead, h.listPendingDashboard, sessionGuard, stepsAct)
+
+	// Requests & lifecycle (§4.1–§4.4).
+	reqs := v1.Group("/requests", sessionGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "", RateLimitTierRead, h.listMyRequests, readOwn)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "", RateLimitTierMutation, h.createRequestDraft, csrfGuard, createReq)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/watched", RateLimitTierRead, h.listWatchedRequests)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/department", RateLimitTierRead, h.listDepartmentRequests, readDept)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/:requestId", RateLimitTierRead, h.getRequestDetail)
+	rl.route(reqs, "/api/v1/requests", http.MethodPut, "/:requestId", RateLimitTierMutation, h.updateRequestDraft, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodDelete, "/:requestId", RateLimitTierMutation, h.deleteRequestDraft, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/submit", RateLimitTierMutation, h.submitRequest, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/resubmit", RateLimitTierMutation, h.resubmitRequest, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/withdraw", RateLimitTierMutation, h.withdrawRequest, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/:requestId/print", RateLimitTierRead, h.getRequestPrint)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/steps/:stepId/approve", RateLimitTierMutation, h.approveRequestStep, csrfGuard, stepsAct)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/steps/:stepId/return", RateLimitTierMutation, h.returnRequestStep, csrfGuard, stepsAct)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/steps/:stepId/reject", RateLimitTierMutation, h.rejectRequestStep, csrfGuard, stepsAct)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/:requestId/watchers", RateLimitTierRead, h.listRequestWatchers)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/watchers", RateLimitTierMutation, h.addRequestWatcher, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodDelete, "/:requestId/watchers/:userId", RateLimitTierMutation, h.removeRequestWatcher, csrfGuard)
+	rl.route(reqs, "/api/v1/requests", http.MethodGet, "/:requestId/comments", RateLimitTierRead, h.listRequestComments)
+	rl.route(reqs, "/api/v1/requests", http.MethodPost, "/:requestId/comments", RateLimitTierMutation, h.createRequestComment, csrfGuard)
 }

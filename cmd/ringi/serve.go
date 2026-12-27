@@ -93,6 +93,7 @@ func runServe(cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("init catalog service: %w", err)
 	}
+	workflowStore := store.NewWorkflowStore(pool, catalogStore)
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -139,6 +140,7 @@ func runServe(cfg config.Config) error {
 		AdminRoleWrite: orgStore,
 		TierLabels:     orgStore,
 		Catalog:        catalogSvc,
+		Workflow:       workflowStore,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		return fmt.Errorf("validate handler deps: %w", err)

@@ -11,27 +11,27 @@ import (
 
 // Permission codes enforced by the workflow domain.
 const (
-	PermRequestsCreate                = "requests:create"
-	PermRequestsReadOwn               = "requests:read_own"
-	PermRequestsReadDeptSubordinates  = "requests:read_department_subordinates"
-	PermRequestsReadAllSubmitted      = "requests:read_all_submitted"
-	PermStepsActAssigned              = "steps:act_assigned"
-	DefaultListLimit                  = 20
-	MaxListLimit                      = 100
-	EventTypeDraftCreated             = "request.draft_created"
-	EventTypeDraftUpdated             = "request.draft_updated"
-	EventTypeDraftDeleted             = "request.draft_deleted"
-	EventTypeSubmitted                = "request.submitted"
-	EventTypeResubmitted              = "request.resubmitted"
-	EventTypeWithdrawn                = "request.withdrawn"
-	EventTypeStepApproved             = "step.approved"
-	EventTypeStepReturned             = "step.returned"
-	EventTypeStepRejected             = "step.rejected"
-	EventTypeRequestApproved          = "request.approved"
-	EventTypeRequestRejected          = "request.rejected"
-	EventTypeWatcherAdded             = "watcher.added"
-	EventTypeWatcherRemoved           = "watcher.removed"
-	EventTypeCommentCreated           = "comment.created"
+	PermRequestsCreate               = "requests:create"
+	PermRequestsReadOwn              = "requests:read_own"
+	PermRequestsReadDeptSubordinates = "requests:read_department_subordinates"
+	PermRequestsReadAllSubmitted     = "requests:read_all_submitted"
+	PermStepsActAssigned             = "steps:act_assigned"
+	DefaultListLimit                 = 20
+	MaxListLimit                     = 100
+	EventTypeDraftCreated            = "request.draft_created"
+	EventTypeDraftUpdated            = "request.draft_updated"
+	EventTypeDraftDeleted            = "request.draft_deleted"
+	EventTypeSubmitted               = "request.submitted"
+	EventTypeResubmitted             = "request.resubmitted"
+	EventTypeWithdrawn               = "request.withdrawn"
+	EventTypeStepApproved            = "step.approved"
+	EventTypeStepReturned            = "step.returned"
+	EventTypeStepRejected            = "step.rejected"
+	EventTypeRequestApproved         = "request.approved"
+	EventTypeRequestRejected         = "request.rejected"
+	EventTypeWatcherAdded            = "watcher.added"
+	EventTypeWatcherRemoved          = "watcher.removed"
+	EventTypeCommentCreated          = "comment.created"
 )
 
 // RequestStatus represents the lifecycle state of a Ringi request.
