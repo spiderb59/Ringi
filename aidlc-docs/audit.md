@@ -709,3 +709,12 @@
   4. Added `web/src/composables/useLocalized.ts` (`pick` / `pickLocalized`) and `web/src/composables/useFormatters.ts` (`dateTime`), wired into `AccountSecurityView.vue`.
   5. Added `web/src/constants/limits.ts` (`PAGE_SIZE_OPTIONS`, `DEFAULT_PAGE_SIZE`, `TIER_LABEL_MAX_LENGTH`, `OTP_CODE_LENGTH`, `PASSKEY_LABEL_MAX_LENGTH`, `SEARCH_DEBOUNCE_MS`) and wired `PAGE_SIZE_OPTIONS` into `PaginationBar.vue`.
   6. Added `web/src/__tests__/locale-and-docs.spec.ts` covering resolution order, `ringi.locale` storage, `pickLocalized` empty-English fallback, and OpenAPI `maxLength`/limit drift.
+
+## 2026-12-27T12:30+09:00 — `P9`: Preserve Deep Links, Explain Denied Access & Role-Aware Landing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"continue"* (`2026-12-27T12:27:42+09:00`).
+- **Action**:
+  1. Added `web/src/router/navigation.ts` exporting `sanitizeRedirect` (rejecting `//`, `\`, schemes, control chars, `/login`, `/login/2fa`), `landingRoute` (first allowed admin section `departments` → `users` → `roles`, else `account-security`), `loginRedirectLocation` (exported for `B4`), and `postLoginLocation`.
+  2. Updated `web/src/router/index.ts` guards: anonymous users preserve deep links via `loginRedirectLocation(to)`; pre-auth preserves `redirect`; authenticated users on `/login`/`/login/2fa` resolve via `postLoginLocation`; `/` uses `landingRoute`; missing permission emits localized `errors.accessDenied` toast and redirects to `landingRoute`.
+  3. Updated `web/src/views/LoginView.vue` and `web/src/views/TwoFactorView.vue` to preserve `redirect` across login/2FA and back-to-login, and navigate via `postLoginLocation` on OTP/passkey success.
+  4. Added identical `errors.accessDenied` keys to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  5. Added `web/src/__tests__/navigation-flow.spec.ts` covering open-redirect rejection, role-aware landing, deep-link round-trip across auth phases, and denied-access toast.

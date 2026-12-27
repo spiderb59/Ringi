@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { postLoginLocation, sanitizeRedirect } from '../router/navigation'
 import { ApiClientError, type AuthMethod } from '../api/client'
 import { focusElement, useInitialFocus } from '../composables/useFocusManagement'
 import { useRetryCooldown } from '../composables/useRetryCooldown'
@@ -10,6 +11,7 @@ import { useAuthStore } from '../stores/auth'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const cooldown = useRetryCooldown()
 
@@ -65,7 +67,7 @@ async function handleVerifyOtp(): Promise<void> {
   try {
     await auth.completeEmailOtp(trimmed)
     otpCode.value = ''
-    await router.push({ name: 'account-security' })
+    await router.push(postLoginLocation(route.query.redirect, auth.user))
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 429) {
       if (err.retryAfterSeconds !== null) {
@@ -123,7 +125,7 @@ async function handlePasskeyVerify(): Promise<void> {
   verifyingPasskey.value = true
   try {
     await auth.completePasskeyLogin()
-    await router.push({ name: 'account-security' })
+    await router.push(postLoginLocation(route.query.redirect, auth.user))
   } catch (err) {
     if (auth.phase === 'anonymous') {
       await router.push({ name: 'login' })
@@ -144,7 +146,8 @@ async function handlePasskeyVerify(): Promise<void> {
 
 async function handleBackToLogin(): Promise<void> {
   auth.cancelPreAuth()
-  await router.push({ name: 'login' })
+  const safeRedirect = sanitizeRedirect(route.query.redirect)
+  await router.push(safeRedirect ? { name: 'login', query: { redirect: safeRedirect } } : { name: 'login' })
 }
 </script>
 

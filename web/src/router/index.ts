@@ -1,6 +1,14 @@
 import { ref } from 'vue'
 import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useToast } from '../composables/useToast'
+import { i18n } from '../i18n'
+import {
+  landingRoute,
+  loginRedirectLocation,
+  postLoginLocation,
+  sanitizeRedirect,
+} from './navigation'
 import LoginView from '../views/LoginView.vue'
 import TwoFactorView from '../views/TwoFactorView.vue'
 import AccountSecurityView from '../views/AccountSecurityView.vue'
@@ -130,26 +138,34 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
 
     if (auth.phase === 'anonymous') {
       if (to.name !== 'login') {
-        return { name: 'login' }
+        return loginRedirectLocation(to)
       }
       return true
     }
 
     if (auth.phase === 'preauth') {
       if (to.name !== 'two-factor') {
-        return { name: 'two-factor' }
+        const safe = sanitizeRedirect(to.query.redirect) ?? sanitizeRedirect(to.fullPath)
+        return safe && safe !== '/'
+          ? { name: 'two-factor', query: { redirect: safe } }
+          : { name: 'two-factor' }
       }
       return true
     }
 
     // phase === 'authenticated': authenticated users never see login or 2FA screens.
     if (to.name === 'login' || to.name === 'two-factor') {
-      return { name: 'account-security' }
+      return postLoginLocation(to.query.redirect, auth.user)
+    }
+
+    if (to.name === 'root') {
+      return landingRoute(auth.user)
     }
 
     const required = to.meta.permissions as readonly string[] | undefined
     if (required && !hasAnyPermission(auth.user?.permissions, required)) {
-      return { name: 'account-security' }
+      useToast().showError(i18n.global.t('errors.accessDenied'))
+      return landingRoute(auth.user)
     }
     return true
   })

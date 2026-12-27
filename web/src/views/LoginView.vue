@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiClientError } from '../api/client'
 import { focusElement, useInitialFocus } from '../composables/useFocusManagement'
 import { useRetryCooldown } from '../composables/useRetryCooldown'
+import { sanitizeRedirect } from '../router/navigation'
 import { useAuthStore } from '../stores/auth'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const cooldown = useRetryCooldown()
@@ -36,7 +38,10 @@ async function handleSubmit(): Promise<void> {
   try {
     await auth.startLogin(trimmedEmail, password.value)
     password.value = ''
-    await router.push({ name: 'two-factor' })
+    const safeRedirect = sanitizeRedirect(route.query.redirect)
+    await router.push(
+      safeRedirect ? { name: 'two-factor', query: { redirect: safeRedirect } } : { name: 'two-factor' },
+    )
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 429) {
       if (err.retryAfterSeconds !== null) {
