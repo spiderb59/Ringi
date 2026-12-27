@@ -55,6 +55,9 @@ Secrets are marked with 🔒. Never commit real values for secret variables.
 | Variable | Type | Default | Required (dev / qa / prod) | Used By | Description |
 |---|---|---|---|---|---|
 | `SMTP_ADDR` | `host:port` | `localhost:1025` (`dev`/`qa` only) | No / No / **Yes** | `internal/config`, `internal/mail` | SMTP server address (`port 1..65535`). Compose stacks set `mailpit:1025`. |
+| `SMTP_TLS_MODE` | `none` / `starttls` / `implicit` | `none` (`dev`/`qa`), `starttls` (`prod`) | No / No / **Yes** (`starttls` or `implicit`) | `internal/config`, `internal/mail` | Transport encryption mode (TLS 1.2+). Production rejects `none`. |
+| `SMTP_USERNAME` | string | empty | No / No / **Yes** | `internal/config`, `internal/mail` | SMTP `AUTH PLAIN` username (transmitted only over TLS). |
+| `SMTP_PASSWORD` 🔒 | string | empty | No / No / **Yes** | `internal/config`, `internal/mail` | SMTP `AUTH PLAIN` password (redacted in logs, transmitted only over TLS). |
 | `MAIL_FROM` | email address | `noreply@ringi.local` (`dev`/`qa` only) | No / No / **Yes** | `internal/config`, `internal/mail` | Envelope sender address (RFC 5322, no CR/LF). |
 | `MAIL_FROM_NAME` | string | `PRODUCT_NAME` | No / No / No | `internal/config`, `internal/mail` | Display name used in the `From` header (no CR/LF). |
 

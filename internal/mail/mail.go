@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -51,27 +52,91 @@ type Sender interface {
 	Send(ctx context.Context, msg Message) error
 }
 
-// SMTPSender serializes MIME messages and delivers them over plain SMTP (TLS/auth added in A7).
+// TLSMode controls transport encryption for SMTPSender.
+type TLSMode string
+
+const (
+	// TLSModeNone uses plain SMTP (permitted only for local dev/qa Mailpit).
+	TLSModeNone TLSMode = "none"
+	// TLSModeStartTLS upgrades a plain SMTP connection via mandatory STARTTLS (TLS 1.2+).
+	TLSModeStartTLS TLSMode = "starttls"
+	// TLSModeImplicit dials directly over TLS 1.2+.
+	TLSModeImplicit TLSMode = "implicit"
+
+	// DefaultSMTPTimeout bounds the total duration of a single SMTP delivery.
+	DefaultSMTPTimeout = 10 * time.Second
+	// DefaultSMTPMaxConcurrent bounds parallel outbound SMTP connections.
+	DefaultSMTPMaxConcurrent = 8
+)
+
+// SMTPOptions configures SMTPSender transport, TLS, auth, deadline, and concurrency.
+type SMTPOptions struct {
+	Addr          string
+	From          string
+	FromName      string
+	Username      string
+	Password      string
+	TLSMode       TLSMode
+	Timeout       time.Duration
+	MaxConcurrent int
+	TLSConfig     *tls.Config
+}
+
+// SMTPSender serializes MIME messages and delivers them over SMTP with optional TLS 1.2+ and auth.
 type SMTPSender struct {
-	addr     string
-	from     string
-	fromName string
-	now      func() time.Time
+	addr      string
+	from      string
+	fromName  string
+	username  string
+	password  string
+	tlsMode   TLSMode
+	timeout   time.Duration
+	tlsConfig *tls.Config
+	sem       chan struct{}
+	now       func() time.Time
 }
 
 var _ Sender = (*SMTPSender)(nil)
 
-// NewSMTPSender constructs an SMTPSender targeting addr with sender identity from/fromName.
+// NewSMTPSender constructs an SMTPSender with default plain-SMTP settings (dev/qa Mailpit).
 func NewSMTPSender(addr, from, fromName string) *SMTPSender {
+	return NewSMTPSenderWithOptions(SMTPOptions{
+		Addr:     addr,
+		From:     from,
+		FromName: fromName,
+		TLSMode:  TLSModeNone,
+	})
+}
+
+// NewSMTPSenderWithOptions constructs an SMTPSender with explicit TLS, auth, timeout, and semaphore bounds.
+func NewSMTPSenderWithOptions(opts SMTPOptions) *SMTPSender {
+	mode := opts.TLSMode
+	if mode == "" {
+		mode = TLSModeNone
+	}
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = DefaultSMTPTimeout
+	}
+	maxConc := opts.MaxConcurrent
+	if maxConc <= 0 {
+		maxConc = DefaultSMTPMaxConcurrent
+	}
 	return &SMTPSender{
-		addr:     strings.TrimSpace(addr),
-		from:     strings.TrimSpace(from),
-		fromName: strings.TrimSpace(fromName),
-		now:      time.Now,
+		addr:      strings.TrimSpace(opts.Addr),
+		from:      strings.TrimSpace(opts.From),
+		fromName:  strings.TrimSpace(opts.FromName),
+		username:  strings.TrimSpace(opts.Username),
+		password:  opts.Password,
+		tlsMode:   mode,
+		timeout:   timeout,
+		tlsConfig: opts.TLSConfig,
+		sem:       make(chan struct{}, maxConc),
+		now:       time.Now,
 	}
 }
 
-// Send validates msg, serializes it as RFC 5322 MIME, and dispatches it via plain SMTP.
+// Send validates msg, enforces timeout and concurrency bounds, serializes MIME, and dispatches via SMTP.
 func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 	if err := msg.Validate(); err != nil {
 		return err
@@ -80,6 +145,17 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 		return errors.New("sender header must not contain CR or LF")
 	}
 	to := strings.TrimSpace(msg.To)
+
+	sendCtx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	// Acquire bounded concurrency slot while honoring deadline/cancellation.
+	select {
+	case s.sem <- struct{}{}:
+		defer func() { <-s.sem }()
+	case <-sendCtx.Done():
+		return fmt.Errorf("wait smtp slot: %w", sendCtx.Err())
+	}
 
 	payload, err := s.serializeMessage(msg, to)
 	if err != nil {
@@ -91,12 +167,19 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 		host = s.addr
 	}
 
+	tlsCfg := s.buildTLSConfig(host)
 	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", s.addr)
+	var conn net.Conn
+	if s.tlsMode == TLSModeImplicit {
+		td := tls.Dialer{NetDialer: &dialer, Config: tlsCfg}
+		conn, err = td.DialContext(sendCtx, "tcp", s.addr)
+	} else {
+		conn, err = dialer.DialContext(sendCtx, "tcp", s.addr)
+	}
 	if err != nil {
 		return fmt.Errorf("dial smtp %s: %w", s.addr, err)
 	}
-	if deadline, ok := ctx.Deadline(); ok {
+	if deadline, ok := sendCtx.Deadline(); ok {
 		// Best-effort socket deadline propagation; client commands below still report I/O errors.
 		_ = conn.SetDeadline(deadline)
 	}
@@ -111,6 +194,25 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 		// Best-effort SMTP connection close after command completion.
 		_ = client.Close()
 	}()
+
+	isTLS := s.tlsMode == TLSModeImplicit
+	if s.tlsMode == TLSModeStartTLS {
+		ok, _ := client.Extension("STARTTLS")
+		if !ok {
+			return errors.New("smtp server does not advertise required STARTTLS")
+		}
+		if err := client.StartTLS(tlsCfg); err != nil {
+			return fmt.Errorf("smtp starttls: %w", err)
+		}
+		isTLS = true
+	}
+
+	// Credentials are transmitted only over an encrypted TLS session.
+	if isTLS && s.username != "" {
+		if err := client.Auth(smtp.PlainAuth("", s.username, s.password, host)); err != nil {
+			return fmt.Errorf("smtp auth: %w", err)
+		}
+	}
 
 	if err := client.Mail(s.from); err != nil {
 		return fmt.Errorf("smtp mail from: %w", err)
@@ -134,6 +236,22 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 	// Best-effort SMTP QUIT after DATA acceptance (250 OK already received).
 	_ = client.Quit()
 	return nil
+}
+
+func (s *SMTPSender) buildTLSConfig(host string) *tls.Config {
+	var cfg *tls.Config
+	if s.tlsConfig != nil {
+		cfg = s.tlsConfig.Clone()
+	} else {
+		cfg = &tls.Config{}
+	}
+	if cfg.ServerName == "" {
+		cfg.ServerName = host
+	}
+	if cfg.MinVersion < tls.VersionTLS12 {
+		cfg.MinVersion = tls.VersionTLS12
+	}
+	return cfg
 }
 
 func (s *SMTPSender) serializeMessage(msg Message, to string) ([]byte, error) {

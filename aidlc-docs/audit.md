@@ -718,3 +718,12 @@
   3. Updated `web/src/views/LoginView.vue` and `web/src/views/TwoFactorView.vue` to preserve `redirect` across login/2FA and back-to-login, and navigate via `postLoginLocation` on OTP/passkey success.
   4. Added identical `errors.accessDenied` keys to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
   5. Added `web/src/__tests__/navigation-flow.spec.ts` covering open-redirect rejection, role-aware landing, deep-link round-trip across auth phases, and denied-access toast.
+
+## 2026-12-27T12:34+09:00 — `A7`: SMTP TLS 1.2+, Auth, Total Deadline & Concurrency Semaphore (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A7."* (`2026-12-27T12:31:05+09:00`). MIME serialization was already completed in `P4` (`d9c6acc`).
+- **Action**:
+  1. Extended `config.MailConfig` (`internal/config/config.go`) with `SMTP_USERNAME`, `SMTP_PASSWORD` (`Secret`, redacted in logs), and `SMTP_TLS_MODE` (`none` default in `dev`/`qa` for Mailpit, `starttls` default in `production`; production rejects `none` and requires credentials). Updated `internal/config/config_test.go`.
+  2. Extended `mail.SMTPSender` (`internal/mail/mail.go`) with `TLSMode` (`none`/`starttls`/`implicit`), `SMTPOptions`, `NewSMTPSenderWithOptions`, TLS 1.2+ `ServerName` enforcement (`starttls` refuses servers without `STARTTLS`; `implicit` dials over TLS), `PlainAuth` strictly over TLS, `10s` default total deadline (`context.WithTimeout` + `conn.SetDeadline`), and bounded concurrency semaphore (default `8`).
+  3. Wired `cfg.Mail.Username`, `cfg.Mail.Password`, and `cfg.Mail.TLSMode` into `cmd/ringi/mailer.go`.
+  4. Documented `SMTP_TLS_MODE`, `SMTP_USERNAME`, and `SMTP_PASSWORD` in `.env.example`, `.env.qa.example`, and `docs/{en,jp}/operations/configuration.md`.
+  5. Added `internal/mail/tls_test.go` covering `STARTTLS` refusal, `STARTTLS` upgrade + `AUTH PLAIN`, implicit TLS + `AUTH PLAIN`, plaintext `none` never sending `AUTH`, and semaphore wait timeout.

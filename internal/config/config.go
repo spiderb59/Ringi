@@ -74,9 +74,12 @@ type DBPoolConfig struct {
 	MaxConnIdleTime time.Duration
 }
 
-// MailConfig holds SMTP transport and sender identity settings.
+// MailConfig holds SMTP transport, TLS, authentication, and sender identity settings.
 type MailConfig struct {
 	SMTPAddr string
+	Username string
+	Password Secret
+	TLSMode  string
 	From     string
 	FromName string
 }
@@ -309,6 +312,14 @@ func loadMailConfig(appEnv, productName string) MailConfig {
 	if smtpAddr == "" && (appEnv == "development" || appEnv == "qa") {
 		smtpAddr = defaultDevSMTPAddr
 	}
+	tlsMode := strings.ToLower(strings.TrimSpace(os.Getenv("SMTP_TLS_MODE")))
+	if tlsMode == "" {
+		if appEnv == "production" {
+			tlsMode = "starttls"
+		} else {
+			tlsMode = "none"
+		}
+	}
 	from := strings.TrimSpace(os.Getenv("MAIL_FROM"))
 	if from == "" && (appEnv == "development" || appEnv == "qa") {
 		from = defaultDevMailFrom
@@ -319,6 +330,9 @@ func loadMailConfig(appEnv, productName string) MailConfig {
 	}
 	return MailConfig{
 		SMTPAddr: smtpAddr,
+		Username: strings.TrimSpace(os.Getenv("SMTP_USERNAME")),
+		Password: Secret(os.Getenv("SMTP_PASSWORD")),
+		TLSMode:  tlsMode,
 		From:     from,
 		FromName: fromName,
 	}
@@ -425,12 +439,23 @@ func (c Config) Validate() error {
 }
 
 func (c Config) validateMail() error {
+	switch c.Mail.TLSMode {
+	case "none", "starttls", "implicit":
+	default:
+		return fmt.Errorf("smtp_tls_mode must be none, starttls, or implicit, got %q", c.Mail.TLSMode)
+	}
 	if c.AppEnv == "production" {
 		if strings.TrimSpace(c.Mail.SMTPAddr) == "" {
 			return errors.New("smtp_addr is required in production")
 		}
 		if strings.TrimSpace(c.Mail.From) == "" {
 			return errors.New("mail_from is required in production")
+		}
+		if c.Mail.TLSMode == "none" {
+			return errors.New("smtp_tls_mode must be starttls or implicit in production")
+		}
+		if strings.TrimSpace(c.Mail.Username) == "" || c.Mail.Password == "" {
+			return errors.New("smtp_username and smtp_password are required in production")
 		}
 	}
 	if addr := strings.TrimSpace(c.Mail.SMTPAddr); addr != "" {

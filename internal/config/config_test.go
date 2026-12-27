@@ -44,6 +44,7 @@ func validConfig() config.Config {
 		},
 		Mail: config.MailConfig{
 			SMTPAddr: "localhost:1025",
+			TLSMode:  "none",
 			From:     "noreply@ringi.local",
 			FromName: "Ringi",
 		},
@@ -61,6 +62,9 @@ func validProdMutate(c *config.Config) {
 	}
 	c.Mail = config.MailConfig{
 		SMTPAddr: "smtp.example.com:587",
+		Username: "mailer",
+		Password: config.Secret("prod-smtp-password"),
+		TLSMode:  "starttls",
 		From:     "noreply@ringi.example.com",
 		FromName: "Ringi",
 	}
@@ -302,6 +306,30 @@ func TestConfig_Validate(t *testing.T) {
 			name: "CR/LF in mail_from_name rejected",
 			mutate: func(c *config.Config) {
 				c.Mail.FromName = "Ringi\nInjected"
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid smtp_tls_mode rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.TLSMode = "opportunistic"
+			},
+			wantErr: true,
+		},
+		{
+			name: "production rejects smtp_tls_mode none",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.Mail.TLSMode = "none"
+			},
+			wantErr: true,
+		},
+		{
+			name: "production requires smtp credentials",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.Mail.Username = ""
+				c.Mail.Password = ""
 			},
 			wantErr: true,
 		},

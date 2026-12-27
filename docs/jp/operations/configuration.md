@@ -55,6 +55,9 @@
 | 変数名 | 型 | デフォルト | 必須 (dev / qa / prod) | 利用箇所 | 説明 |
 |---|---|---|---|---|---|
 | `SMTP_ADDR` | `host:port` | `localhost:1025`（`dev`/`qa` のみ） | 任意 / 任意 / **必須** | `internal/config`, `internal/mail` | SMTP サーバーアドレス（ポート `1..65535`）。Compose では `mailpit:1025`。 |
+| `SMTP_TLS_MODE` | `none` / `starttls` / `implicit` | `none`（`dev`/`qa`）、`starttls`（`prod`） | 任意 / 任意 / **必須**（`starttls` または `implicit`） | `internal/config`, `internal/mail` | 暗号化モード（TLS 1.2 以上）。本番では `none` を拒否します。 |
+| `SMTP_USERNAME` | string | 空 | 任意 / 任意 / **必須** | `internal/config`, `internal/mail` | SMTP `AUTH PLAIN` ユーザー名（TLS 接続時のみ送信）。 |
+| `SMTP_PASSWORD` 🔒 | string | 空 | 任意 / 任意 / **必須** | `internal/config`, `internal/mail` | SMTP `AUTH PLAIN` パスワード（ログではマスク、TLS 接続時のみ送信）。 |
 | `MAIL_FROM` | email address | `noreply@ringi.local`（`dev`/`qa` のみ） | 任意 / 任意 / **必須** | `internal/config`, `internal/mail` | 送信元メールアドレス（RFC 5322、CR/LF 不可）。 |
 | `MAIL_FROM_NAME` | string | `PRODUCT_NAME` | 任意 / 任意 / 任意 | `internal/config`, `internal/mail` | `From` ヘッダーの表示名（CR/LF 不可）。 |
 

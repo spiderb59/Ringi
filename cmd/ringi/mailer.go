@@ -12,7 +12,14 @@ import (
 
 func buildSMTPMailer(cfg config.Config, renderer *mail.Renderer) *smtpOTPMailer {
 	return &smtpOTPMailer{
-		sender:   mail.NewSMTPSender(cfg.Mail.SMTPAddr, cfg.Mail.From, cfg.Mail.FromName),
+		sender: mail.NewSMTPSenderWithOptions(mail.SMTPOptions{
+			Addr:     cfg.Mail.SMTPAddr,
+			From:     cfg.Mail.From,
+			FromName: cfg.Mail.FromName,
+			Username: cfg.Mail.Username,
+			Password: string(cfg.Mail.Password),
+			TLSMode:  mail.TLSMode(cfg.Mail.TLSMode),
+		}),
 		renderer: renderer,
 	}
 }
