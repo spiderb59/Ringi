@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 
 .PHONY: hooks env-init up down dev-seed-admin qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
-	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills
+	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills docs-screens
 
 DEV_COMPOSE := docker compose --env-file .env.local
 QA_COMPOSE := docker compose -p ringi-qa -f compose.qa.yaml --env-file .env.qa
@@ -86,6 +86,10 @@ test-endpoint:
 
 test-e2e:
 	cd web && npx playwright test
+
+# Capture JA/EN fixed-viewport (1280x800) screenshots against the seeded QA stack (:8090)
+docs-screens:
+	cd web && node scripts/capture-docs-screens.mjs
 
 test-all: test-unit test-endpoint test-e2e
 

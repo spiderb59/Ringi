@@ -820,3 +820,7 @@
 ## 2026-12-27T13:40+09:00 — `D5`: Role Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
 - **Action**: Added bilingual docs for `ADM-ROL-01` and `ADM-ROL-02` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes (all 12/12 screens complete).
+
+## 2026-12-27T13:41+09:00 — `D6`: Playwright Screenshot Automation (`make docs-screens`) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added `web/scripts/capture-docs-screens.mjs` (fixed `1280×800`, QA `:8090` guard, default + validation-error states in `ja`/`en`) and wired `make docs-screens` in `Makefile`.
