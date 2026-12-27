@@ -232,16 +232,23 @@ func (tc *TestdataCoordinator) ProcessNext(ctx context.Context) (bool, error) {
 
 	var payload generateJobPayload
 	if uErr := json.Unmarshal(job.Payload, &payload); uErr != nil {
-		_ = tc.failJobAndBatch(ctx, job, pgtype.UUID{}, fmt.Errorf("unmarshal job payload: %w", uErr))
+		cause := fmt.Errorf("unmarshal job payload: %w", uErr)
+		if fErr := tc.failJobAndBatch(ctx, job, pgtype.UUID{}, cause); fErr != nil {
+			return true, fmt.Errorf("mark job %s failed (%w): %w", job.ID.String(), cause, fErr)
+		}
 		return true, nil
 	}
 	batchUUID, pErr := ParseUUID(payload.BatchID)
 	if pErr != nil {
-		_ = tc.failJobAndBatch(ctx, job, pgtype.UUID{}, pErr)
+		if fErr := tc.failJobAndBatch(ctx, job, pgtype.UUID{}, pErr); fErr != nil {
+			return true, fmt.Errorf("mark job %s failed (%w): %w", job.ID.String(), pErr, fErr)
+		}
 		return true, nil
 	}
 
-	_ = tc.store.q.MarkTestdataBatchRunning(ctx, batchUUID)
+	if err := tc.store.q.MarkTestdataBatchRunning(ctx, batchUUID); err != nil {
+		return true, fmt.Errorf("mark testdata batch %s running: %w", batchUUID.String(), err)
+	}
 
 	runRes, runErr := tc.engine.Execute(ctx, testgen.RunRequest{
 		BatchID: payload.BatchID,
@@ -261,12 +268,28 @@ func (tc *TestdataCoordinator) ProcessNext(ctx context.Context) (bool, error) {
 		})
 	})
 	if runErr != nil {
-		_ = tc.failJobAndBatch(ctx, job, batchUUID, runErr)
+		if fErr := tc.failJobAndBatch(ctx, job, batchUUID, runErr); fErr != nil {
+			return true, fmt.Errorf("mark job %s failed (%w): %w", job.ID.String(), runErr, fErr)
+		}
 		return true, nil
 	}
 
-	progressBytes, _ := json.Marshal(runRes)
-	countsBytes, _ := json.Marshal(runRes.CountsByPattern)
+	progressBytes, err := json.Marshal(runRes)
+	if err != nil {
+		cause := fmt.Errorf("marshal job progress: %w", err)
+		if fErr := tc.failJobAndBatch(ctx, job, batchUUID, cause); fErr != nil {
+			return true, fmt.Errorf("mark job %s failed (%w): %w", job.ID.String(), cause, fErr)
+		}
+		return true, cause
+	}
+	countsBytes, err := json.Marshal(runRes.CountsByPattern)
+	if err != nil {
+		cause := fmt.Errorf("marshal testdata batch counts: %w", err)
+		if fErr := tc.failJobAndBatch(ctx, job, batchUUID, cause); fErr != nil {
+			return true, fmt.Errorf("mark job %s failed (%w): %w", job.ID.String(), cause, fErr)
+		}
+		return true, cause
+	}
 
 	err = tc.store.WithTx(ctx, func(q *dbgen.Queries) error {
 		if err := q.CompleteJob(ctx, dbgen.CompleteJobParams{
@@ -341,7 +364,11 @@ func (tc *TestdataCoordinator) GetJob(ctx context.Context, jobID string) (testge
 		return testgen.TestdataJobView{}, fmt.Errorf("get job %s: %w", jobID, err)
 	}
 	progress := map[string]any{}
-	_ = json.Unmarshal(row.Progress, &progress)
+	if len(row.Progress) > 0 {
+		if err := json.Unmarshal(row.Progress, &progress); err != nil {
+			return testgen.TestdataJobView{}, fmt.Errorf("unmarshal job %s progress: %w", jobID, err)
+		}
+	}
 
 	var errPtr *string
 	if row.Error.Valid {
@@ -369,7 +396,11 @@ func (tc *TestdataCoordinator) ListBatches(ctx context.Context) ([]testgen.Testd
 	out := make([]testgen.TestdataBatchView, 0, len(rows))
 	for _, r := range rows {
 		counts := map[string]int{}
-		_ = json.Unmarshal(r.Counts, &counts)
+		if len(r.Counts) > 0 {
+			if err := json.Unmarshal(r.Counts, &counts); err != nil {
+				return nil, fmt.Errorf("unmarshal testdata batch %s counts: %w", r.ID.String(), err)
+			}
+		}
 		var jobIDPtr *string
 		if r.JobID.Valid {
 			s := r.JobID.String()

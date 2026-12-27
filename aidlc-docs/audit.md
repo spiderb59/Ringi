@@ -745,3 +745,11 @@
   5. Added `org.ErrForbidden` to `sentinelMappings` in `internal/httpapi/server.go`, wired `AdminAuthorizer` through `Handler`/`HandlerDeps`/`Validate`/`NewHandler`/`serve.go`, enforced subset checks on user create/update/deactivate/assign_roles/revoke_sessions/reset_passkeys and role create/update/delete, and computed `manageable` in `toAdminUserResp`.
   6. Updated `web/src/components/admin/users/UserTable.vue` to hide destructive overflow actions when `!user.manageable`.
   7. Added exhaustive partition & unit tests (`internal/org/authorization_test.go`), real-Postgres endpoint matrix tests (`internal/endpoint/admin_authz_postgres_test.go`), updated `error_reasons_test.go`/`handler_test.go`/`characterize_test.go`, and added a Vitest test asserting `manageable: false` hides overflow actions (`web/src/__tests__/tier-labels-and-confirms.spec.ts`).
+
+## 2026-12-27T13:00+09:00 — `B2`: Error Discipline, Session Touch Throttling & Worker Retry (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B2."* (`2026-12-27T12:58:45+09:00`).
+- **Action**:
+  1. Throttled `TouchSession` in `internal/auth/service_session.go` to `sessionTouchInterval = 1m` (`sess.LastSeenAt.IsZero() || now.Sub(sess.LastSeenAt) >= 1m`) and logged failures structurally via `slog.WarnContext` while keeping valid sessions fail-open.
+  2. Eliminated discarded errors in `internal/store/testdata_store.go`: propagated `MarkTestdataBatchRunning`, `failJobAndBatch`, `json.Marshal` (`progress`/`counts`), and `json.Unmarshal` (`GetJob`/`ListBatches`) errors instead of discarding them.
+  3. Added bounded exponential retry backoff (capped at `5s`) and structured `consecutive_errors` / `retry_backoff` logging in `internal/testgen/worker.go`, resetting consecutive failure count on success.
+  4. Added unit tests in `internal/auth/service_session_test.go` (throttle skip, touch after 1m, structured warning on failure) and `internal/testgen/worker_test.go` (error log with `consecutive_errors` and retry).
