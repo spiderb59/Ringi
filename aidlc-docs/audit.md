@@ -931,3 +931,7 @@
 ## 2026-12-27T23:28+09:00 — `U5-C6`: Playwright E2E Specs for Core Workflow Screens (`unit/5-core-screens`)
 - **User Approval**: *"yes go ahead"* (`2026-12-27T23:26:59+09:00`).
 - **Action**: Added `web/e2e/pending-dashboard.spec.ts`, `web/e2e/lifecycle-decisions.spec.ts`, and `web/e2e/print-view.spec.ts` covering workflow sidebar navigation, pending dashboard, scoped request lists + search controls, compose view + chain preview panel, unknown request detail handling, and print unavailable guard.
+
+## 2026-12-27T23:33+09:00 — `U5-C7`: Bilingual User Screen Design Docs (`USR-WF-01`..`05`), Screenshots & Close-Out (`unit/5-core-screens`)
+- **User Approval**: *"yes go ahead"* (`2026-12-27T23:26:59+09:00`).
+- **Action**: Updated `pending-dashboard.spec.ts` and `lifecycle-decisions.spec.ts` to run as `applicant@qa.local` after live QA confirmed `admin` role intentionally excludes applicant/approver permissions; rebuilt `ringi-qa`, ran `make docs-screens` capturing fresh JA/EN `1280×800` screenshots (`requests-list.png`, `request-compose.png`), added bilingual docs `USR-WF-01`–`USR-WF-05` under `docs/{jp,en}/screens/user/`, updated `docs/{jp,en}/screens/README.md`, `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md`. Verified `check_screen_docs.py` (`20/20`) and `make test-e2e` (**`14 passed (11.2s)`**).

@@ -6,7 +6,7 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 > [!NOTE]
 > The legacy `user/README.md` and `admin/README.md` files will be retired in `D7`. All new specs and updates go into the per-screen documents listed below.
 
-## Screen Catalog (15 Screens + Shared Shells)
+## Screen Catalog (20 Screens + Shared Shells)
 
 | Screen ID | Name | Routes | Required Permissions | Kind | Planned Path | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -25,6 +25,11 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 | `ADM-CAT-01` | Request Types List | `/admin/request-types` | `catalog:manage` | Admin | [admin/ADM-CAT-01-request-types-list.md](./admin/ADM-CAT-01-request-types-list.md) | Complete (`U3`) |
 | `ADM-CAT-02` | Request Type Create / Edit | `/admin/request-types/new`, `/admin/request-types/:id/edit` | `catalog:manage` | Admin (shared, `mode` column) | [admin/ADM-CAT-02-request-type-edit.md](./admin/ADM-CAT-02-request-type-edit.md) | Complete (`U3`) |
 | `ADM-CAT-03` | Approval Chain Builder | `/admin/request-types/:id/chain` | `catalog:manage` | Admin | [admin/ADM-CAT-03-chain-builder.md](./admin/ADM-CAT-03-chain-builder.md) | Complete (`U3`) |
+| `USR-WF-01` | Pending Approvals Dashboard | `/pending` | `steps:act_assigned` | User | [user/USR-WF-01-pending-dashboard.md](./user/USR-WF-01-pending-dashboard.md) | Complete (`U5`) |
+| `USR-WF-02` | Scoped Request Lists | `/requests`, `/requests/watched`, `/requests/department` | `requests:read_own` / `requests:read_dept_subordinates` | User | [user/USR-WF-02-requests-list.md](./user/USR-WF-02-requests-list.md) | Complete (`U5`) |
+| `USR-WF-03` | Request Compose & Resubmit | `/requests/new`, `/requests/:id/edit` | `requests:create` | User | [user/USR-WF-03-request-compose.md](./user/USR-WF-03-request-compose.md) | Complete (`U5`) |
+| `USR-WF-04` | Request Detail & Timeline | `/requests/:id` | authenticated (IDOR) | User | [user/USR-WF-04-request-detail.md](./user/USR-WF-04-request-detail.md) | Complete (`U5`) |
+| `USR-WF-05` | Decided Request Print View | `/requests/:id/print` | authenticated (decided) | User | [user/USR-WF-05-request-print.md](./user/USR-WF-05-request-print.md) | Complete (`U5`) |
 
 ## Authoring & Review Order
 

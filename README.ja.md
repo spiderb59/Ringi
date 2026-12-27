@@ -83,7 +83,7 @@ make test-e2e
 - [x] **U2** — 認証、必須 2FA（Mailpit OTP ＋ WebAuthn パスキー）、複数部門ユーザー、管理可能な RBAC、および `U2.1` 管理画面 UX 基盤（サイドバー構成・ページネーション・専用ページ化・マージ前ハードニング）。
 - [x] **U3** — 申請種別＋承認ルート設定（管理画面）、データとしての金額しきい値ルール（OpenAPI `55/55` 操作、`ADM-CAT-01`..`03` 設計書＆スクリーンショット完備）。
 - [x] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻し／取り下げ、`Q1=B` 直接再開、参考共有（CC）、コメント、決裁済み専用 `/print`、部門チェーン IDOR（`404`）、OpenAPI `75/75` 結合テスト（`-race`）。
-- [ ] **U5** — 主要 2 画面：承認待ちダッシュボード、自分の申請一覧＋申請詳細タイムライン＋コメント。
+- [x] **U5** — 主要画面：承認待ちダッシュボード、申請一覧（自分／参考共有／部署）、リアルタイム承認経路プレビュー付き申請作成フォーム、マルチサイクルタイムライン・コメント、決裁済み A4 印刷ビュー、Playwright E2E、`USR-WF-01`..`05` 設計書＆スクリーンショット。
 - [ ] **U6** — 代理承認、アプリ内通知、滞留ステップのリマインダージョブ。
 - [ ] **U7** — 監査ログ：全状態遷移のイベント網羅性レビュー＋管理者向け監査ビュー。
 - [ ] **U8** — デザイン＋ i18n 仕上げパス：デザイントークン監査、UI/UX レビュー、日英完全対応、空／読込中／エラー状態、待機時間表示の統一。
@@ -92,7 +92,7 @@ make test-e2e
 
 ## ステータス
 
-Status: Unit 4 (Workflow Lifecycle Core) complete on `unit/4-lifecycle-core` — ready for PR review/merge (Unit 3 merged in PR #5 at `0df8d24`). Next: Unit 5.（Unit 4 ライフサイクル中核完了 — PR レビュー待ち。次フェーズ：Unit 5 主要画面）
+Status: Unit 5 (Main Workflow Screens) complete on `unit/5-core-screens` — ready for PR review/merge (Unit 4 merged in PR #6 at `d235c06`). Next: Unit 6.（Unit 5 主要画面完了 — PR レビュー待ち。次フェーズ：Unit 6 代理承認・通知・リマインダー）
 
 ## 著者について
 

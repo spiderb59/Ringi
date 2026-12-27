@@ -6,17 +6,18 @@ const BASE_URL = process.env.QA_BASE_URL || 'http://localhost:8090'
 const MAILPIT_URL = process.env.QA_MAILPIT_URL || 'http://localhost:8026'
 const ADMIN_EMAIL = 'admin@qa.local'
 const ADMIN_PASSWORD = 'RingiQA-Local-2026!'
+const APPLICANT_EMAIL = 'applicant@qa.local'
 const VIEWPORT = { width: 1280, height: 800 }
 
 if (BASE_URL.includes(':8080')) {
   throw new Error('docs-screens must run against the isolated QA stack (:8090), never Dev (:8080)')
 }
 
-async function fetchOTP(sinceIds) {
+async function fetchOTP(recipient, sinceIds) {
   const deadline = Date.now() + 10_000
   while (Date.now() < deadline) {
     const res = await fetch(
-      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`,
+      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${recipient}`)}`,
     )
     if (res.ok) {
       const body = await res.json()
@@ -33,9 +34,9 @@ async function fetchOTP(sinceIds) {
   throw new Error('Timed out waiting for QA OTP email')
 }
 
-async function snapshotMailIds() {
+async function snapshotMailIds(recipient = ADMIN_EMAIL) {
   const res = await fetch(
-    `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${ADMIN_EMAIL}`)}`,
+    `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${recipient}`)}`,
   )
   if (!res.ok) return new Set()
   const body = await res.json()
@@ -90,7 +91,7 @@ async function captureLocale(browser, locale) {
   await waitForStable(page)
   await page.screenshot({ path: path.join(outUser, 'two-factor-email.png'), fullPage: false })
 
-  const otp = await fetchOTP(beforeIds)
+  const otp = await fetchOTP(ADMIN_EMAIL, beforeIds)
   await page.getByTestId('otp-input').fill(otp)
   await page.getByTestId('verify-otp-submit').click()
   await page.getByTestId('authenticated-shell').waitFor({ state: 'visible' })
@@ -169,8 +170,40 @@ async function captureLocale(browser, locale) {
   if (locale !== 'ja') {
     await ensureLocale(page, 'ja')
   }
-
   await context.close()
+
+  // Unit 5 applicant workflow screens (USR-WF-02, USR-WF-03)
+  const appContext = await browser.newContext({ viewport: VIEWPORT })
+  await appContext.addInitScript((loc) => {
+    window.localStorage.setItem('ringi.locale', loc)
+  }, locale)
+  const appPage = await appContext.newPage()
+  const appBeforeIds = await snapshotMailIds(APPLICANT_EMAIL)
+  await appPage.goto(`${BASE_URL}/login`)
+  await appPage.locator('#login-email').fill(APPLICANT_EMAIL)
+  await appPage.locator('#login-password').fill(ADMIN_PASSWORD)
+  await appPage.getByTestId('login-submit').click()
+  await appPage.getByTestId('two-factor-view').waitFor({ state: 'visible' })
+  const appOtp = await fetchOTP(APPLICANT_EMAIL, appBeforeIds)
+  await appPage.getByTestId('otp-input').fill(appOtp)
+  await appPage.getByTestId('verify-otp-submit').click()
+  await appPage.getByTestId('account-security-view').waitFor({ state: 'visible' })
+  await ensureLocale(appPage, locale)
+
+  await appPage.goto(`${BASE_URL}/requests`)
+  await appPage.getByTestId('requests-list-my').waitFor({ state: 'visible' })
+  await waitForStable(appPage)
+  await appPage.screenshot({ path: path.join(outUser, 'requests-list.png'), fullPage: false })
+
+  await appPage.goto(`${BASE_URL}/requests/new`)
+  await appPage.getByTestId('request-compose-view').waitFor({ state: 'visible' })
+  await waitForStable(appPage)
+  await appPage.screenshot({ path: path.join(outUser, 'request-compose.png'), fullPage: false })
+
+  if (locale !== 'ja') {
+    await ensureLocale(appPage, 'ja')
+  }
+  await appContext.close()
 }
 
 const browser = await chromium.launch()
