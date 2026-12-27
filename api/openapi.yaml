@@ -25,6 +25,8 @@ tags:
     description: Database-managed roles and granular permissions
   - name: Catalog
     description: Request types, structured field definitions, and data-driven approval chains
+  - name: Workflow
+    description: Request lifecycle, step decisions, watchers/CC, comments, queues, and decided print sheet
 paths:
   /healthz:
     get:
@@ -1572,6 +1574,492 @@ paths:
           $ref: "#/components/responses/UnprocessableEntity"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/dashboard/pending:
+    get:
+      tags: [Workflow]
+      summary: List requests currently waiting on caller sorted oldest-first (steps:act_assigned)
+      operationId: listPendingDashboard
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated pending approvals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingRequestListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests:
+    get:
+      tags: [Workflow]
+      summary: List caller's own requests (requests:read_own)
+      operationId: listMyRequests
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/RequestStatus" }
+        - name: request_type_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated own requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      tags: [Workflow]
+      summary: Create a private draft request (requests:create)
+      operationId: createRequestDraft
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequestDraftRequest"
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/watched:
+    get:
+      tags: [Workflow]
+      summary: List submitted requests shared with caller as watcher/CC
+      operationId: listWatchedRequests
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated watched requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/department:
+    get:
+      tags: [Workflow]
+      summary: List submitted requests of lower-tier subordinates in caller's department (requests:read_department_subordinates)
+      operationId: listDepartmentRequests
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated subordinate requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}:
+    get:
+      tags: [Workflow]
+      summary: Get request detail, multi-cycle timeline, watchers, and comments (IDOR 404)
+      operationId: getRequestDetail
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Request detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    put:
+      tags: [Workflow]
+      summary: Update own draft or returned request (owner IDOR)
+      operationId: updateRequestDraft
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRequestDraftRequest"
+      responses:
+        "200":
+          description: Request updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [Workflow]
+      summary: Delete own unsubmitted draft request (409 once submitted)
+      operationId: deleteRequestDraft
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "204": { description: Draft deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/submit:
+    post:
+      tags: [Workflow]
+      summary: Submit own draft request and snapshot resolved approval chain
+      operationId: submitRequest
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Request submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/resubmit:
+    post:
+      tags: [Workflow]
+      summary: Resubmit own returned request (Q1=B direct-resume unless chain structure changed)
+      operationId: resubmitRequest
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Request resubmitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/withdraw:
+    post:
+      tags: [Workflow]
+      summary: Withdraw own in_review request with >= 10 rune reason (terminal withdrawn)
+      operationId: withdrawRequest
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+      responses:
+        "200":
+          description: Request withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/print:
+    get:
+      tags: [Workflow]
+      summary: Get formal print payload for decided (approved/rejected) request (409 if undecided)
+      operationId: getRequestPrint
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Decided print payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/steps/{stepId}/approve:
+    post:
+      tags: [Workflow]
+      summary: Approve active step (steps:act_assigned + active assignee)
+      operationId: approveRequestStep
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+        - $ref: "#/components/parameters/StepIdParam"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionalCommentRequest"
+      responses:
+        "200":
+          description: Step approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/steps/{stepId}/return:
+    post:
+      tags: [Workflow]
+      summary: Return active step to applicant with >= 10 rune comment
+      operationId: returnRequestStep
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+        - $ref: "#/components/parameters/StepIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+      responses:
+        "200":
+          description: Step returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/steps/{stepId}/reject:
+    post:
+      tags: [Workflow]
+      summary: Reject active step permanently with >= 10 rune comment
+      operationId: rejectRequestStep
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+        - $ref: "#/components/parameters/StepIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+      responses:
+        "200":
+          description: Step rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestDetail"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/watchers:
+    get:
+      tags: [Workflow]
+      summary: List watchers/CC on request (IDOR 404)
+      operationId: listRequestWatchers
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Watchers list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatcherListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      tags: [Workflow]
+      summary: Add watcher/CC to request
+      operationId: addRequestWatcher
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddWatcherRequest"
+      responses:
+        "201":
+          description: Watcher added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatcherListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/watchers/{userId}:
+    delete:
+      tags: [Workflow]
+      summary: Remove watcher/CC from request
+      operationId: removeRequestWatcher
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+        - $ref: "#/components/parameters/UserIdParam"
+      responses:
+        "204": { description: Watcher removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /api/v1/requests/{requestId}/comments:
+    get:
+      tags: [Workflow]
+      summary: List chronological discussion comments on request (IDOR 404)
+      operationId: listRequestComments
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      responses:
+        "200":
+          description: Comments list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListResponse"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      tags: [Workflow]
+      summary: Post immutable discussion comment on request
+      operationId: createRequestComment
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentItem"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 components:
   securitySchemes:
     sessionCookie:
@@ -1621,6 +2109,20 @@ components:
         format: uuid
     TypeIdParam:
       name: typeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RequestIdParam:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StepIdParam:
+      name: stepId
       in: path
       required: true
       schema:
@@ -2888,3 +3390,173 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ResolvedChainStep"
+    RequestStatus:
+      type: string
+      enum: [draft, in_review, returned, approved, rejected, withdrawn]
+    StepStatus:
+      type: string
+      enum: [pending, active, approved, returned, rejected, cancelled]
+    StepInstance:
+      type: object
+      required: [id, request_id, cycle, position, name_ja, name_en, target_kind, assignee_user_id, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        cycle: { type: integer, minimum: 1 }
+        position: { type: integer, minimum: 1 }
+        name_ja: { type: string }
+        name_en: { type: string }
+        target_kind: { $ref: "#/components/schemas/WorkflowTargetKind" }
+        target_role: { type: [string, "null"] }
+        assignee_user_id: { type: string, format: uuid }
+        acted_by_user_id: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/StepStatus" }
+        comment: { type: [string, "null"] }
+        activated_at: { type: [string, "null"], format: date-time }
+        decided_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WatcherItem:
+      type: object
+      required: [request_id, user_id, added_by, display_name_ja, display_name_en, department_id, department_tier, created_at]
+      properties:
+        request_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        added_by: { type: string, format: uuid }
+        display_name_ja: { type: string }
+        display_name_en: { type: string }
+        department_id: { type: string, format: uuid }
+        department_tier: { type: string }
+        created_at: { type: string, format: date-time }
+    WatcherListResponse:
+      type: object
+      required: [watchers]
+      properties:
+        watchers:
+          type: array
+          items: { $ref: "#/components/schemas/WatcherItem" }
+    CommentItem:
+      type: object
+      required: [id, request_id, author_id, author_name_ja, author_name_en, body, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        author_name_ja: { type: string }
+        author_name_en: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    CommentListResponse:
+      type: object
+      required: [comments]
+      properties:
+        comments:
+          type: array
+          items: { $ref: "#/components/schemas/CommentItem" }
+    RequestSummary:
+      type: object
+      required: [id, request_number, request_type_id, applicant_id, department_id, title, details, field_values, status, cycle, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        request_number: { type: integer }
+        request_type_id: { type: string, format: uuid }
+        applicant_id: { type: string, format: uuid }
+        department_id: { type: string, format: uuid }
+        title: { type: string }
+        amount_yen: { type: [integer, "null"], minimum: 0 }
+        details: { type: string }
+        field_values: { type: object, additionalProperties: true }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        cycle: { type: integer, minimum: 1 }
+        active_step_id: { type: [string, "null"], format: uuid }
+        withdraw_reason: { type: [string, "null"] }
+        submitted_at: { type: [string, "null"], format: date-time }
+        decided_at: { type: [string, "null"], format: date-time }
+        withdrawn_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PendingRequestItem:
+      allOf:
+        - $ref: "#/components/schemas/RequestSummary"
+        - type: object
+          required: [pending_step_id, pending_step_position, pending_activated_at]
+          properties:
+            pending_step_id: { type: string, format: uuid }
+            pending_step_position: { type: integer, minimum: 1 }
+            pending_activated_at: { type: string, format: date-time }
+    RequestDetail:
+      allOf:
+        - $ref: "#/components/schemas/RequestSummary"
+        - type: object
+          required: [steps, watchers, comments]
+          properties:
+            steps:
+              type: array
+              items: { $ref: "#/components/schemas/StepInstance" }
+            watchers:
+              type: array
+              items: { $ref: "#/components/schemas/WatcherItem" }
+            comments:
+              type: array
+              items: { $ref: "#/components/schemas/CommentItem" }
+    RequestListResponse:
+      type: object
+      required: [requests, total, limit, offset]
+      properties:
+        requests:
+          type: array
+          items: { $ref: "#/components/schemas/RequestSummary" }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0 }
+    PendingRequestListResponse:
+      type: object
+      required: [requests, total, limit, offset]
+      properties:
+        requests:
+          type: array
+          items: { $ref: "#/components/schemas/PendingRequestItem" }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0 }
+    CreateRequestDraftRequest:
+      type: object
+      required: [request_type_id, title]
+      properties:
+        request_type_id: { type: string, format: uuid }
+        title: { type: string, minLength: 1 }
+        amount_yen: { type: [integer, "null"], minimum: 0 }
+        details: { type: string, default: "" }
+        field_values: { type: object, additionalProperties: true, default: {} }
+    UpdateRequestDraftRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+        amount_yen: { type: [integer, "null"], minimum: 0 }
+        details: { type: string, default: "" }
+        field_values: { type: object, additionalProperties: true, default: {} }
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10 }
+    CommentRequest:
+      type: object
+      required: [comment]
+      properties:
+        comment: { type: string, minLength: 10 }
+    OptionalCommentRequest:
+      type: object
+      properties:
+        comment: { type: string }
+    AddWatcherRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: string, format: uuid }
+    CreateCommentRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1 }

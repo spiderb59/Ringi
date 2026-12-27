@@ -82,7 +82,7 @@ make test-e2e
 - [x] **U1** — スキャフォールド ＋ QA 基盤（`U1-QA`）：`go-project-layout` 準拠構成、CI（`go vet` → `golangci-lint` → `go test -race`、`sqlc` 乖離チェック、フロントエンド型チェック＋ビルド＋Playwright スモーク）、`docker-compose`（Dev ＋ 分離された `ringi-qa` スタック）、バックエンド駆動 QA バナー付き埋め込み SPA スケルトン、`goose` + `sqlc` Walking Skeleton、ジャーニーテストデータ生成エンジン＋台帳。
 - [x] **U2** — 認証、必須 2FA（Mailpit OTP ＋ WebAuthn パスキー）、複数部門ユーザー、管理可能な RBAC、および `U2.1` 管理画面 UX 基盤（サイドバー構成・ページネーション・専用ページ化・マージ前ハードニング）。
 - [x] **U3** — 申請種別＋承認ルート設定（管理画面）、データとしての金額しきい値ルール（OpenAPI `55/55` 操作、`ADM-CAT-01`..`03` 設計書＆スクリーンショット完備）。
-- [ ] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻しサービス（単体テスト済）＋ HTTP API ハンドラ。
+- [x] **U4** — ライフサイクル中核：提出 → ステップエンジン → 承認／却下／差し戻し／取り下げ、`Q1=B` 直接再開、参考共有（CC）、コメント、決裁済み専用 `/print`、部門チェーン IDOR（`404`）、OpenAPI `75/75` 結合テスト（`-race`）。
 - [ ] **U5** — 主要 2 画面：承認待ちダッシュボード、自分の申請一覧＋申請詳細タイムライン＋コメント。
 - [ ] **U6** — 代理承認、アプリ内通知、滞留ステップのリマインダージョブ。
 - [ ] **U7** — 監査ログ：全状態遷移のイベント網羅性レビュー＋管理者向け監査ビュー。
@@ -92,7 +92,7 @@ make test-e2e
 
 ## ステータス
 
-Status: Unit 3 (Request Types & Data-Driven Approval Chains) complete on `unit/3-request-types-and-chains` — ready for PR review/merge (Unit 2 + `U2.1` merged in PR #4). Next: Unit 4.（Unit 3 申請種別＋承認ルート設定完了 — PR レビュー待ち。次フェーズ：Unit 4 ライフサイクル中核）
+Status: Unit 4 (Workflow Lifecycle Core) complete on `unit/4-lifecycle-core` — ready for PR review/merge (Unit 3 merged in PR #5 at `0df8d24`). Next: Unit 5.（Unit 4 ライフサイクル中核完了 — PR レビュー待ち。次フェーズ：Unit 5 主要画面）
 
 ## 著者について
 

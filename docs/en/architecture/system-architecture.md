@@ -58,3 +58,22 @@ sequenceDiagram
 - Single static `CGO_ENABLED=0` Go binary (`gcr.io/distroless/static-debian12:nonroot`) embedding `web/dist`, `migrations/*.sql`, `api/openapi.yaml`, and `docs/{en,jp}` behind TLS ingress.
 - `APP_ENV=production`, `TESTDATA_ENABLED=off` (zero testdata worker goroutine; all `/api/v1/admin/dev-tools/testdata/*` routes answer `404`; zero CORS).
 - Managed PostgreSQL 17 with embedded `goose` migrations applied on startup.
+
+## 5. Workflow Lifecycle & IDOR Enforcement (`U4`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> in_review: submit (snapshot chain)
+    in_review --> in_review: approve (next step)
+    in_review --> approved: approve (final step)
+    in_review --> returned: return (>= 10 UTF-8 runes)
+    in_review --> rejected: reject (>= 10 UTF-8 runes)
+    in_review --> withdrawn: withdraw (>= 10 UTF-8 runes)
+    returned --> in_review: resubmit (Q1=B direct-resume or restart)
+    returned --> withdrawn: withdraw (>= 10 UTF-8 runes)
+```
+
+- **Visibility (`404` IDOR masking)**: Drafts are applicant-only. Submitted requests are visible only to the applicant, assigned step approvers (even cross-department), active watchers/CC, higher-tier leaders inside the applicant's department, and read-all auditors. All other probes return `404 Not Found`.
+- **Concurrency safety**: Step transitions run inside PostgreSQL transactions using `SELECT ... FOR UPDATE` and `:execrows` guards; concurrent double-approvals return `409 Conflict` with exactly one winner.
+- **Audit atomicity**: Every transition records an `audit_events` row inside the same transaction.

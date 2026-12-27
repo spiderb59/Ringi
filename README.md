@@ -82,7 +82,7 @@ make test-e2e
 - [x] **U1** — Scaffold & QA Foundation (`U1-QA`): progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build + Playwright smoke), `docker-compose` (Dev + isolated `ringi-qa` stack), embedded SPA skeleton with backend-driven QA banner, `goose` + `sqlc` walking skeleton, and journey test-data engine + ledger.
 - [x] **U2** — Auth, mandatory 2FA (Mailpit OTP + WebAuthn passkeys), multi-dept users, managed RBAC, and `U2.1` Admin UX Foundation (sidebar shell, pagination, separate pages, pre-merge hardening).
 - [x] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data (`55/55` OpenAPI operations, `ADM-CAT-01`..`03` docs & screenshots).
-- [ ] **U4** — Lifecycle core: submit → step engine → approve / reject / return service with unit tests, plus HTTP API handlers.
+- [x] **U4** — Lifecycle core: submit → step engine → approve / reject / return / withdraw service, `Q1=B` direct-resume, watchers/CC, comments, decided-only `/print`, dept-chain IDOR (`404`), and `75/75` OpenAPI endpoint coverage (`-race`).
 - [ ] **U5** — Main screens: pending-approvals dashboard, my-requests list, request detail timeline, and comments.
 - [ ] **U6** — Delegation （代理承認）, in-app notifications, and the scheduled stale-step reminder job.
 - [ ] **U7** — Audit trail: system-wide transition event coverage review and admin audit view.
@@ -92,7 +92,7 @@ make test-e2e
 
 ## Status
 
-Status: Unit 3 (Request Types & Data-Driven Approval Chains) complete on `unit/3-request-types-and-chains` — ready for PR review/merge (Unit 2 + `U2.1` merged in PR #4). Next: Unit 4 (Workflow Lifecycle Core).
+Status: Unit 4 (Workflow Lifecycle Core) complete on `unit/4-lifecycle-core` — ready for PR review/merge (Unit 3 merged in PR #5 at `0df8d24`). Next: Unit 5 (Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View).
 
 ## Author
 

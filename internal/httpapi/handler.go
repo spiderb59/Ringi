@@ -43,6 +43,9 @@ type Handler struct {
 
 	// Catalog orchestration flows (satisfied by *catalog.Service).
 	Catalog CatalogFlow
+
+	// Workflow lifecycle orchestration flows (satisfied by *store.WorkflowStore).
+	Workflow WorkflowFlow
 }
 
 // HandlerDeps carries consumer-sized dependencies (1-3 methods per field) for constructing a Handler.
@@ -80,6 +83,9 @@ type HandlerDeps struct {
 
 	// Catalog orchestration flows (satisfied by *catalog.Service).
 	Catalog CatalogFlow
+
+	// Workflow lifecycle orchestration flows (satisfied by *store.WorkflowStore).
+	Workflow WorkflowFlow
 }
 
 // Validate reports an error naming every nil dependency field on HandlerDeps (including
@@ -118,6 +124,7 @@ func (d HandlerDeps) Validate() error {
 	check("AdminRoleWrite", d.AdminRoleWrite)
 	check("TierLabels", d.TierLabels)
 	check("Catalog", d.Catalog)
+	check("Workflow", d.Workflow)
 
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required handler dependencies: %s", strings.Join(missing, ", "))
@@ -165,5 +172,6 @@ func NewHandler(deps HandlerDeps) *Handler {
 		AdminRoleWrite: deps.AdminRoleWrite,
 		TierLabels:     deps.TierLabels,
 		Catalog:        deps.Catalog,
+		Workflow:       deps.Workflow,
 	}
 }

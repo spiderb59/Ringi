@@ -47,6 +47,14 @@ type AuthThrottle struct {
 	LockedUntil pgtype.Timestamptz
 }
 
+type Comment struct {
+	ID        pgtype.UUID
+	RequestID pgtype.UUID
+	AuthorID  pgtype.UUID
+	Body      string
+	CreatedAt pgtype.Timestamptz
+}
+
 type Department struct {
 	ID                      pgtype.UUID
 	Code                    string
@@ -80,6 +88,27 @@ type Permission struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type Request struct {
+	ID             pgtype.UUID
+	RequestNumber  int64
+	RequestTypeID  pgtype.UUID
+	ApplicantID    pgtype.UUID
+	DepartmentID   pgtype.UUID
+	Title          string
+	AmountYen      pgtype.Int8
+	Details        string
+	FieldValues    []byte
+	Status         string
+	Cycle          int32
+	ActiveStepID   pgtype.UUID
+	WithdrawReason pgtype.Text
+	SubmittedAt    pgtype.Timestamptz
+	DecidedAt      pgtype.Timestamptz
+	WithdrawnAt    pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type RequestType struct {
 	ID            pgtype.UUID
 	Code          string
@@ -92,6 +121,13 @@ type RequestType struct {
 	IsActive      bool
 	CreatedAt     pgtype.Timestamptz
 	UpdatedAt     pgtype.Timestamptz
+}
+
+type RequestWatcher struct {
+	RequestID pgtype.UUID
+	UserID    pgtype.UUID
+	AddedBy   pgtype.UUID
+	CreatedAt pgtype.Timestamptz
 }
 
 type Role struct {
@@ -124,6 +160,25 @@ type Session struct {
 	RevokedAt     pgtype.Timestamptz
 	CreatedAt     pgtype.Timestamptz
 	CsrfTokenHash []byte
+}
+
+type StepInstance struct {
+	ID             pgtype.UUID
+	RequestID      pgtype.UUID
+	Cycle          int32
+	Position       int32
+	NameJa         string
+	NameEn         string
+	TargetKind     string
+	TargetRole     pgtype.Text
+	AssigneeUserID pgtype.UUID
+	ActedByUserID  pgtype.UUID
+	Status         string
+	Comment        pgtype.Text
+	ActivatedAt    pgtype.Timestamptz
+	DecidedAt      pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
 }
 
 type SystemMetum struct {

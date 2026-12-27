@@ -10,7 +10,63 @@ import (
 	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/workflow"
 )
+
+type stubWorkflowFlow struct{}
+
+func (stubWorkflowFlow) ListPendingDashboard(context.Context, workflow.Actor, workflow.ListParams) (workflow.PendingPage, error) {
+	return workflow.PendingPage{}, nil
+}
+func (stubWorkflowFlow) ListMyRequests(context.Context, workflow.Actor, workflow.ListParams) (workflow.RequestPage, error) {
+	return workflow.RequestPage{}, nil
+}
+func (stubWorkflowFlow) ListWatchedRequests(context.Context, workflow.Actor, workflow.ListParams) (workflow.RequestPage, error) {
+	return workflow.RequestPage{}, nil
+}
+func (stubWorkflowFlow) ListDepartmentRequests(context.Context, workflow.Actor, workflow.ListParams) (workflow.RequestPage, error) {
+	return workflow.RequestPage{}, nil
+}
+func (stubWorkflowFlow) CreateDraft(context.Context, workflow.Actor, workflow.CreateDraftInput) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) GetDetail(context.Context, workflow.Actor, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) UpdateDraft(context.Context, workflow.Actor, string, workflow.UpdateDraftInput) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) DeleteDraft(context.Context, workflow.Actor, string) error { return nil }
+func (stubWorkflowFlow) Submit(context.Context, workflow.Actor, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) Resubmit(context.Context, workflow.Actor, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) Withdraw(context.Context, workflow.Actor, string, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) GetPrintPayload(context.Context, workflow.Actor, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) DecideStep(context.Context, workflow.Actor, string, string, workflow.StepStatus, string) (workflow.RequestDetail, error) {
+	return workflow.RequestDetail{}, nil
+}
+func (stubWorkflowFlow) ListWatchers(context.Context, workflow.Actor, string) ([]workflow.Watcher, error) {
+	return nil, nil
+}
+func (stubWorkflowFlow) AddWatcher(context.Context, workflow.Actor, string, string) ([]workflow.Watcher, error) {
+	return nil, nil
+}
+func (stubWorkflowFlow) RemoveWatcher(context.Context, workflow.Actor, string, string) error {
+	return nil
+}
+func (stubWorkflowFlow) ListComments(context.Context, workflow.Actor, string) ([]workflow.Comment, error) {
+	return nil, nil
+}
+func (stubWorkflowFlow) CreateComment(context.Context, workflow.Actor, string, string) (workflow.Comment, error) {
+	return workflow.Comment{}, nil
+}
 
 type stubCatalogFlow struct{}
 
@@ -97,6 +153,7 @@ func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 		AdminRoleWrite: &stubAdminRoleWriter{},
 		TierLabels:     stubTierLabelStore{},
 		Catalog:        stubCatalogFlow{},
+		Workflow:       stubWorkflowFlow{},
 	}
 }
 
@@ -141,6 +198,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 			{field: "AdminRoleWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleWrite = nil }},
 			{field: "TierLabels", clear: func(d *httpapi.HandlerDeps) { d.TierLabels = nil }},
 			{field: "Catalog", clear: func(d *httpapi.HandlerDeps) { d.Catalog = nil }},
+			{field: "Workflow", clear: func(d *httpapi.HandlerDeps) { d.Workflow = nil }},
 		}
 
 		numFields := reflect.TypeFor[httpapi.HandlerDeps]().NumField()
@@ -202,7 +260,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 		if allNilErr == nil {
 			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
 		}
-		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels, Catalog"
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels, Catalog, Workflow"
 		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
 			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
 		}

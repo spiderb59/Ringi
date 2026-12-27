@@ -58,3 +58,22 @@ sequenceDiagram
 - `CGO_ENABLED=0` の単一静的 Go バイナリ（`gcr.io/distroless/static-debian12:nonroot`）に `web/dist`、`migrations/*.sql`、`api/openapi.yaml`、`docs/{en,jp}` を組み込み、TLS Ingress の背後に配置。
 - `APP_ENV=production`、`TESTDATA_ENABLED=off`（ワーカー起動なし、`/api/v1/admin/dev-tools/testdata/*` はすべて `404`、CORS なし）。
 - 起動時に組み込み `goose` マイグレーションをマネージド PostgreSQL 17 へ適用。
+
+## 5. ワークフローライフサイクルと IDOR 防御（`U4`）
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> in_review: submit（ルートスナップショット）
+    in_review --> in_review: approve（次ステップへ）
+    in_review --> approved: approve（最終承認）
+    in_review --> returned: return（10文字以上）
+    in_review --> rejected: reject（10文字以上）
+    in_review --> withdrawn: withdraw（10文字以上）
+    returned --> in_review: resubmit（Q1=B 直接再開／再構築）
+    returned --> withdrawn: withdraw（10文字以上）
+```
+
+- **可視性（`404` マスキング）**: 下書きは申請者本人のみ閲覧可能。提出済み申請は、申請者・割当承認者（他部門含む）・有効な参考共有者・同一部門の上位役職者・全件閲覧監査役のみ閲覧可能で、その他はすべて `404 Not Found` を返します。
+- **同時実行制御**: ステップ遷移は `SELECT ... FOR UPDATE` と `:execrows` ガード付きトランザクションで実行され、二重承認競合は常に 1 件のみ成功・残りは `409 Conflict` になります。
+- **監査の原子性**: すべての状態遷移は同一トランザクション内で `audit_events` を記録します。

@@ -78,3 +78,11 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[])
 -- name: DeleteDepartmentsByIDs :execrows
 DELETE FROM departments
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: DeleteRequestsByIDs :execrows
+DELETE FROM requests
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: DeleteRequestTypesByIDs :execrows
+DELETE FROM request_types
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);

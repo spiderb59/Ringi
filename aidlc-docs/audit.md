@@ -881,3 +881,36 @@
 ## 2026-12-27T15:49+09:00 — `U3-C7c`: Update Bilingual README Roadmap & Status (`unit/3-request-types-and-chains`)
 - **User Approval**: *"dont we need to updte main readme"* (`2026-12-27T15:48:48+09:00`).
 - **Action**: Updated `README.md` and `README.ja.md` roadmap checkboxes (`U3` marked complete) and Status section to reflect Unit 2 merged (PR #4) and Unit 3 ready for PR review/merge.
+
+## 2026-12-27T15:57+09:00 — `U4 Step 0` & `U4-C1`: Skills Audit + Workflow Lifecycle Schema (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Skills Audit**: Verified all governing skills for Unit 4 (`go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-security`, `go-testing`, `go-postgres-testing`) are already present in `.agents/skills/`; no manufactured `chore(skills)` commit required.
+- **Action**: Branched `unit/4-lifecycle-core` from merged `main` (`0df8d24`, PR #5); added `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances` with DB check enforcing `char_length(btrim(comment)) >= 10` on `returned`/`rejected` and `withdraw_reason >= 10` on `withdrawn`, `request_watchers`, `comments`; numbered `00007` because `00004`–`00006` exist on `main`) and `internal/store/queries/workflow.sql`; ran `make sqlc` (`vet` + `generate`).
+
+## 2026-12-27T16:00+09:00 — `U4-C2`: OpenAPI 3.1 Contract & TypeScript Schema Sync (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `Workflow` tag, `RequestIdParam`/`StepIdParam`, 18 dedicated lifecycle/queue/watcher/comment/print endpoints (paginated per Rule #9, all declaring `429`), and schemas to `api/openapi.yaml`; regenerated `web/src/api/schema.d.ts` via `npm run gen:api`. Registered route/429/checklist tests temporarily until `U4-C5`/`U4-C6`.
+
+## 2026-12-27T16:02+09:00 — `U4-C3`: Workflow State Machine, `Q1=B` Direct-Resume & Withdrawal Domain (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/workflow/{comment_rule,types,lifecycle}.go` and TDD `internal/workflow/lifecycle_test.go` (Red→Green verified) covering UTF-8 rune comment rule (`9` vs `10` Japanese runes, whitespace trimming), `Q1=B` direct-resume vs changed-chain restart, `ValidateFieldValues` against `catalog.FieldDef`, and Rule #9 pagination normalization. `go test -race ./internal/workflow/...` PASS (14 subtests).
+
+## 2026-12-27T16:03+09:00 — `U4-C4`: Department-Chain, Step-Chain & Watcher IDOR Policy (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/workflow/visibility.go` (`CanView`, `CanActOnStep`, `CanManageWatchers`, `CanComment`) and `internal/workflow/visibility_test.go` covering the full multi-department IDOR matrix (draft privacy, peer/subordinate/cross-dept/removed-watcher `404`, active watcher read-only, auditor read-only, step assignee cross-dept access). `go test -race ./internal/workflow/...` PASS (27 subtests).
+
+## 2026-12-27T16:06+09:00 — `U4-C5`: Transactional Workflow Store & Echo v5 Handlers (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/store/store_workflow.go` (`WorkflowStore` with `pgx/v5` transactions, `SELECT ... FOR UPDATE`, `:execrows` double-approve conflict guard, chain snapshot via `CatalogStore`, and transactional `insertAuditEntry`) and `internal/httpapi/workflow_handlers.go` (18 Echo v5 handlers + narrow `WorkflowFlow` interface); wired into `handler.go`, `routes.go`, `server.go`, `cmd/ringi/serve.go`, `handler_test.go`, `ratelimit_test.go`, and `internal/endpoint/harness_postgres_test.go`. Cleared `TestRateLimiter_RouteCoverage` and `TestOpenAPI_RateLimit429Coverage` from the Known Failures Register. `make lint` green (`0 issues.`, Vitest `13/13` `67/67`).
+
+## 2026-12-27T16:09+09:00 — `U4-C6`: `testcontainers-go` Lifecycle, Concurrency & IDOR Endpoint Suite (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/endpoint/workflow_postgres_test.go` and wired `exerciseWorkflowChecklist` into `TestOpenAPIEndpointChecklistAndQAWorkflow`, exercising all 19 workflow endpoints over real `postgres:17-alpine` with `-race`: draft CRUD & privacy, submit, 50-way parallel double-approve race (`1` OK / `49` Conflict), return comment rune boundary (`< 10` `422` / `>= 10` Japanese runes `200`), `Q1=B` direct-resume, reject, withdraw, decided-only `/print` (`409` on undecided), watcher add/list/remove, comments (auditor `403`, participant `201`), cross-dept/peer/removed-watcher IDOR `404`, and all 14 `audit_events` event types. `OpenAPI checklist coverage: 75/75 operations covered` — Known Failures Register is now empty.
+
+## 2026-12-27T16:11+09:00 — `U4-C7`: QA Journey Definitions `P1`–`P7` & `P10` + Ledger Cleaners (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Added `internal/store/queries/testdata.sql` `DeleteRequestsByIDs`/`DeleteRequestTypesByIDs` + `make sqlc` regen; registered children-first `request` (order `50`) and `request_type` (order `80`) cleaners in `internal/store/testdata_store.go` (updated `testdata_store_test.go`); added leaf-friendly `internal/testgen/journeys_lifecycle.go` (`LifecycleJourneySpec`, `LifecycleRunner`, `DefaultLifecycleJourneys`, `RegisterLifecycleJourneys` for `P1`–`P7` and `P10`) and unit tests in `internal/testgen/journeys_lifecycle_test.go`. `go test -short -race ./internal/testgen/... ./internal/store/...` PASS.
+
+## 2026-12-27T16:13+09:00 — `U4-C8`: Bilingual Docs, READMEs & Unit 4 Close-Out (`unit/4-lifecycle-core`)
+- **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
+- **Action**: Updated `docs/{en,jp}/database/schema.md` for `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances`, `request_watchers`, `comments`), `docs/{en,jp}/architecture/system-architecture.md` (state diagram, IDOR masking, concurrency & audit atomicity), `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md` marking Unit 4 complete (`U4-C1`–`U4-C8`) and ready for PR review/merge.

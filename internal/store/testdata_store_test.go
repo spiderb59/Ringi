@@ -15,7 +15,13 @@ func TestTestdataCoordinator_RegistersOrgCleanersChildrenFirst(t *testing.T) {
 	coord := NewTestdataCoordinator(st, eng)
 
 	got := coord.RegisteredCleanerTypes()
-	want := []string{TestdataEntityUser, TestdataEntityRole, TestdataEntityDepartment}
+	want := []string{
+		TestdataEntityRequest,
+		TestdataEntityRequestType,
+		TestdataEntityUser,
+		TestdataEntityRole,
+		TestdataEntityDepartment,
+	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("RegisteredCleanerTypes() mismatch (-want +got):\n%s", diff)
 	}
