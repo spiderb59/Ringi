@@ -18,9 +18,11 @@ import (
 	"time"
 
 	"github.com/fxamacker/cbor/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store"
@@ -139,6 +141,11 @@ func newEndpointStack(t *testing.T) *endpointStack {
 	}
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore).
 		WithAuthorization(orgStore, orgStore)
+	catalogStore := store.NewCatalogStore(pool)
+	catalogSvc, err := catalog.NewService(catalogStore, uuid.NewString)
+	if err != nil {
+		t.Fatalf("catalog.NewService: %v", err)
+	}
 
 	reg := testgen.NewRegistry()
 	eng := testgen.NewEngine(reg, clock.Now)
@@ -177,6 +184,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 		AdminRoleRead:  orgStore,
 		AdminRoleWrite: orgStore,
 		TierLabels:     orgStore,
+		Catalog:        catalogSvc,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		t.Fatalf("handlerDeps.Validate(): %v", err)

@@ -16,6 +16,7 @@ import (
 
 	"github.com/spiderb59/ringi/api"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
@@ -245,6 +246,9 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		if h.hasOrgRoutes() {
 			registerOrgRBACRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
 		}
+		if h.hasCatalogRoutes() {
+			registerCatalogRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
+		}
 	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
@@ -459,10 +463,12 @@ var sentinelMappings = []sentinelErrorRule{
 	{auth.ErrInvalidCSRFToken, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
 	{ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 	{org.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
+	{catalog.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
 
 	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
 	{auth.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 	{auth.ErrPasskeyNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
+	{catalog.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
 
 	// --- 429 Too Many Requests (OTP lockout & resend cooldown) ---
 	{auth.ErrChallengeLockedOut, http.StatusTooManyRequests, "rate_limited", reason.TooManyAttempts, "maximum verification attempts exceeded", ""},
@@ -482,8 +488,12 @@ var sentinelMappings = []sentinelErrorRule{
 	{auth.ErrNoPasskeysEnrolled, http.StatusConflict, "conflict", reason.NoPasskeysEnrolled, "no passkeys enrolled for user", ""},
 	{auth.ErrPasswordConflict, http.StatusConflict, "conflict", reason.Conflict, "password was changed concurrently", ""},
 	{org.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "resource conflict", ""},
+	{catalog.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "resource conflict", ""},
+	{catalog.ErrRequestTypeInUse, http.StatusConflict, "conflict", reason.Conflict, "request type cannot be deleted while referenced", ""},
 
 	// --- 422 Unprocessable Entity (domain & hierarchy sentinels) ---
+	{catalog.ErrSelfApproval, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "resolved approver matches applicant", "steps"},
+	{catalog.ErrNoEligibleApprover, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "no eligible active approver found", "steps"},
 	{org.ErrInvalidTier, http.StatusUnprocessableEntity, "validation_error", reason.InvalidTier, "invalid department tier", "department_tier"},
 	{org.ErrSelfReport, http.StatusUnprocessableEntity, "validation_error", reason.SelfReport, "user cannot report to themselves", "reports_to_id"},
 	{org.ErrManagerNotFound, http.StatusUnprocessableEntity, "validation_error", reason.ManagerNotFound, "manager not found", "reports_to_id"},
@@ -521,6 +531,11 @@ func mapDomainError(err error) (int, string, reason.Reason, string, []apiErrorDe
 	if errors.As(err, &testgenValErr) {
 		r := testgenValErr.EffectiveReason()
 		return http.StatusUnprocessableEntity, "validation_error", r, testgenValErr.Error(), singleFieldDetail(testgenValErr.Field, r, testgenValErr.Params, testgenValErr.Message), false
+	}
+	var catalogValErr *catalog.ValidationError
+	if errors.As(err, &catalogValErr) {
+		r := reason.InvalidValue
+		return http.StatusUnprocessableEntity, "validation_error", r, catalogValErr.Error(), singleFieldDetail(catalogValErr.Field, r, nil, catalogValErr.Message), false
 	}
 
 	for _, rule := range sentinelMappings {

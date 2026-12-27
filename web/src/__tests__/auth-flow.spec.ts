@@ -182,6 +182,24 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
       throw new Error('unimplemented in auth-flow stub')
     }),
     deleteRole: vi.fn(async () => undefined),
+    listAdminRequestTypes: vi.fn(async () => ({
+      request_types: [],
+      total: 0,
+      limit: 20,
+      offset: 0,
+    })),
+    getAdminRequestType: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    createRequestType: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    updateRequestType: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    deleteRequestType: vi.fn(async () => undefined),
+    getRequestTypeSteps: vi.fn(async () => ({ steps: [] })),
+    replaceRequestTypeSteps: vi.fn(async () => ({ steps: [] })),
     ...overrides,
   }
 }

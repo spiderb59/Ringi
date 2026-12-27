@@ -111,6 +111,8 @@ def load_web_testids(root: Path) -> set[str]:
             text = path.read_text(encoding="utf-8")
             for m in re.finditer(r'data-testid="([^"]+)"', text):
                 found.add(m.group(1))
+            for m in re.finditer(r'confirm-test-id="([^"]+)"', text):
+                found.add(m.group(1))
             for m in re.finditer(r"testId:\s*'([^']+)'", text):
                 found.add(m.group(1))
     return found
@@ -132,6 +134,8 @@ def load_backend_audit_events(root: Path) -> set[str]:
                 continue
             text = path.read_text(encoding="utf-8")
             for m in re.finditer(r'EventType:\s*"([a-z0-9_.]+)"', text):
+                events.add(m.group(1))
+            for m in re.finditer(r'EventType[A-Za-z0-9_]*\s*=\s*"([a-z0-9_.]+)"', text):
                 events.add(m.group(1))
     return events
 

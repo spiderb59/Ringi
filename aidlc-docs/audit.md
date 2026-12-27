@@ -840,3 +840,44 @@
 ## 2026-12-27T14:02+09:00 — `D6.1`: Capture and Embed JA/EN 1280×800 Screenshots (`unit/2-auth-2fa-users-rbac`)
 - **User Approval**: *"RUN ONLY: COMMIT D6.1"* (`2026-12-27T13:58:32+09:00`).
 - **Action**: Updated `web/scripts/capture-docs-screens.mjs` to explicitly toggle/verify `document.documentElement.lang` (`ja`/`en`) after login, wait for loading indicators and `networkidle`, and restore `admin@qa.local` locale to `ja`; ran `make docs-screens` against rebuilt & seeded QA (`:8090`) to capture 22 PNG screenshots (11 per locale, all `1280×800`, 39–135 KB, QA seed accounts only); embedded screenshots into all 12 JP/EN screen design docs under `docs/{jp,en}/screens/` (including `login-error.png` on `AUTH-01`); extended `scripts/check_screen_docs.py` to assert every referenced markdown image file exists on disk.
+
+## 2026-12-27T14:40+09:00 — `U3 Step 0` & `U3-C1`: Skills Audit + Request Types & Chains Schema (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Skills Audit**: Verified all governing skills for Unit 3 (`go-migrations-goose`, `go-sqlc-workflow`, `go-interfaces-and-design`, `go-error-handling`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-styling`, `ui-ux-pro-max`, `vue-components`) are already present in `.agents/skills/`; no manufactured `chore(skills)` commit required.
+- **Action**: Branched `unit/3-request-types-and-chains` from merged `main` (`3091444`); added `migrations/00006_request_types_and_chains.sql` (`request_types`, `workflow_steps` with `Q3=A` role targets and `min_amount_yen >= 0` check; numbered `00006` because `00004`/`00005` already exist on `main`) and `internal/store/queries/catalog.sql`; generated `internal/store/dbgen/catalog.sql.go` and updated `models.go`/`querier.go` via `make sqlc` (`vet` + `generate`).
+
+## 2026-12-27T14:43+09:00 — `U3-C2`: OpenAPI 3.1 Contract & TypeScript Schema Sync (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added the `Catalog` tag, `TypeIdParam`, 10 dedicated endpoints (`/api/v1/request-types`, `/{typeId}`, `/{typeId}/preview-chain`, `/api/v1/admin/request-types`, `/{typeId}`, `/{typeId}/steps` — paginated per Rule #9, all carrying `429`), and schemas to `api/openapi.yaml`; regenerated `web/src/api/schema.d.ts` via `npm run gen:api`. Registered `TestRateLimiter_RouteCoverage` (fixed in `U3-C4`) and `TestOpenAPIEndpointChecklistAndQAWorkflow` (fixed in `U3-C5`) in the Known Failures Register.
+
+## 2026-12-27T14:45+09:00 — `U3-C3`: Data-Driven Chain Resolver Domain & Unit Tests (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/catalog/{types,chain,service}.go` and TDD table-driven `internal/catalog/chain_test.go` (Red→Green verified) covering amount policy validation (`required`/`optional`/`none`, negative Yen), inclusive `min_amount_yen` boundaries (`99_999`/`100_000`/`100_001`), deterministic multi-Department-Head resolution, zero-holder errors, inactive named user rejection, and strict `Q2=B` self-approval ban (`ErrSelfApproval`). `go test -race ./internal/catalog/...` PASS (20 subtests).
+
+## 2026-12-27T14:49+09:00 — `U3-C4`: Catalog Store & Echo v5 Handlers (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/store/store_catalog.go` (`CatalogStore` over `pgx/v5` + `sqlc` with atomic step replacement and transactional `audit_events`) and `internal/httpapi/catalog_handlers.go`; wired `Catalog` into `handler.go`, `routes.go`, `server.go` (domain error & sentinel mappings), `cmd/ringi/serve.go`, and endpoint/unit test harnesses. `TestRateLimiter_RouteCoverage` now passes (removed from Known Failures Register) and `TestOpenAPI_RateLimit429Coverage` updated to `52` operations. `make lint` green (`0 issues.`).
+
+## 2026-12-27T14:52+09:00 — `U3-C5`: `testcontainers-go` Catalog & Chain-Preview Endpoint Suite (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/endpoint/catalog_postgres_test.go` and wired it into `TestOpenAPIEndpointChecklistAndQAWorkflow` covering all 10 new Unit 3 OpenAPI operations over real `postgres:17-alpine` (`401`, `403` RBAC, `403` CSRF, `409` duplicate code, `422` invalid sort, atomic step replacement, `99_999` vs `100_000` preview-chain, and `audit_events` rows). `OpenAPI checklist coverage: 55/55 operations covered` — `TestOpenAPIEndpointChecklistAndQAWorkflow` PASS (`-race`) and removed from Known Failures Register.
+
+## 2026-12-27T15:12+09:00 — `U3-C6`: Admin Request Types & Structured Chain Builder UI (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Extended `web/src/api/client.ts` with typed catalog methods; added `useAdminRequestTypes.ts`, presentational components (`RequestTypeTable.vue`, `RequestTypeForm.vue`, `ChainStepList.vue`), and thin route views (`RequestTypesView.vue`, `RequestTypeEditView.vue`, `ChainBuilderView.vue`); wired `catalog:manage`-gated routes in `router/index.ts` and sidebar link in `AuthenticatedShell.vue`; added symmetric JA/EN keys in `web/src/i18n/{ja,en}.json`; added `web/src/__tests__/chain-builder.spec.ts` (which caught & fixed Vue `number` coercion on `min_amount_yen` before calling `.trim()`). `lint:tokens` 0 violations, `vue-tsc` clean, Vitest `13/13` (`67/67`), `vite build` clean.
+
+## 2026-12-27T15:14+09:00 — `U3-C7`: Bilingual ER Schema Docs & Close-Out (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Documented `migrations/00006_request_types_and_chains.sql` (`request_types`, `workflow_steps`) in both `docs/en/database/schema.md` and `docs/jp/database/schema.md` (preserving strict file parity); updated `aidlc-docs/aidlc-state.md` marking Unit 3 complete (`U3-C1`–`U3-C7`) and ready for PR review/merge.
+
+## 2026-12-27T15:15+09:00 — `U3-C7a`: Catalog Screen Design Docs (`ADM-CAT-01`..`ADM-CAT-03`) & Screenshots (`unit/3-request-types-and-chains`)
+- **User Approval**: *"screen design docs (ADM-CAT-*"* (`2026-12-27T15:14:29+09:00`) + *"add iamges to"* (`2026-12-27T15:15:30+09:00`).
+- **Action**: Added bilingual screen design docs for `ADM-CAT-01`, `ADM-CAT-02`, and `ADM-CAT-03` under `docs/{jp,en}/screens/admin/`; updated `docs/{jp,en}/screens/README.md` and `docs/{jp,en}/screens/admin/README.md`; extended `scripts/check_screen_docs.py` for `confirm-test-id` and `EventType*` constants (`15/15` validated); fixed CSS custom properties in all 6 Unit 3 Vue files to use `tokens.css` variables (`--card-*`, `--button-*`, `--input-*`, `--badge-*`, `--font-size-*`) and 2-column form grids after visual inspection; extended `web/scripts/capture-docs-screens.mjs` and captured/embedded 6 fresh `1280×800` JA/EN screenshots (`request-types.png`, `request-type-new.png`, `chain-builder.png`, temporary `DOC_EXPENSE` cleaned up).
+
+## 2026-12-27T15:44+09:00 — `U3-C7b`: Unify Request Types UI & Search Bar with Departments/Users/Roles (`unit/3-request-types-and-chains`)
+- **User Approval**: *"thje UI and serach bars are not same as users or department make them uniform / if api needs to me modified, fix them to"* (`2026-12-27T15:20:24+09:00`) + *"yes, ad add it as a design rule"*.
+- **Action**: Aligned `RequestTypesView.vue`, `RequestTypeTable.vue`, `RequestTypeEditView.vue`, and `ChainBuilderView.vue` verbatim with `DepartmentsView.vue` / `DepartmentTable.vue` / `DepartmentEditView.vue` (labelled debounced search bar with Apply filters + Clear filters, `var(--font-size-xl)` serif heading, uniform table padding/empty-state/buttons, `ConfirmDialog` `tone="danger"`, and uniform breadcrumb styling); verified API already supports identical `search`/`sort`/`limit`/`offset` contract (no API change needed). Codified as Rule 10 (+ checklist item) in `.agents/skills/vue-components/SKILL.md` and `SKILL.ja.md`. Rebuilt QA and recaptured JA/EN `1280×800` screenshots.
+
+## 2026-12-27T15:49+09:00 — `U3-C7c`: Update Bilingual README Roadmap & Status (`unit/3-request-types-and-chains`)
+- **User Approval**: *"dont we need to updte main readme"* (`2026-12-27T15:48:48+09:00`).
+- **Action**: Updated `README.md` and `README.ja.md` roadmap checkboxes (`U3` marked complete) and Status section to reflect Unit 2 merged (PR #4) and Unit 3 ready for PR review/merge.

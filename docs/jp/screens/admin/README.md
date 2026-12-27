@@ -10,3 +10,6 @@
 - `ADM-USR-02` ユーザー作成・編集: [./ADM-USR-02-user-edit.md](./ADM-USR-02-user-edit.md)
 - `ADM-ROL-01` ロール一覧: [./ADM-ROL-01-roles-list.md](./ADM-ROL-01-roles-list.md)
 - `ADM-ROL-02` ロール作成・編集: [./ADM-ROL-02-role-edit.md](./ADM-ROL-02-role-edit.md)
+- `ADM-CAT-01` 申請種別一覧: [./ADM-CAT-01-request-types-list.md](./ADM-CAT-01-request-types-list.md)
+- `ADM-CAT-02` 申請種別作成・編集: [./ADM-CAT-02-request-type-edit.md](./ADM-CAT-02-request-type-edit.md)
+- `ADM-CAT-03` 承認経路ビルダー: [./ADM-CAT-03-chain-builder.md](./ADM-CAT-03-chain-builder.md)

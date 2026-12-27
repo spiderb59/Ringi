@@ -120,3 +120,40 @@ erDiagram
         jsonb metadata
     }
 ```
+
+## マイグレーション `00006_request_types_and_chains.sql`（Unit 3）
+
+データ駆動の申請種別定義と順序付き承認ステップ（`Q3=A` 組み込みロールターゲットおよび任意の `min_amount_yen` 以上条件）を追加します。自己承認禁止（`Q2=B`）は `internal/catalog` で強制されます。
+
+```mermaid
+erDiagram
+    REQUEST_TYPES ||--o{ WORKFLOW_STEPS : "has ordered steps"
+    USERS ||--o{ WORKFLOW_STEPS : "optional target_user_id"
+
+    REQUEST_TYPES {
+        uuid id PK
+        text code UK
+        text name_ja
+        text name_en
+        text description_ja
+        text description_en
+        text amount_policy
+        jsonb field_defs
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKFLOW_STEPS {
+        uuid id PK
+        uuid request_type_id FK
+        int position
+        text name_ja
+        text name_en
+        text target_kind
+        uuid target_user_id FK
+        text target_role
+        bigint min_amount_yen
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```

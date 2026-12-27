@@ -19,6 +19,9 @@ import UsersView from '../views/admin/UsersView.vue'
 import UserEditView from '../views/admin/UserEditView.vue'
 import RolesView from '../views/admin/RolesView.vue'
 import RoleEditView from '../views/admin/RoleEditView.vue'
+import RequestTypesView from '../views/admin/RequestTypesView.vue'
+import RequestTypeEditView from '../views/admin/RequestTypeEditView.vue'
+import ChainBuilderView from '../views/admin/ChainBuilderView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 function hasAnyPermission(
@@ -121,6 +124,30 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         name: 'admin-roles-edit',
         component: RoleEditView,
         meta: { permissions: ['rbac:manage'], titleKey: 'titles.roleEdit' },
+      },
+      {
+        path: '/admin/request-types',
+        name: 'admin-request-types',
+        component: RequestTypesView,
+        meta: { permissions: ['catalog:manage'], titleKey: 'titles.requestTypes' },
+      },
+      {
+        path: '/admin/request-types/new',
+        name: 'admin-request-types-new',
+        component: RequestTypeEditView,
+        meta: { permissions: ['catalog:manage'], titleKey: 'titles.requestTypeEdit' },
+      },
+      {
+        path: '/admin/request-types/:id/edit',
+        name: 'admin-request-types-edit',
+        component: RequestTypeEditView,
+        meta: { permissions: ['catalog:manage'], titleKey: 'titles.requestTypeEdit' },
+      },
+      {
+        path: '/admin/request-types/:id/chain',
+        name: 'admin-request-types-chain',
+        component: ChainBuilderView,
+        meta: { permissions: ['catalog:manage'], titleKey: 'titles.chainBuilder' },
       },
       {
         path: '/:pathMatch(.*)*',

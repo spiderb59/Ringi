@@ -106,6 +106,7 @@ async function captureLocale(browser, locale) {
     ['/admin/users/new', 'admin-user-edit-view', 'user-new.png', null],
     ['/admin/roles', 'admin-roles-view', 'roles.png', 'roles-loading'],
     ['/admin/roles/new', 'admin-role-edit-view', 'role-new.png', null],
+    ['/admin/request-types/new', 'admin-request-type-edit-view', 'request-type-new.png', null],
   ]
   for (const [route, testId, file, loadingTestId] of adminRoutes) {
     await page.goto(`${BASE_URL}${route}`)
@@ -120,6 +121,43 @@ async function captureLocale(browser, locale) {
     await waitForStable(page)
     await page.screenshot({ path: path.join(outAdmin, file), fullPage: false })
   }
+
+  // ADM-CAT-01 & ADM-CAT-03: create temporary sample request type, capture list + chain builder, then delete.
+  const sampleCode = 'DOC_EXPENSE'
+  await page.goto(`${BASE_URL}/admin/request-types/new`)
+  await page.getByTestId('admin-request-type-edit-view').waitFor({ state: 'visible' })
+  await page.getByTestId('rt-input-code').fill(sampleCode)
+  await page.getByTestId('rt-input-name-ja').fill('経費申請')
+  await page.getByTestId('rt-input-name-en').fill('Expense Request')
+  await page.getByTestId('rt-input-desc-ja').fill('業務経費の承認申請')
+  await page.getByTestId('rt-input-desc-en').fill('Approval request for business expenses')
+  await page.getByTestId('rt-submit').click()
+  await page.getByTestId('admin-request-types-view').waitFor({ state: 'visible' })
+  await page.getByTestId(`request-type-row-${sampleCode}`).waitFor({ state: 'visible' })
+  await ensureLocale(page, locale)
+  await waitForStable(page)
+  await page.screenshot({ path: path.join(outAdmin, 'request-types.png'), fullPage: false })
+
+  await page.getByTestId(`request-type-chain-${sampleCode}`).click()
+  await page.getByTestId('admin-chain-builder-view').waitFor({ state: 'visible' })
+  await page.getByTestId('chain-add-step').click()
+  await page.getByTestId('chain-step-name-ja-0').fill('課長承認')
+  await page.getByTestId('chain-step-name-en-0').fill('Section Chief Approval')
+  await page.getByTestId('chain-step-role-0').selectOption('applicant_section_chief')
+  await page.getByTestId('chain-add-step').click()
+  await page.getByTestId('chain-step-name-ja-1').fill('部長承認')
+  await page.getByTestId('chain-step-name-en-1').fill('Department Head Approval')
+  await page.getByTestId('chain-step-role-1').selectOption('applicant_department_head')
+  await page.getByTestId('chain-step-min-yen-1').fill('100000')
+  await ensureLocale(page, locale)
+  await waitForStable(page)
+  await page.screenshot({ path: path.join(outAdmin, 'chain-builder.png'), fullPage: false })
+
+  // Clean up temporary sample request type so QA stays tidy.
+  await page.goto(`${BASE_URL}/admin/request-types`)
+  await page.getByTestId(`request-type-delete-${sampleCode}`).click()
+  await page.getByTestId('request-type-confirm-delete').click()
+  await page.getByTestId(`request-type-row-${sampleCode}`).waitFor({ state: 'hidden' })
 
   await page.goto(`${BASE_URL}/account/security`)
   await page.getByTestId('account-security-view').waitFor({ state: 'visible' })

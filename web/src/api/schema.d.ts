@@ -612,6 +612,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/request-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active request types with server-side pagination, search, and sorting */
+        get: operations["listRequestTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/request-types/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get active request type field definitions and amount policy */
+        get: operations["getRequestType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/request-types/{typeId}/preview-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview resolved approval chain for the caller's department and amount (requests:create) */
+        post: operations["previewRequestTypeChain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/request-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all request types (active + inactive) with step counts (catalog:manage) */
+        get: operations["listAdminRequestTypes"];
+        put?: never;
+        /** Create a new request type (catalog:manage) */
+        post: operations["createRequestType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/request-types/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get request type details and ordered workflow steps (catalog:manage) */
+        get: operations["getAdminRequestType"];
+        /** Update request type metadata, amount policy, field definitions, and active status (catalog:manage) */
+        put: operations["updateRequestType"];
+        post?: never;
+        /** Delete an unused request type (catalog:manage; 409 if referenced by requests) */
+        delete: operations["deleteRequestType"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/request-types/{typeId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get ordered workflow steps for a request type (catalog:manage; fixed-size ordered chain catalog) */
+        get: operations["getRequestTypeSteps"];
+        /** Atomically replace ordered workflow steps and Yen thresholds for a request type (catalog:manage) */
+        put: operations["replaceRequestTypeSteps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1033,6 +1139,130 @@ export interface components {
             description_en: string;
             permissions: string[];
         };
+        /** @enum {string} */
+        AmountPolicy: "required" | "optional" | "none";
+        /** @enum {string} */
+        WorkflowTargetKind: "user" | "role";
+        /** @enum {string} */
+        WorkflowTargetRole: "applicant_section_chief" | "applicant_department_head" | "finance_approver";
+        RequestTypeFieldDef: {
+            key: string;
+            label_ja: string;
+            label_en: string;
+            /** @enum {string} */
+            kind: "text" | "textarea" | "date" | "number" | "select";
+            required: boolean;
+            options?: string[];
+        };
+        RequestTypeSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_ja: string;
+            name_en: string;
+            description_ja: string;
+            description_en: string;
+            amount_policy: components["schemas"]["AmountPolicy"];
+            field_defs: components["schemas"]["RequestTypeFieldDef"][];
+            is_active: boolean;
+            step_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkflowStep: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            request_type_id: string;
+            position: number;
+            name_ja: string;
+            name_en: string;
+            target_kind: components["schemas"]["WorkflowTargetKind"];
+            /** Format: uuid */
+            target_user_id?: string | null;
+            target_role?: components["schemas"]["WorkflowTargetRole"] | null;
+            min_amount_yen?: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        RequestTypeDetail: components["schemas"]["RequestTypeSummary"] & {
+            steps: components["schemas"]["WorkflowStep"][];
+        };
+        RequestTypeListResponse: {
+            request_types: components["schemas"]["RequestTypeSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        AdminRequestTypeListResponse: {
+            request_types: components["schemas"]["RequestTypeSummary"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateRequestTypeRequest: {
+            code: string;
+            name_ja: string;
+            name_en: string;
+            /** @default  */
+            description_ja: string;
+            /** @default  */
+            description_en: string;
+            amount_policy: components["schemas"]["AmountPolicy"];
+            /** @default [] */
+            field_defs: components["schemas"]["RequestTypeFieldDef"][];
+            /** @default true */
+            is_active: boolean;
+        };
+        UpdateRequestTypeRequest: {
+            name_ja: string;
+            name_en: string;
+            description_ja: string;
+            description_en: string;
+            amount_policy: components["schemas"]["AmountPolicy"];
+            field_defs: components["schemas"]["RequestTypeFieldDef"][];
+            is_active: boolean;
+        };
+        WorkflowStepInput: {
+            name_ja: string;
+            name_en: string;
+            target_kind: components["schemas"]["WorkflowTargetKind"];
+            /** Format: uuid */
+            target_user_id?: string | null;
+            target_role?: components["schemas"]["WorkflowTargetRole"] | null;
+            min_amount_yen?: number | null;
+        };
+        WorkflowStepListResponse: {
+            steps: components["schemas"]["WorkflowStep"][];
+        };
+        ReplaceWorkflowStepsRequest: {
+            steps: components["schemas"]["WorkflowStepInput"][];
+        };
+        PreviewChainRequest: {
+            amount_yen?: number | null;
+        };
+        ResolvedChainStep: {
+            position: number;
+            name_ja: string;
+            name_en: string;
+            target_kind: components["schemas"]["WorkflowTargetKind"];
+            target_role?: components["schemas"]["WorkflowTargetRole"] | null;
+            min_amount_yen?: number | null;
+            /** Format: uuid */
+            approver_user_id: string;
+            approver_name_ja: string;
+            approver_name_en: string;
+        };
+        PreviewChainResponse: {
+            /** Format: uuid */
+            request_type_id: string;
+            amount_yen?: number | null;
+            steps: components["schemas"]["ResolvedChainStep"][];
+        };
     };
     responses: {
         /** @description Unauthenticated or invalid/expired 2fa_pending challenge */
@@ -1097,6 +1327,7 @@ export interface components {
         DepartmentIdParam: string;
         UserIdParam: string;
         RoleIdParam: string;
+        TypeIdParam: string;
     };
     requestBodies: never;
     headers: never;
@@ -2321,6 +2552,291 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listRequestTypes: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring match against code or JA/EN name (max 100 chars). */
+                search?: string;
+                /** @description Whitelisted sort key (code, -code, name, -name). */
+                sort?: "code" | "-code" | "name" | "-name";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated active request types */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestTypeListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getRequestType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active request type detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestTypeSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    previewRequestTypeChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewChainRequest"];
+            };
+        };
+        responses: {
+            /** @description Resolved ordered approval chain */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewChainResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAdminRequestTypes: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring match against code or JA/EN name (max 100 chars). */
+                search?: string;
+                /** @description Whitelisted sort key (code, -code, name, -name). */
+                sort?: "code" | "-code" | "name" | "-name";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated admin request types */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRequestTypeListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createRequestType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequestTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Request type created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestTypeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAdminRequestType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request type detail with steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestTypeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateRequestType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRequestTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Request type updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestTypeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteRequestType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request type deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getRequestTypeSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered workflow steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowStepListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    replaceRequestTypeSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeId: components["parameters"]["TypeIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceWorkflowStepsRequest"];
+            };
+        };
+        responses: {
+            /** @description Replaced ordered workflow steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowStepListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
         };
     };

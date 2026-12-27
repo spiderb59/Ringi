@@ -352,6 +352,7 @@ func TestRateLimiter_RouteCoverage(t *testing.T) {
 		Handler: httpapi.NewHandler(httpapi.HandlerDeps{
 			Login:       stubLoginAlwaysInvalid{},
 			ActiveDepts: &stubActiveDeptLister{},
+			Catalog:     stubCatalogFlow{},
 		}),
 	})
 
@@ -562,7 +563,7 @@ func TestOpenAPI_RateLimit429Coverage(t *testing.T) {
 			}
 		}
 	}
-	if covered != 42 {
-		t.Fatalf("expected 42 rate-limited operations documenting 429, got %d", covered)
+	if covered != 52 {
+		t.Fatalf("expected 52 rate-limited operations documenting 429, got %d", covered)
 	}
 }
