@@ -212,24 +212,24 @@ function handleSubmit(): void {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: var(--card-padding);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 
 .form-error {
   padding: var(--space-3);
-  border: 1px solid var(--color-danger);
+  border: 1px solid var(--color-border-alert);
   border-radius: var(--radius-sm);
-  color: var(--color-danger);
-  background: var(--color-surface-subtle);
-  font-size: var(--text-sm);
+  color: var(--color-status-alert);
+  background: var(--color-bg-canvas);
+  font-size: var(--font-size-sm);
 }
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
@@ -240,24 +240,24 @@ function handleSubmit(): void {
 }
 
 .field label {
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-text-primary);
 }
 
 .field input,
 .field select,
 .field textarea {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: var(--input-padding-y) var(--input-padding-x);
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  background: var(--input-bg);
+  color: var(--color-text-primary);
   font: inherit;
 }
 
 .field input[readonly] {
-  background: var(--color-surface-subtle);
+  background: var(--color-bg-canvas);
   color: var(--color-text-muted);
 }
 
@@ -265,34 +265,37 @@ function handleSubmit(): void {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
 }
 
 .form-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--card-border);
 }
 
 .btn-primary,
 .btn-secondary {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  padding: var(--button-padding-y) var(--button-padding-x);
+  border-radius: var(--button-radius);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-primary {
-  border: 1px solid var(--color-brand);
-  background: var(--color-brand);
-  color: var(--color-on-brand);
+  border: 1px solid var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
 }
 
 .btn-secondary {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
+  border: 1px solid var(--button-border);
+  background: var(--button-bg);
+  color: var(--button-fg);
 }
 
 .btn-primary:disabled {

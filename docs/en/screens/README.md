@@ -6,7 +6,7 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 > [!NOTE]
 > The legacy `user/README.md` and `admin/README.md` files will be retired in `D7`. All new specs and updates go into the per-screen documents listed below.
 
-## Screen Catalog (12 Screens + Shared Shells)
+## Screen Catalog (15 Screens + Shared Shells)
 
 | Screen ID | Name | Routes | Required Permissions | Kind | Planned Path | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,9 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 | `ADM-USR-02` | User Create / Edit | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | Admin (shared, `mode` column) | [admin/ADM-USR-02-user-edit.md](./admin/ADM-USR-02-user-edit.md) | Complete (`D4`) |
 | `ADM-ROL-01` | Roles List | `/admin/roles` | `rbac:manage` | Admin | [admin/ADM-ROL-01-roles-list.md](./admin/ADM-ROL-01-roles-list.md) | Complete (`D5`) |
 | `ADM-ROL-02` | Role Create / Edit | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | Admin (shared, `mode` column) | [admin/ADM-ROL-02-role-edit.md](./admin/ADM-ROL-02-role-edit.md) | Complete (`D5`) |
+| `ADM-CAT-01` | Request Types List | `/admin/request-types` | `catalog:manage` | Admin | [admin/ADM-CAT-01-request-types-list.md](./admin/ADM-CAT-01-request-types-list.md) | Complete (`U3`) |
+| `ADM-CAT-02` | Request Type Create / Edit | `/admin/request-types/new`, `/admin/request-types/:id/edit` | `catalog:manage` | Admin (shared, `mode` column) | [admin/ADM-CAT-02-request-type-edit.md](./admin/ADM-CAT-02-request-type-edit.md) | Complete (`U3`) |
+| `ADM-CAT-03` | Approval Chain Builder | `/admin/request-types/:id/chain` | `catalog:manage` | Admin | [admin/ADM-CAT-03-chain-builder.md](./admin/ADM-CAT-03-chain-builder.md) | Complete (`U3`) |
 
 ## Authoring & Review Order
 

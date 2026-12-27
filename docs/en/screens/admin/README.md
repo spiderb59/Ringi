@@ -10,3 +10,6 @@ See [../README.md](../README.md) for the current index.
 - `ADM-USR-02` User Create / Edit: [./ADM-USR-02-user-edit.md](./ADM-USR-02-user-edit.md)
 - `ADM-ROL-01` Roles List: [./ADM-ROL-01-roles-list.md](./ADM-ROL-01-roles-list.md)
 - `ADM-ROL-02` Role Create / Edit: [./ADM-ROL-02-role-edit.md](./ADM-ROL-02-role-edit.md)
+- `ADM-CAT-01` Request Types List: [./ADM-CAT-01-request-types-list.md](./ADM-CAT-01-request-types-list.md)
+- `ADM-CAT-02` Request Type Create / Edit: [./ADM-CAT-02-request-type-edit.md](./ADM-CAT-02-request-type-edit.md)
+- `ADM-CAT-03` Approval Chain Builder: [./ADM-CAT-03-chain-builder.md](./ADM-CAT-03-chain-builder.md)

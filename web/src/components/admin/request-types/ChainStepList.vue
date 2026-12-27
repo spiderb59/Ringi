@@ -186,10 +186,10 @@ function userLabel(u: UserDirectoryItem): string {
 .empty-state {
   padding: var(--space-6);
   text-align: center;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px dashed var(--card-border);
+  border-radius: var(--card-radius);
   color: var(--color-text-muted);
-  background: var(--color-surface);
+  background: var(--card-bg);
 }
 
 .step-list {
@@ -206,9 +206,9 @@ function userLabel(u: UserDirectoryItem): string {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 
 .step-header {
@@ -224,7 +224,7 @@ function userLabel(u: UserDirectoryItem): string {
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -235,20 +235,20 @@ function userLabel(u: UserDirectoryItem): string {
 }
 
 .field label {
-  font-size: var(--text-xs);
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
 
 .field input,
 .field select {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: var(--input-padding-y) var(--input-padding-x);
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  background: var(--input-bg);
+  color: var(--color-text-primary);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
 }
 
 .chain-footer {
@@ -259,38 +259,38 @@ function userLabel(u: UserDirectoryItem): string {
 
 .btn-sm {
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-xs);
+  border: 1px solid var(--button-border);
+  border-radius: var(--button-radius);
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font-size: var(--font-size-xs);
   cursor: pointer;
 }
 
 .btn-danger {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
+  border-color: var(--badge-alert-fg);
+  color: var(--badge-alert-fg);
 }
 
 .btn-primary,
 .btn-secondary {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  padding: var(--button-padding-y) var(--button-padding-x);
+  border-radius: var(--button-radius);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-primary {
-  border: 1px solid var(--color-brand);
-  background: var(--color-brand);
-  color: var(--color-on-brand);
+  border: 1px solid var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
 }
 
 .btn-secondary {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
+  border: 1px solid var(--button-border);
+  background: var(--button-bg);
+  color: var(--button-fg);
 }
 
 .btn-sm:disabled,

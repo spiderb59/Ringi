@@ -119,32 +119,37 @@ function displayName(rt: RequestTypeSummary): string {
 <style scoped>
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
 }
 
 .data-table th,
 .data-table td {
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--card-border);
   text-align: left;
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .data-table thead th {
   position: sticky;
   top: 0;
-  background: var(--color-surface-subtle);
+  background: var(--color-bg-canvas);
   color: var(--color-text-muted);
   font-weight: 600;
-  font-size: var(--text-xs);
+  font-size: var(--font-size-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -169,16 +174,16 @@ function displayName(rt: RequestTypeSummary): string {
 
 .status-badge {
   display: inline-block;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font-size: var(--text-xs);
+  padding: var(--badge-padding-y) var(--badge-padding-x);
+  border-radius: var(--badge-radius);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
 .status-inactive {
-  color: var(--color-text-muted);
+  color: var(--badge-alert-fg);
 }
 
 .actions-col,
@@ -194,22 +199,22 @@ function displayName(rt: RequestTypeSummary): string {
 
 .row-btn {
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-xs);
+  border: 1px solid var(--button-border);
+  border-radius: var(--button-radius);
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font-size: var(--font-size-xs);
   font-weight: 600;
   cursor: pointer;
 }
 
 .row-btn:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
+  border-color: var(--button-hover-border);
 }
 
 .row-btn-danger {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
+  border-color: var(--badge-alert-fg);
+  color: var(--badge-alert-fg);
 }
 
 .row-btn:disabled {

@@ -153,34 +153,36 @@ const typeDisplayName = computed(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
 .admin-page h1 {
   margin: 0;
-  font-size: var(--text-2xl);
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  color: var(--color-text-accent);
 }
 
 .page-subtitle {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
 }
 
 .form-error {
   padding: var(--space-3);
-  border: 1px solid var(--color-danger);
+  border: 1px solid var(--color-border-alert);
   border-radius: var(--radius-sm);
-  color: var(--color-danger);
-  background: var(--color-surface-subtle);
-  font-size: var(--text-sm);
+  color: var(--color-status-alert);
+  background: var(--color-bg-canvas);
+  font-size: var(--font-size-sm);
 }
 
 .state-box {
   padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 </style>

@@ -6,7 +6,7 @@
 > [!NOTE]
 > 旧 `user/README.md` および `admin/README.md` は `D7` で廃止・整理予定です。新規作成・更新は本インデックスの個別設計書に対して行います。
 
-## 画面一覧（全12画面 + 共通シェル）
+## 画面一覧（全15画面 + 共通シェル）
 
 | 画面ID | 画面名 | ルート | 必要権限 | 種別 | 設計書ファイル（予定） | 状態 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,9 @@
 | `ADM-USR-02` | ユーザー作成・編集 | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | 管理（共用・`mode` 列） | [admin/ADM-USR-02-user-edit.md](./admin/ADM-USR-02-user-edit.md) | 完了（`D4`） |
 | `ADM-ROL-01` | ロール一覧 | `/admin/roles` | `rbac:manage` | 管理 | [admin/ADM-ROL-01-roles-list.md](./admin/ADM-ROL-01-roles-list.md) | 完了（`D5`） |
 | `ADM-ROL-02` | ロール作成・編集 | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | 管理（共用・`mode` 列） | [admin/ADM-ROL-02-role-edit.md](./admin/ADM-ROL-02-role-edit.md) | 完了（`D5`） |
+| `ADM-CAT-01` | 申請種別一覧 | `/admin/request-types` | `catalog:manage` | 管理 | [admin/ADM-CAT-01-request-types-list.md](./admin/ADM-CAT-01-request-types-list.md) | 完了（`U3`） |
+| `ADM-CAT-02` | 申請種別作成・編集 | `/admin/request-types/new`, `/admin/request-types/:id/edit` | `catalog:manage` | 管理（共用・`mode` 列） | [admin/ADM-CAT-02-request-type-edit.md](./admin/ADM-CAT-02-request-type-edit.md) | 完了（`U3`） |
+| `ADM-CAT-03` | 承認経路ビルダー | `/admin/request-types/:id/chain` | `catalog:manage` | 管理 | [admin/ADM-CAT-03-chain-builder.md](./admin/ADM-CAT-03-chain-builder.md) | 完了（`U3`） |
 
 ## 作成・レビュー順序
 

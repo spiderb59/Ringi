@@ -74,19 +74,21 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
 .admin-page h1 {
   margin: 0;
-  font-size: var(--text-2xl);
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  color: var(--color-text-accent);
 }
 
 .state-box {
   padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 </style>

@@ -869,3 +869,7 @@
 ## 2026-12-27T15:14+09:00 — `U3-C7`: Bilingual ER Schema Docs & Close-Out (`unit/3-request-types-and-chains`)
 - **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
 - **Action**: Documented `migrations/00006_request_types_and_chains.sql` (`request_types`, `workflow_steps`) in both `docs/en/database/schema.md` and `docs/jp/database/schema.md` (preserving strict file parity); updated `aidlc-docs/aidlc-state.md` marking Unit 3 complete (`U3-C1`–`U3-C7`) and ready for PR review/merge.
+
+## 2026-12-27T15:15+09:00 — `U3-C7a`: Catalog Screen Design Docs (`ADM-CAT-01`..`ADM-CAT-03`) & Screenshots (`unit/3-request-types-and-chains`)
+- **User Approval**: *"screen design docs (ADM-CAT-*"* (`2026-12-27T15:14:29+09:00`) + *"add iamges to"* (`2026-12-27T15:15:30+09:00`).
+- **Action**: Added bilingual screen design docs for `ADM-CAT-01`, `ADM-CAT-02`, and `ADM-CAT-03` under `docs/{jp,en}/screens/admin/`; updated `docs/{jp,en}/screens/README.md` and `docs/{jp,en}/screens/admin/README.md`; extended `scripts/check_screen_docs.py` for `confirm-test-id` and `EventType*` constants (`15/15` validated); fixed CSS custom properties in all 6 Unit 3 Vue files to use `tokens.css` variables (`--card-*`, `--button-*`, `--input-*`, `--badge-*`, `--font-size-*`) and 2-column form grids after visual inspection; extended `web/scripts/capture-docs-screens.mjs` and captured/embedded 6 fresh `1280×800` JA/EN screenshots (`request-types.png`, `request-type-new.png`, `chain-builder.png`, temporary `DOC_EXPENSE` cleaned up).
