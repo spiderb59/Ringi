@@ -49,6 +49,19 @@ export type RoleDetail = components['schemas']['RoleDetail']
 export type RoleListResponse = components['schemas']['RoleListResponse']
 export type CreateRoleRequest = components['schemas']['CreateRoleRequest']
 export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest']
+export type AmountPolicy = components['schemas']['AmountPolicy']
+export type WorkflowTargetKind = components['schemas']['WorkflowTargetKind']
+export type WorkflowTargetRole = components['schemas']['WorkflowTargetRole']
+export type RequestTypeFieldDef = components['schemas']['RequestTypeFieldDef']
+export type RequestTypeSummary = components['schemas']['RequestTypeSummary']
+export type RequestTypeDetail = components['schemas']['RequestTypeDetail']
+export type AdminRequestTypeListResponse = components['schemas']['AdminRequestTypeListResponse']
+export type CreateRequestTypeRequest = components['schemas']['CreateRequestTypeRequest']
+export type UpdateRequestTypeRequest = components['schemas']['UpdateRequestTypeRequest']
+export type WorkflowStep = components['schemas']['WorkflowStep']
+export type WorkflowStepInput = components['schemas']['WorkflowStepInput']
+export type WorkflowStepListResponse = components['schemas']['WorkflowStepListResponse']
+export type ReplaceWorkflowStepsRequest = components['schemas']['ReplaceWorkflowStepsRequest']
 
 export interface ListAdminUsersFilter {
   department_id?: string
@@ -468,6 +481,59 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
     deleteRole(roleId: string): Promise<void> {
       return requestJson<void>('DELETE', `/api/v1/admin/rbac/roles/${encodeURIComponent(roleId)}`)
+    },
+    listAdminRequestTypes(filter: ListPageFilter = {}): Promise<AdminRequestTypeListResponse> {
+      const params = new URLSearchParams()
+      if (filter.search) params.set('search', filter.search)
+      if (filter.sort) params.set('sort', filter.sort)
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset))
+      const qs = params.toString()
+      return requestJson<AdminRequestTypeListResponse>(
+        'GET',
+        qs ? `/api/v1/admin/request-types?${qs}` : '/api/v1/admin/request-types',
+      )
+    },
+    getAdminRequestType(typeId: string): Promise<RequestTypeDetail> {
+      return requestJson<RequestTypeDetail>(
+        'GET',
+        `/api/v1/admin/request-types/${encodeURIComponent(typeId)}`,
+      )
+    },
+    createRequestType(payload: CreateRequestTypeRequest): Promise<RequestTypeDetail> {
+      return requestJson<RequestTypeDetail>('POST', '/api/v1/admin/request-types', payload)
+    },
+    updateRequestType(
+      typeId: string,
+      payload: UpdateRequestTypeRequest,
+    ): Promise<RequestTypeDetail> {
+      return requestJson<RequestTypeDetail>(
+        'PUT',
+        `/api/v1/admin/request-types/${encodeURIComponent(typeId)}`,
+        payload,
+      )
+    },
+    deleteRequestType(typeId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/admin/request-types/${encodeURIComponent(typeId)}`,
+      )
+    },
+    getRequestTypeSteps(typeId: string): Promise<WorkflowStepListResponse> {
+      return requestJson<WorkflowStepListResponse>(
+        'GET',
+        `/api/v1/admin/request-types/${encodeURIComponent(typeId)}/steps`,
+      )
+    },
+    replaceRequestTypeSteps(
+      typeId: string,
+      payload: ReplaceWorkflowStepsRequest,
+    ): Promise<WorkflowStepListResponse> {
+      return requestJson<WorkflowStepListResponse>(
+        'PUT',
+        `/api/v1/admin/request-types/${encodeURIComponent(typeId)}/steps`,
+        payload,
+      )
     },
   }
 }

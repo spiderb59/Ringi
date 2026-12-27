@@ -38,6 +38,9 @@ const canManageUsers = computed(() => {
   )
 })
 const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
+const canManageCatalog = computed(
+  () => auth.user?.permissions.includes('catalog:manage') ?? false,
+)
 
 const accountItems = computed<SidebarNavItem[]>(() => [
   {
@@ -87,6 +90,15 @@ const adminItems = computed<SidebarNavItem[]>(() => {
       href: '/admin/departments/tier-labels',
       testId: 'nav-admin-tier-labels',
       active: route.path.startsWith('/admin/departments/tier-labels'),
+    })
+  }
+  if (canManageCatalog.value) {
+    items.push({
+      id: 'admin-request-types',
+      label: t('app.navRequestTypes'),
+      href: '/admin/request-types',
+      testId: 'nav-admin-request-types',
+      active: route.path.startsWith('/admin/request-types'),
     })
   }
   return items

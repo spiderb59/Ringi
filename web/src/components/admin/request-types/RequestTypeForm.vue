@@ -1,0 +1,302 @@
+<script setup lang="ts">
+import { reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { AmountPolicy, RequestTypeDetail } from '../../../api/client'
+import type { RequestTypeSavePayload } from '../../../composables/useAdminRequestTypes'
+
+const props = defineProps<{
+  existing: RequestTypeDetail | null
+  saving: boolean
+  error: string | null
+}>()
+
+const emit = defineEmits<{
+  save: [payload: RequestTypeSavePayload]
+  cancel: []
+}>()
+
+const { t } = useI18n()
+
+const form = reactive({
+  code: '',
+  name_ja: '',
+  name_en: '',
+  description_ja: '',
+  description_en: '',
+  amount_policy: 'required' as AmountPolicy,
+  is_active: true,
+})
+const localError = ref<string | null>(null)
+
+watch(
+  () => props.existing,
+  (val) => {
+    if (val) {
+      form.code = val.code
+      form.name_ja = val.name_ja
+      form.name_en = val.name_en
+      form.description_ja = val.description_ja
+      form.description_en = val.description_en
+      form.amount_policy = val.amount_policy
+      form.is_active = val.is_active
+    } else {
+      form.code = ''
+      form.name_ja = ''
+      form.name_en = ''
+      form.description_ja = ''
+      form.description_en = ''
+      form.amount_policy = 'required'
+      form.is_active = true
+    }
+    localError.value = null
+  },
+  { immediate: true },
+)
+
+function handleSubmit(): void {
+  localError.value = null
+  const trimmedCode = form.code.trim()
+  const trimmedJa = form.name_ja.trim()
+  const trimmedEn = form.name_en.trim()
+  if ((!props.existing && !trimmedCode) || !trimmedJa || !trimmedEn) {
+    localError.value = t('admin.requestTypes.validationRequired')
+    return
+  }
+  if (!props.existing) {
+    emit('save', {
+      id: null,
+      data: {
+        code: trimmedCode,
+        name_ja: trimmedJa,
+        name_en: trimmedEn,
+        description_ja: form.description_ja.trim(),
+        description_en: form.description_en.trim(),
+        amount_policy: form.amount_policy,
+        field_defs: [],
+        is_active: form.is_active,
+      },
+    })
+    return
+  }
+  emit('save', {
+    id: props.existing.id,
+    code: props.existing.code,
+    data: {
+      name_ja: trimmedJa,
+      name_en: trimmedEn,
+      description_ja: form.description_ja.trim(),
+      description_en: form.description_en.trim(),
+      amount_policy: form.amount_policy,
+      field_defs: props.existing.field_defs,
+      is_active: form.is_active,
+    },
+  })
+}
+</script>
+
+<template>
+  <form
+    class="card-form"
+    novalidate
+    data-testid="request-type-form"
+    @submit.prevent="handleSubmit"
+  >
+    <div
+      v-if="localError || error"
+      class="form-error"
+      role="alert"
+      aria-live="assertive"
+      data-testid="request-type-form-error"
+    >
+      {{ localError || error }}
+    </div>
+
+    <div class="field-grid">
+      <div class="field">
+        <label for="rt-code">{{ t('admin.requestTypes.codeLabel') }}</label>
+        <input
+          id="rt-code"
+          v-model="form.code"
+          type="text"
+          maxlength="64"
+          :readonly="Boolean(existing)"
+          :required="!existing"
+          data-testid="rt-input-code"
+        />
+      </div>
+
+      <div class="field">
+        <label for="rt-amount-policy">{{ t('admin.requestTypes.amountPolicyLabel') }}</label>
+        <select
+          id="rt-amount-policy"
+          v-model="form.amount_policy"
+          data-testid="rt-select-amount-policy"
+        >
+          <option value="required">{{ t('admin.requestTypes.policy.required') }}</option>
+          <option value="optional">{{ t('admin.requestTypes.policy.optional') }}</option>
+          <option value="none">{{ t('admin.requestTypes.policy.none') }}</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="rt-name-ja">{{ t('admin.requestTypes.nameJaLabel') }}</label>
+        <input
+          id="rt-name-ja"
+          v-model="form.name_ja"
+          type="text"
+          required
+          data-testid="rt-input-name-ja"
+        />
+      </div>
+
+      <div class="field">
+        <label for="rt-name-en">{{ t('admin.requestTypes.nameEnLabel') }}</label>
+        <input
+          id="rt-name-en"
+          v-model="form.name_en"
+          type="text"
+          required
+          data-testid="rt-input-name-en"
+        />
+      </div>
+
+      <div class="field">
+        <label for="rt-desc-ja">{{ t('admin.requestTypes.descJaLabel') }}</label>
+        <textarea
+          id="rt-desc-ja"
+          v-model="form.description_ja"
+          rows="2"
+          data-testid="rt-input-desc-ja"
+        />
+      </div>
+
+      <div class="field">
+        <label for="rt-desc-en">{{ t('admin.requestTypes.descEnLabel') }}</label>
+        <textarea
+          id="rt-desc-en"
+          v-model="form.description_en"
+          rows="2"
+          data-testid="rt-input-desc-en"
+        />
+      </div>
+    </div>
+
+    <label class="checkbox-row">
+      <input v-model="form.is_active" type="checkbox" data-testid="rt-checkbox-active" />
+      <span>{{ t('admin.requestTypes.activeLabel') }}</span>
+    </label>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-secondary"
+        data-testid="rt-cancel"
+        @click="emit('cancel')"
+      >
+        {{ t('admin.requestTypes.cancelButton') }}
+      </button>
+      <button
+        type="submit"
+        class="btn-primary"
+        :disabled="saving"
+        data-testid="rt-submit"
+      >
+        {{ saving ? t('admin.requestTypes.savingButton') : t('admin.requestTypes.saveButton') }}
+      </button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.card-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.form-error {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  background: var(--color-surface-subtle);
+  font-size: var(--text-sm);
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.field input,
+.field select,
+.field textarea {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.field input[readonly] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+}
+
+.checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.btn-primary,
+.btn-secondary {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary {
+  border: 1px solid var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.btn-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+</style>
