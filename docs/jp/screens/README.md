@@ -15,9 +15,9 @@
 | `AUTH-01` | サインイン | `/login` | なし | 利用者 | [auth/AUTH-01-login.md](./auth/AUTH-01-login.md) | 完了（`D1`） |
 | `AUTH-02` | 二要素認証（OTP / パスキー） | `/login/2fa` | 事前認証（`preauth`） | 利用者 | [auth/AUTH-02-two-factor.md](./auth/AUTH-02-two-factor.md) | 完了（`D2`） |
 | `ACCT-01` | アカウントとセキュリティ | `/account/security` | 認証済み | 利用者 | [account/ACCT-01-account-security.md](./account/ACCT-01-account-security.md) | 完了（`D2`） |
-| `ADM-DEP-01` | 部署一覧 | `/admin/departments` | `departments:manage` | 管理 | `admin/ADM-DEP-01-departments-list.md` | 予定（`D3`） |
-| `ADM-DEP-02` | 部署作成・編集 | `/admin/departments/new`, `/admin/departments/:id/edit` | `departments:manage` | 管理（共用・`mode` 列） | `admin/ADM-DEP-02-department-edit.md` | 予定（`D3`） |
-| `ADM-DEP-03` | 階層ラベル設定 | `/admin/departments/tier-labels` | `departments:manage` | 管理 | `admin/ADM-DEP-03-tier-labels.md` | 予定（`D3`） |
+| `ADM-DEP-01` | 部署一覧 | `/admin/departments` | `departments:manage` | 管理 | [admin/ADM-DEP-01-departments-list.md](./admin/ADM-DEP-01-departments-list.md) | 完了（`D3`） |
+| `ADM-DEP-02` | 部署作成・編集 | `/admin/departments/new`, `/admin/departments/:id/edit` | `departments:manage` | 管理（共用・`mode` 列） | [admin/ADM-DEP-02-department-edit.md](./admin/ADM-DEP-02-department-edit.md) | 完了（`D3`） |
+| `ADM-DEP-03` | 階層ラベル設定 | `/admin/departments/tier-labels` | `departments:manage` | 管理 | [admin/ADM-DEP-03-tier-labels.md](./admin/ADM-DEP-03-tier-labels.md) | 完了（`D3`） |
 | `ADM-USR-01` | ユーザー一覧 | `/admin/users` | `users:manage` / `rbac:manage` / `users:manage_2fa` | 管理 | `admin/ADM-USR-01-users-list.md` | 予定（`D4`） |
 | `ADM-USR-02` | ユーザー作成・編集 | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | 管理（共用・`mode` 列） | `admin/ADM-USR-02-user-edit.md` | 予定（`D4`） |
 | `ADM-ROL-01` | ロール一覧 | `/admin/roles` | `rbac:manage` | 管理 | `admin/ADM-ROL-01-roles-list.md` | 予定（`D5`） |

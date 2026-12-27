@@ -15,9 +15,9 @@ See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./T
 | `AUTH-01` | Sign In | `/login` | none | User | [auth/AUTH-01-login.md](./auth/AUTH-01-login.md) | Complete (`D1`) |
 | `AUTH-02` | Two-Factor Auth (OTP / Passkey) | `/login/2fa` | pre-auth (`preauth`) | User | [auth/AUTH-02-two-factor.md](./auth/AUTH-02-two-factor.md) | Complete (`D2`) |
 | `ACCT-01` | Account & Security | `/account/security` | authenticated | User | [account/ACCT-01-account-security.md](./account/ACCT-01-account-security.md) | Complete (`D2`) |
-| `ADM-DEP-01` | Departments List | `/admin/departments` | `departments:manage` | Admin | `admin/ADM-DEP-01-departments-list.md` | Planned (`D3`) |
-| `ADM-DEP-02` | Department Create / Edit | `/admin/departments/new`, `/admin/departments/:id/edit` | `departments:manage` | Admin (shared, `mode` column) | `admin/ADM-DEP-02-department-edit.md` | Planned (`D3`) |
-| `ADM-DEP-03` | Tier Labels | `/admin/departments/tier-labels` | `departments:manage` | Admin | `admin/ADM-DEP-03-tier-labels.md` | Planned (`D3`) |
+| `ADM-DEP-01` | Departments List | `/admin/departments` | `departments:manage` | Admin | [admin/ADM-DEP-01-departments-list.md](./admin/ADM-DEP-01-departments-list.md) | Complete (`D3`) |
+| `ADM-DEP-02` | Department Create / Edit | `/admin/departments/new`, `/admin/departments/:id/edit` | `departments:manage` | Admin (shared, `mode` column) | [admin/ADM-DEP-02-department-edit.md](./admin/ADM-DEP-02-department-edit.md) | Complete (`D3`) |
+| `ADM-DEP-03` | Tier Labels | `/admin/departments/tier-labels` | `departments:manage` | Admin | [admin/ADM-DEP-03-tier-labels.md](./admin/ADM-DEP-03-tier-labels.md) | Complete (`D3`) |
 | `ADM-USR-01` | Users List | `/admin/users` | `users:manage` / `rbac:manage` / `users:manage_2fa` | Admin | `admin/ADM-USR-01-users-list.md` | Planned (`D4`) |
 | `ADM-USR-02` | User Create / Edit | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | Admin (shared, `mode` column) | `admin/ADM-USR-02-user-edit.md` | Planned (`D4`) |
 | `ADM-ROL-01` | Roles List | `/admin/roles` | `rbac:manage` | Admin | `admin/ADM-ROL-01-roles-list.md` | Planned (`D5`) |
