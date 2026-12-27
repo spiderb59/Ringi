@@ -20,6 +20,12 @@
     "navRequestTypes": "Request types",
     "navAccountSection": "Account",
     "navAdminSection": "Administration",
+    "navWorkflowSection": "Workflow",
+    "navPending": "Pending approvals",
+    "navMyRequests": "My requests",
+    "navWatchedRequests": "Shared with me",
+    "navDeptRequests": "Department requests",
+    "navNewRequest": "New request",
     "skipToContent": "Skip to main content",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
@@ -422,6 +428,17 @@
     "pattern": "Pattern",
     "count": "Count"
   },
+  "status": {
+    "draft": "Draft",
+    "in_review": "In review",
+    "returned": "Returned",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrawn",
+    "waiting": "Waiting",
+    "active": "Pending",
+    "cancelled": "Cancelled"
+  },
   "titles": {
     "login": "Sign in",
     "twoFactor": "Two-factor verification",
@@ -436,6 +453,13 @@
     "requestTypes": "Request Types",
     "requestTypeEdit": "Request Type Detail",
     "chainBuilder": "Approval Chain Builder",
+    "pending": "Pending Approvals",
+    "myRequests": "My Requests",
+    "watchedRequests": "Shared with Me",
+    "deptRequests": "Department Requests",
+    "requestCompose": "New Request",
+    "requestDetail": "Request Detail",
+    "requestPrint": "Print Request",
     "notFound": "Not found"
   },
   "errors": {

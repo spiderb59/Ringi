@@ -914,3 +914,8 @@
 ## 2026-12-27T16:13+09:00 — `U4-C8`: Bilingual Docs, READMEs & Unit 4 Close-Out (`unit/4-lifecycle-core`)
 - **User Approval**: *"run unit 4"* (`2026-12-27T15:57:04+09:00`).
 - **Action**: Updated `docs/{en,jp}/database/schema.md` for `migrations/00007_workflow_lifecycle.sql` (`requests`, `step_instances`, `request_watchers`, `comments`), `docs/{en,jp}/architecture/system-architecture.md` (state diagram, IDOR masking, concurrency & audit atomicity), `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md` marking Unit 4 complete (`U4-C1`–`U4-C8`) and ready for PR review/merge.
+
+## 2026-12-27T23:16+09:00 — `U5-C1`: Wait-Time Formatter, Glyph Status Badges & Sidebar Extension (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Skills Audit**: Verified governing skills (`design-system`, `ui-ux-pro-max`, `ui-styling`, `design`, `brand`, `go-vue-spa-integration`, `vue-components`) present in `.agents/skills/`.
+- **Action**: Branched `unit/5-core-screens` from merged `main` (`d235c06`, PR #6); added `web/src/utils/waitTime.ts` (JA/EN wait-time formatting, 72h stale flag, `sortOldestWaitingFirst`, `countTrimmedRunes`), `web/src/components/ui/{StatusBadge,DepartmentBadge}.vue` (non-colour glyph-paired badges using `tokens.css`), optional `workflowItems` section in `web/src/components/layout/AppSidebar.vue`, and symmetric `status` / `titles` / `app.navWorkflow*` keys in `web/src/i18n/{ja,en}.json`.

@@ -20,6 +20,12 @@
     "navRequestTypes": "申請種別・承認経路",
     "navAccountSection": "アカウント",
     "navAdminSection": "管理",
+    "navWorkflowSection": "稟議ワークフロー",
+    "navPending": "承認待ち",
+    "navMyRequests": "自分の申請",
+    "navWatchedRequests": "参考共有（CC）",
+    "navDeptRequests": "部署の申請",
+    "navNewRequest": "新規申請",
     "skipToContent": "メインコンテンツへ移動",
     "openMenu": "ナビゲーションメニューを開く",
     "closeMenu": "ナビゲーションメニューを閉じる",
@@ -422,6 +428,17 @@
     "pattern": "パターン",
     "count": "件数"
   },
+  "status": {
+    "draft": "下書き",
+    "in_review": "承認中",
+    "returned": "差し戻し",
+    "approved": "承認済み",
+    "rejected": "却下",
+    "withdrawn": "取り下げ",
+    "waiting": "待機中",
+    "active": "承認待ち",
+    "cancelled": "キャンセル"
+  },
   "titles": {
     "login": "サインイン",
     "twoFactor": "二要素認証",
@@ -436,6 +453,13 @@
     "requestTypes": "申請種別管理",
     "requestTypeEdit": "申請種別詳細",
     "chainBuilder": "承認経路ビルダー",
+    "pending": "承認待ちダッシュボード",
+    "myRequests": "自分の申請",
+    "watchedRequests": "参考共有（CC）",
+    "deptRequests": "部署の申請",
+    "requestCompose": "新規申請",
+    "requestDetail": "申請詳細",
+    "requestPrint": "稟議書印刷",
     "notFound": "ページが見つかりません"
   },
   "errors": {

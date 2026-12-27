@@ -2,7 +2,7 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 4 (`unit/4-lifecycle-core`, `U4-C1`–`U4-C8` complete — ready for PR review/merge)**
+- **Current Phase**: **CONSTRUCTION — Unit 5 (`unit/5-core-screens`, `U5-C1` complete)**
 - **Active Branch**: `unit/4-lifecycle-core`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
@@ -39,7 +39,7 @@
 - [x] **U3 — Request Types & Chain Configuration (Amount Rule as Data)** (`unit/3-request-types-and-chains` — merged in PR #5 at `0df8d24`)
 - [x] **U4 — Lifecycle Core (Direct-Resume Return, Proper Reject Comments, Withdraw & Dept-Chain IDOR)** (`unit/4-lifecycle-core` — `U4-C1`–`U4-C8` complete, `75/75` OpenAPI operations)
 - [ ] **U4B — Post-U4 Bilingual Docs Folder Consolidation Pack** (`unit/4b-bilingual-docs-pack` — chunk `U4B-C1`, `not fed`)
-- [ ] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — chunks `U5-C1`..`U5-C7`, `not fed`)
+- [ ] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — `U5-C1` done, `U5-C2`..`U5-C7` next)
 - [ ] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — chunks `U6-C1`..`U6-C9`, `not fed`)
 - [ ] **U7 — Append-Only Audit Coverage, Auditor Explorer, Ops Dashboard & `/admin/docs`** (`unit/7-audit-and-ops-dashboard` — chunks `U7-C1`..`U7-C8`, `not fed`)
 - [ ] **U8 — Design System & JA/EN i18n Polish Pass** (`unit/8-design-and-i18n-polish` — chunks `U8-C1`..`U8-C5`, `not fed`)
