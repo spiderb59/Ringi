@@ -60,7 +60,7 @@ func (w *ReminderWorker) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			w.RunOnce(ctx)
+			_, _ = w.RunOnce(ctx)
 		}
 	}
 }
