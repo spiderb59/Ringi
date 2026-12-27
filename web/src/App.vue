@@ -3,13 +3,13 @@ import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import {
-  BASE_DOCUMENT_TITLE,
   fetchSystemMeta,
   formatDocumentTitle,
   isQAEnvironment,
   type Locale,
   type MetaResponse,
 } from './api/client'
+import { readStoredLocale, resolveLocale, writeStoredLocale } from './i18n/locale'
 import AuthenticatedShell from './components/layout/AuthenticatedShell.vue'
 import CenteredAuthShell from './components/layout/CenteredAuthShell.vue'
 import ToastRegion from './components/ui/ToastRegion.vue'
@@ -31,7 +31,11 @@ const showAuthenticatedShell = computed(
 
 watchEffect(() => {
   if (typeof document !== 'undefined') {
-    document.title = formatDocumentTitle(BASE_DOCUMENT_TITLE, meta.value)
+    document.documentElement.lang = locale.value
+    const product = meta.value?.product_name || t('app.name')
+    const titleKey = typeof route.meta.titleKey === 'string' ? route.meta.titleKey : ''
+    const baseTitle = titleKey ? `${t(titleKey)} | ${product}` : product
+    document.title = formatDocumentTitle(baseTitle, meta.value)
   }
 })
 
@@ -48,6 +52,7 @@ watch(
 async function toggleLocale(): Promise<void> {
   const nextLocale: Locale = locale.value === 'ja' ? 'en' : 'ja'
   locale.value = nextLocale
+  writeStoredLocale(nextLocale)
   if (auth.isAuthenticated) {
     try {
       await auth.updateLocale(nextLocale)
@@ -70,6 +75,12 @@ async function handleSignOut(): Promise<void> {
 onMounted(async () => {
   try {
     meta.value = await fetchSystemMeta()
+    locale.value = resolveLocale({
+      userLocale: auth.user?.locale,
+      storedLocale: readStoredLocale(),
+      metaDefaultLocale: meta.value?.default_locale,
+      browserLanguages: typeof navigator !== 'undefined' ? navigator.languages : undefined,
+    })
     status.value = 'ready'
   } catch {
     status.value = 'error'

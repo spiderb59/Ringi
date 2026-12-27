@@ -27,6 +27,7 @@
     "signingOut": "サインアウト中…"
   },
   "common": {
+    "breadcrumb": "パンくずリスト",
     "confirm": "確定",
     "cancel": "キャンセル",
     "dismiss": "閉じる",
@@ -348,6 +349,19 @@
     "offset": "オフセット",
     "pattern": "パターン",
     "count": "件数"
+  },
+  "titles": {
+    "login": "サインイン",
+    "twoFactor": "二要素認証",
+    "accountSecurity": "アカウントとセキュリティ",
+    "departments": "部門管理",
+    "departmentEdit": "部門詳細",
+    "tierLabels": "役職階層ラベル",
+    "users": "ユーザー管理",
+    "userEdit": "ユーザー詳細",
+    "roles": "ロール・権限管理",
+    "roleEdit": "ロール詳細",
+    "notFound": "ページが見つかりません"
   },
   "errors": {
     "network": "ネットワークエラーが発生しました。接続を確認して再度お試しください。",

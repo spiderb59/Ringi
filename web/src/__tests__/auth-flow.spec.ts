@@ -772,7 +772,7 @@ describe('LoginView, TwoFactorView, AccountSecurityView, and App QA shell', () =
 
     expect(fetchSpy).toHaveBeenCalled()
     expect(wrapper.get('[data-testid="qa-banner"]').text()).toContain('QA ENVIRONMENT')
-    expect(document.title).toBe('Ringi — 稟議システム (QA)')
+    expect(document.title).toBe('サインイン | Ringi (QA)')
     expect(wrapper.find('[data-testid="login-shell"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="signout-button"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="account-security-view"]').exists()).toBe(false)

@@ -4,9 +4,13 @@ import { useI18n } from 'vue-i18n'
 import type { DepartmentTier } from '../api/client'
 import { useAccountSecurity } from '../composables/useAccountSecurity'
 import { focusElement, useInitialFocus } from '../composables/useFocusManagement'
+import { useFormatters } from '../composables/useFormatters'
+import { useLocalized } from '../composables/useLocalized'
 import { useAuthStore } from '../stores/auth'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { dateTime } = useFormatters()
+const { pick } = useLocalized()
 const auth = useAuthStore()
 const sec = useAccountSecurity()
 
@@ -24,15 +28,14 @@ const displayName = computed(() => {
   if (!auth.user) {
     return ''
   }
-  return locale.value === 'ja' ? auth.user.display_name_ja : auth.user.display_name_en
+  return pick(auth.user, 'display_name')
 })
 
 const departmentName = computed(() => {
   if (!auth.user) {
     return ''
   }
-  const localized =
-    locale.value === 'ja' ? auth.user.department_name_ja : auth.user.department_name_en
+  const localized = pick(auth.user, 'department_name')
   return `${localized} (${auth.user.department_code})`
 })
 
@@ -47,14 +50,7 @@ function formatTier(tier: DepartmentTier): string {
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) {
-    return t('security.neverUsed')
-  }
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) {
-    return iso
-  }
-  return parsed.toLocaleString(locale.value === 'ja' ? 'ja-JP' : 'en-US')
+  return dateTime(iso, t('security.neverUsed'))
 }
 
 async function onRegisterPasskey(): Promise<void> {

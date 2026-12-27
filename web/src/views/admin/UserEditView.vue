@@ -73,7 +73,7 @@ onMounted(load)
 
 <template>
   <section class="admin-view" data-testid="admin-user-edit-view">
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <nav class="breadcrumbs" :aria-label="t('common.breadcrumb')">
       <RouterLink :to="{ name: 'admin-users' }" class="crumb-link">
         {{ t('app.navUsers') }}
       </RouterLink>

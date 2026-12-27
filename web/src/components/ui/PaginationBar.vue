@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PAGE_SIZE_OPTIONS } from '../../constants/limits'
 
 const props = withDefaults(
   defineProps<{
@@ -10,7 +11,7 @@ const props = withDefaults(
     pageSizes?: readonly number[]
   }>(),
   {
-    pageSizes: () => [10, 20, 50],
+    pageSizes: () => PAGE_SIZE_OPTIONS,
   },
 )
 

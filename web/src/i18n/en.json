@@ -27,6 +27,7 @@
     "signingOut": "Signing out…"
   },
   "common": {
+    "breadcrumb": "Breadcrumb",
     "confirm": "Confirm",
     "cancel": "Cancel",
     "dismiss": "Dismiss",
@@ -348,6 +349,19 @@
     "offset": "Offset",
     "pattern": "Pattern",
     "count": "Count"
+  },
+  "titles": {
+    "login": "Sign in",
+    "twoFactor": "Two-factor verification",
+    "accountSecurity": "Account & Security",
+    "departments": "Departments",
+    "departmentEdit": "Department details",
+    "tierLabels": "Tier labels",
+    "users": "Users",
+    "userEdit": "User details",
+    "roles": "Roles & RBAC",
+    "roleEdit": "Role details",
+    "notFound": "Not found"
   },
   "errors": {
     "network": "Network error. Check your connection and try again.",

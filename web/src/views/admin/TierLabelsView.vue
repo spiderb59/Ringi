@@ -13,7 +13,7 @@ onMounted(admin.loadTierLabels)
 
 <template>
   <section class="admin-view" data-testid="admin-tier-labels-view">
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <nav class="breadcrumbs" :aria-label="t('common.breadcrumb')">
       <RouterLink :to="{ name: 'admin-departments' }" class="crumb-link">
         {{ t('app.navDepartments') }}
       </RouterLink>

@@ -699,3 +699,13 @@
   3. Added identical `fields.*` and `errors.*` key sets (all 38 reasons + statuses + network/timeout/unknown) to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
   4. Replaced raw `err.message` in `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` with `localizeApiError(err, t).banner`, and replaced raw DOM/English fallback strings in `useWebAuthn.ts` with typed error kind codes.
   5. Added `web/src/__tests__/error-localization.spec.ts` verifying every reason in `en` and `ja`, interpolation, unknown-reason status fallback (never leaking server text), and network/timeout mapping.
+
+## 2026-12-27T12:14+09:00 — `P8`: Locale Resolution, `html lang`, Page Titles, Localized Labels & Shared Constants (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P8."* (`2026-12-27T12:10:18+09:00`).
+- **Action**:
+  1. Added `web/src/i18n/locale.ts` implementing strict locale resolution (`user > localStorage["ringi.locale"] > /meta.default_locale > browser ja/en > "ja"`), with `ringi.locale` as the sole `localStorage` key. Updated `web/src/i18n/index.ts` and `web/src/App.vue` (persists toggle to `ringi.locale`, re-resolves on `/meta` arrival, syncs `document.documentElement.lang`, and builds `<page> | <product>` document titles from `route.meta.titleKey` + `/meta.product_name` keeping `(QA)` suffix).
+  2. Added `meta.titleKey` on every route in `web/src/router/index.ts` and symmetric `common.breadcrumb` + `titles.*` keys in `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  3. Replaced hardcoded `aria-label="Breadcrumb"` with `:aria-label="t('common.breadcrumb')"` in `DepartmentEditView.vue`, `TierLabelsView.vue`, `UserEditView.vue`, and `RoleEditView.vue`.
+  4. Added `web/src/composables/useLocalized.ts` (`pick` / `pickLocalized`) and `web/src/composables/useFormatters.ts` (`dateTime`), wired into `AccountSecurityView.vue`.
+  5. Added `web/src/constants/limits.ts` (`PAGE_SIZE_OPTIONS`, `DEFAULT_PAGE_SIZE`, `TIER_LABEL_MAX_LENGTH`, `OTP_CODE_LENGTH`, `PASSKEY_LABEL_MAX_LENGTH`, `SEARCH_DEBOUNCE_MS`) and wired `PAGE_SIZE_OPTIONS` into `PaginationBar.vue`.
+  6. Added `web/src/__tests__/locale-and-docs.spec.ts` covering resolution order, `ringi.locale` storage, `pickLocalized` empty-English fallback, and OpenAPI `maxLength`/limit drift.
