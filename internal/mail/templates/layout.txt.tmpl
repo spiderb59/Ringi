@@ -1,0 +1,10 @@
+{{define "layout"}}{{.ProductName}}{{if .EnvLabel}} [{{.EnvLabel}}]{{end}}
+========================================
+
+{{block "content" .}}{{end}}
+
+----------------------------------------
+{{.Footer.AutomatedNotice}}
+{{.Footer.IgnoreNotice}} {{.Footer.ContactAdmin}}
+{{.Footer.Copyright}}{{if .EnvLabel}} ({{.EnvLabel}}){{end}}
+{{end}}

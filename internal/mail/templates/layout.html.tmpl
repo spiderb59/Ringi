@@ -1,0 +1,57 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.ProductName}}</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-shell { padding: 16px 12px !important; }
+      .email-card-body { padding: 24px 20px !important; }
+      .otp-code { font-size: 28px !important; letter-spacing: 0.18em !important; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .email-canvas { background-color: {{.Palette.Ink}} !important; }
+      .email-card { background-color: #242C2A !important; border-color: #3A4743 !important; }
+      .email-text { color: {{.Palette.Paper}} !important; }
+      .email-accent { color: {{.Palette.Paper}} !important; }
+      .email-code-box { background-color: {{.Palette.Ink}} !important; border-color: {{.Palette.Moss}} !important; }
+    }
+  </style>
+</head>
+<body class="email-canvas" style="margin:0;padding:0;background-color:{{.Palette.Paper}};color:{{.Palette.Ink}};font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">{{.Preheader}}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-canvas" style="width:100%;background-color:{{.Palette.Paper}};border-collapse:collapse;">
+    <tr>
+      <td align="center" class="email-shell" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-card" style="width:100%;max-width:600px;background-color:{{.Palette.White}};border:1px solid {{.Palette.Sand}};border-radius:8px;border-collapse:separate;">
+          <tr>
+            <td style="padding:24px 32px 16px 32px;border-bottom:1px solid {{.Palette.Sand}};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td align="left" class="email-accent" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-size:22px;font-weight:700;letter-spacing:0.02em;color:{{.Palette.Pine}};">{{.ProductName}}</td>
+                  {{if .EnvLabel}}<td align="right" style="vertical-align:middle;"><span style="display:inline-block;padding:2px 8px;background-color:{{.Palette.Sand}};{{if eq .EnvLabel "QA"}}border-left:3px solid {{.Palette.Vermillion}};{{end}}color:{{.Palette.Ink}};font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;font-weight:600;border-radius:4px;">{{.EnvLabel}}</span></td>{{end}}
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="email-card-body email-text" style="padding:28px 32px;color:{{.Palette.Ink}};font-size:15px;line-height:1.65;">
+              {{block "content" .}}{{end}}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px 24px 32px;background-color:{{.Palette.Paper}};border-top:1px solid {{.Palette.Sand}};border-radius:0 0 8px 8px;color:{{.Palette.Ink}};font-size:14px;line-height:1.55;">
+              <p style="margin:0 0 6px 0;">{{.Footer.AutomatedNotice}}</p>
+              <p style="margin:0 0 6px 0;">{{.Footer.IgnoreNotice}} {{.Footer.ContactAdmin}}</p>
+              <p style="margin:12px 0 0 0;font-weight:600;color:{{.Palette.Pine}};">{{.Footer.Copyright}}{{if .EnvLabel}} ({{.EnvLabel}}){{end}}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+{{end}}

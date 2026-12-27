@@ -47,7 +47,11 @@ func runServe(cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("init passkey service: %w", err)
 	}
-	otpMailer := buildSMTPMailer(cfg)
+	mailRenderer, err := buildMailRenderer(cfg)
+	if err != nil {
+		return fmt.Errorf("init mail renderer: %w", err)
+	}
+	otpMailer := buildSMTPMailer(cfg, mailRenderer)
 
 	spaFS, err := fs.Sub(web.DistFS, "dist")
 	if err != nil {

@@ -24,11 +24,20 @@ func (f *fakeMailSender) Send(_ context.Context, msg mail.Message) error {
 func TestSMTPOTPMailer_SendEmailOTP(t *testing.T) {
 	t.Parallel()
 
-	t.Run("preserves existing subject and body", func(t *testing.T) {
+	renderer, err := mail.NewRenderer(mail.RendererConfig{
+		ProductName: "Ringi",
+		Environment: "development",
+		Year:        2026,
+	})
+	if err != nil {
+		t.Fatalf("NewRenderer() error = %v", err)
+	}
+
+	t.Run("renders localized subject, text, and html", func(t *testing.T) {
 		t.Parallel()
 		fake := &fakeMailSender{}
-		adapter := &smtpOTPMailer{sender: fake}
-		exp := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+		adapter := &smtpOTPMailer{sender: fake, renderer: renderer}
+		exp := time.Date(2026, 12, 27, 1, 0, 0, 0, time.UTC)
 
 		err := adapter.SendEmailOTP(t.Context(), auth.EmailOTPMessage{
 			ToEmail:     "alice@example.com",
@@ -44,18 +53,21 @@ func TestSMTPOTPMailer_SendEmailOTP(t *testing.T) {
 		if fake.got.To != "alice@example.com" {
 			t.Fatalf("To = %q, want alice@example.com", fake.got.To)
 		}
-		if fake.got.Subject != "Ringi 二要素認証コード / Verification Code" {
-			t.Fatalf("Subject = %q, want existing bilingual subject", fake.got.Subject)
+		if fake.got.Subject != "Ringi verification code" {
+			t.Fatalf("Subject = %q, want English subject", fake.got.Subject)
 		}
-		if !strings.Contains(fake.got.Text, "123456") || !strings.Contains(fake.got.Text, "2026-12-27T10:00:00Z") {
-			t.Fatalf("Text = %q, missing code or expiry", fake.got.Text)
+		if !strings.Contains(fake.got.Text, "123456") || !strings.Contains(fake.got.Text, "Hello Alice") {
+			t.Fatalf("Text = %q, missing code or greeting", fake.got.Text)
+		}
+		if !strings.Contains(fake.got.HTML, "123456") || !strings.Contains(fake.got.HTML, "Hello Alice") {
+			t.Fatalf("HTML missing code or greeting")
 		}
 	})
 
 	t.Run("propagates sender error", func(t *testing.T) {
 		t.Parallel()
 		wantErr := errors.New("smtp down")
-		adapter := &smtpOTPMailer{sender: &fakeMailSender{err: wantErr}}
+		adapter := &smtpOTPMailer{sender: &fakeMailSender{err: wantErr}, renderer: renderer}
 
 		err := adapter.SendEmailOTP(t.Context(), auth.EmailOTPMessage{
 			ToEmail:   "alice@example.com",

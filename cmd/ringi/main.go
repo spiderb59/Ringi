@@ -51,7 +51,9 @@ func run(args []string) error {
 		return runSeedDevAdminCLI(cfg)
 	case "admin:recover":
 		return runAdminRecoverCLI(cfg, subArgs)
+	case "dev:send-sample-mail":
+		return runSendSampleMailCLI(cfg, subArgs)
 	default:
-		return fmt.Errorf("unknown command %q (expected serve, migrate, app:generate-test-data, app:seed-dev-admin, or admin:recover)", subcmd)
+		return fmt.Errorf("unknown command %q (expected serve, migrate, app:generate-test-data, app:seed-dev-admin, admin:recover, or dev:send-sample-mail)", subcmd)
 	}
 }

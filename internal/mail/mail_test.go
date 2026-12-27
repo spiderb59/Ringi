@@ -2,8 +2,14 @@ package mail_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"io"
+	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
 	"net"
+	stdmail "net/mail"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +41,14 @@ func TestMessage_Validate(t *testing.T) {
 				To:      "   ",
 				Subject: "Verification Code",
 				Text:    "123456",
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid recipient syntax rejected",
+			msg: mail.Message{
+				To:      "not-an-email",
+				Subject: "Verification Code",
 			},
 			wantErr: true,
 		},
@@ -177,36 +191,111 @@ func (s *fakeSMTPServer) handle(conn net.Conn) {
 func TestSMTPSender_Send(t *testing.T) {
 	t.Parallel()
 
-	t.Run("delivers envelope and headers", func(t *testing.T) {
+	t.Run("delivers multipart alternative with RFC 5322 headers and Q-encoded Japanese subject", func(t *testing.T) {
 		t.Parallel()
 		srv := startFakeSMTPServer(t, "")
 		sender := mail.NewSMTPSender(srv.ln.Addr().String(), "noreply@ringi.local", "Ringi")
 
+		wantSubject := "Ringi 二要素認証コード"
+		wantText := "確認コード: 482910\r\n"
+		wantHTML := "<html><body><p>確認コード: <strong>482910</strong></p></body></html>"
+
 		err := sender.Send(t.Context(), mail.Message{
 			To:      "alice@example.com",
-			Subject: "Test Subject",
-			Text:    "Hello body\r\n",
+			Subject: wantSubject,
+			Text:    wantText,
+			HTML:    wantHTML,
 		})
 		if err != nil {
 			t.Fatalf("Send() error = %v", err)
 		}
 
 		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		if !strings.Contains(srv.mailFrom, "noreply@ringi.local") {
-			t.Fatalf("MAIL FROM = %q, want noreply@ringi.local", srv.mailFrom)
+		raw := srv.data
+		mailFrom := srv.mailFrom
+		rcptTo := srv.rcptTo
+		srv.mu.Unlock()
+
+		if !strings.Contains(mailFrom, "noreply@ringi.local") {
+			t.Fatalf("MAIL FROM = %q, want noreply@ringi.local", mailFrom)
 		}
-		if !strings.Contains(srv.rcptTo, "alice@example.com") {
-			t.Fatalf("RCPT TO = %q, want alice@example.com", srv.rcptTo)
+		if !strings.Contains(rcptTo, "alice@example.com") {
+			t.Fatalf("RCPT TO = %q, want alice@example.com", rcptTo)
 		}
-		if !strings.Contains(srv.data, "Subject: Test Subject\r\n") {
-			t.Fatalf("DATA missing Subject: %q", srv.data)
+
+		parsed, err := stdmail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatalf("ReadMessage() error = %v\nraw:\n%s", err, raw)
 		}
-		if !strings.Contains(srv.data, "From: \"Ringi\" <noreply@ringi.local>\r\n") {
-			t.Fatalf("DATA missing From header: %q", srv.data)
+		if got := parsed.Header.Get("From"); got != `"Ringi" <noreply@ringi.local>` {
+			t.Fatalf("From = %q, want %q", got, `"Ringi" <noreply@ringi.local>`)
 		}
-		if !strings.Contains(srv.data, "Hello body\r\n") {
-			t.Fatalf("DATA missing body: %q", srv.data)
+		if got := parsed.Header.Get("To"); got != "alice@example.com" {
+			t.Fatalf("To = %q, want alice@example.com", got)
+		}
+		if got := parsed.Header.Get("MIME-Version"); got != "1.0" {
+			t.Fatalf("MIME-Version = %q, want 1.0", got)
+		}
+		if got := parsed.Header.Get("Date"); got == "" {
+			t.Fatal("Date header missing")
+		} else if _, derr := stdmail.ParseDate(got); derr != nil {
+			t.Fatalf("Date header %q invalid: %v", got, derr)
+		}
+		if got := parsed.Header.Get("Message-ID"); !strings.HasPrefix(got, "<") || !strings.HasSuffix(got, "@ringi.local>") {
+			t.Fatalf("Message-ID = %q, want <...@ringi.local>", got)
+		}
+
+		rawSubj := parsed.Header.Get("Subject")
+		if !strings.Contains(rawSubj, "=?utf-8?q?") && !strings.Contains(rawSubj, "=?UTF-8?Q?") {
+			t.Fatalf("Subject %q is not Q-encoded UTF-8", rawSubj)
+		}
+		dec := new(mime.WordDecoder)
+		decodedSubj, err := dec.DecodeHeader(rawSubj)
+		if err != nil {
+			t.Fatalf("DecodeHeader(%q) error = %v", rawSubj, err)
+		}
+		if decodedSubj != wantSubject {
+			t.Fatalf("decoded Subject = %q, want %q", decodedSubj, wantSubject)
+		}
+
+		ct, params, err := mime.ParseMediaType(parsed.Header.Get("Content-Type"))
+		if err != nil {
+			t.Fatalf("ParseMediaType() error = %v", err)
+		}
+		if ct != "multipart/alternative" {
+			t.Fatalf("Content-Type = %q, want multipart/alternative", ct)
+		}
+
+		mr := multipart.NewReader(parsed.Body, params["boundary"])
+		var contentTypes []string
+		var bodies []string
+		for {
+			p, perr := mr.NextRawPart()
+			if perr == io.EOF {
+				break
+			}
+			if perr != nil {
+				t.Fatalf("NextPart() error = %v", perr)
+			}
+			if cte := p.Header.Get("Content-Transfer-Encoding"); cte != "quoted-printable" {
+				t.Fatalf("part Content-Transfer-Encoding = %q, want quoted-printable", cte)
+			}
+			pct, _, _ := mime.ParseMediaType(p.Header.Get("Content-Type"))
+			contentTypes = append(contentTypes, pct)
+			decoded, derr := io.ReadAll(quotedprintable.NewReader(p))
+			if derr != nil {
+				t.Fatalf("decode quoted-printable part: %v", derr)
+			}
+			bodies = append(bodies, string(decoded))
+		}
+		if len(contentTypes) != 2 || contentTypes[0] != "text/plain" || contentTypes[1] != "text/html" {
+			t.Fatalf("MIME part order = %v, want [text/plain text/html]", contentTypes)
+		}
+		if !bytes.Equal([]byte(bodies[0]), []byte(wantText)) {
+			t.Fatalf("plain part = %q, want %q", bodies[0], wantText)
+		}
+		if bodies[1] != wantHTML {
+			t.Fatalf("html part = %q, want %q", bodies[1], wantHTML)
 		}
 	})
 
