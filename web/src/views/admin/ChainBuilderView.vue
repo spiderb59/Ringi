@@ -144,45 +144,48 @@ const typeDisplayName = computed(() => {
 
 <style scoped>
 .admin-page {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-4);
 }
-
 .breadcrumb {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
-
+.breadcrumb a {
+  color: var(--color-text-accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
 .admin-page h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--font-size-2xl);
+  font-size: var(--font-size-xl);
   color: var(--color-text-accent);
 }
-
 .page-subtitle {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-
 .form-error {
+  background: var(--badge-bg);
+  color: var(--badge-alert-fg);
+  border: 1px solid var(--badge-alert-fg);
+  border-radius: var(--button-radius);
   padding: var(--space-3);
-  border: 1px solid var(--color-border-alert);
-  border-radius: var(--radius-sm);
-  color: var(--color-status-alert);
-  background: var(--color-bg-canvas);
   font-size: var(--font-size-sm);
 }
-
 .state-box {
-  padding: var(--space-6);
+  background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
-  background: var(--card-bg);
+  padding: var(--card-padding);
 }
 </style>

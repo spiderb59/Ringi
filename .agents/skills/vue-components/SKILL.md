@@ -50,6 +50,7 @@ An SFC over about 250 lines (template plus script), or script over about 120 lin
 7. **List standard**: Shared `Pagination` component (`Showing X-Y of Z`, page size `10`/`20`/`50`, prev/next + page numbers), debounced search + filters + whitelisted server sort + page state in URL query, sticky table header, horizontal scroll on narrow screens, and designed empty (CTA), loading (skeleton, `aria-busy`), and error (Retry) states.
 8. **Feedback standard**: Queued, dismissible top-right toasts for success/error (`aria-live` polite/assertive), modal confirmations with focus trap/return, inline field errors, submit loading state, unsaved-changes guard, breadcrumbs on create/edit pages, skip-to-content link, route-change focus to page heading, and a proper 404 page for unknown authenticated routes.
 9. **RBAC permission matrix**: Permission editing uses a grouped matrix (derived from code prefix, group select-all/indeterminate, permission search, selected count, sticky save/cancel bar, system-role locks, and assigned-user delete block) — never a flat checkbox list.
+10. **Uniform admin list, search bar & form tokens**: Every admin list/create/edit page copies the exact shell, typography, and control pattern established by `DepartmentsView.vue` / `DepartmentTable.vue` / `DepartmentEditView.vue`: `var(--font-size-xl)` Fraunces serif heading (`--color-text-accent`), `.panel.search-bar` with a visibly labelled `<label class="search-field">` input (debounced), **Apply filters** (`btn`) and **Clear filters** (`btn btn-ghost`), `min-height: var(--size-control-min-h)` on buttons, `var(--card-*)` / `var(--button-*)` / `var(--input-*)` / `var(--badge-*)` tokens only (never invent unverified CSS variable names), `.empty-state` inside the table panel with Clear filters / New CTA, `ConfirmDialog` with `tone="danger"`, and `.breadcrumbs` (`var(--font-size-xs)`) on create/edit/builder subpages. Verify new views visually via `make docs-screens`.
 
 ## Checklist
 
@@ -58,4 +59,5 @@ An SFC over about 250 lines (template plus script), or script over about 120 lin
 - [ ] Every `v-for` has a stable `:key`; no `v-html`.
 - [ ] Forms have labels, `autocomplete`, inline field errors, and `aria-live` regions; destructive actions confirm in a modal.
 - [ ] Every growing list paginates server-side with URL state and empty/loading/error states.
+- [ ] New admin views match the `DepartmentsView` / `DepartmentTable` / `DepartmentEditView` layout, search bar, and `tokens.css` variables, verified visually via `make docs-screens`.
 - [ ] `lint:tokens`, `types:check`, Vitest and ja/en key parity pass.

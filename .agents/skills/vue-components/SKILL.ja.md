@@ -50,6 +50,7 @@ description: Ringi SPA 向けの Vue 3 コンポーネント構造を定める�
 7. **一覧標準**: 共通 `Pagination` コンポーネント（`X-Y / Z 件`、ページサイズ `10`/`20`/`50`、前後＋ページ番号）、デバウンス検索＋フィルタ＋ホワイトリスト化されたサーバーソート＋URL 状態、スティッキーヘッダ、狭画面での横スクロール、設計済みの空（CTA）・読込（スケルトン、`aria-busy`）・エラー（再試行）状態。
 8. **フィードバック標準**: 成功/エラーは右上トースト（`aria-live` polite/assertive、キュー管理、手動閉じ可）、モーダル確認、フィールド下インラインエラー、送信中状態、未保存変更ガード、作成/編集ページのパンくず、スキップリンク、ルート遷移時の見出しフォーカス、および未知の認証済みルートの 404 ページ。
 9. **RBAC 権限マトリクス**: 権限編集はフラットなチェックボックス列挙ではなく、コード接頭辞ごとのグループ化マトリクス（グループ全選択/不定状態、権限検索、選択数表示、スティッキー保存/キャンセルバー、システムロール保護、割当済みロール削除ブロック）とする。
+10. **管理画面の一覧・検索バー・フォームトークン統一**: すべての管理系一覧／作成／編集画面は `DepartmentsView.vue` / `DepartmentTable.vue` / `DepartmentEditView.vue` と同一のレイアウト・タイポグラフィ・コントロール規約に揃える。`var(--font-size-xl)` Fraunces 見出し（`--color-text-accent`）、ラベル付き `<label class="search-field">` デバウンス入力＋**絞り込む**（`btn`）・**条件をクリア**（`btn btn-ghost`）を備えた `.panel.search-bar`、ボタンの `min-height: var(--size-control-min-h)`、実在する `tokens.css` 変数（`--card-*` / `--button-*` / `--input-*` / `--badge-*` のみ、未定義変数を作らない）、テーブルパネル内の `.empty-state`（条件クリア／新規作成 CTA）、`tone="danger"` の `ConfirmDialog`、作成／編集／ビルダー画面の `.breadcrumbs`（`var(--font-size-xs)`）を徹底し、`make docs-screens` で目視確認する。
 
 ## チェックリスト
 
@@ -58,4 +59,5 @@ description: Ringi SPA 向けの Vue 3 コンポーネント構造を定める�
 - [ ] すべての `v-for` に安定した `:key` があり、`v-html` がない。
 - [ ] フォームにラベル、`autocomplete`、インラインエラー、`aria-live` 領域があり、破壊的な操作はモーダルで確認する。
 - [ ] 増加しうるすべての一覧がサーバーサイドページネーション・URL 状態・空/読込/エラー状態を備えている。
+- [ ] 新規管理画面が `DepartmentsView` / `DepartmentTable` / `DepartmentEditView` のレイアウト・検索バー・`tokens.css` 変数に一致し、`make docs-screens` で目視確認済みである。
 - [ ] `lint:tokens`、`types:check`、Vitest、ja/en のキー一致が成功する。
