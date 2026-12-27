@@ -146,7 +146,7 @@ func (stubNotifyFlow) ListNotifications(context.Context, string, bool, int, int)
 	return notify.NotificationPage{}, nil
 }
 func (stubNotifyFlow) UnreadCount(context.Context, string) (int64, error) { return 0, nil }
-func (stubNotifyFlow) MarkRead(context.Context, string, string) error    { return nil }
+func (stubNotifyFlow) MarkRead(context.Context, string, string) error     { return nil }
 func (stubNotifyFlow) MarkAllRead(context.Context, string) (int64, error) { return 0, nil }
 
 func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
