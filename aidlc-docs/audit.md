@@ -853,3 +853,7 @@
 ## 2026-12-27T14:45+09:00 — `U3-C3`: Data-Driven Chain Resolver Domain & Unit Tests (`unit/3-request-types-and-chains`)
 - **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
 - **Action**: Added `internal/catalog/{types,chain,service}.go` and TDD table-driven `internal/catalog/chain_test.go` (Red→Green verified) covering amount policy validation (`required`/`optional`/`none`, negative Yen), inclusive `min_amount_yen` boundaries (`99_999`/`100_000`/`100_001`), deterministic multi-Department-Head resolution, zero-holder errors, inactive named user rejection, and strict `Q2=B` self-approval ban (`ErrSelfApproval`). `go test -race ./internal/catalog/...` PASS (20 subtests).
+
+## 2026-12-27T14:49+09:00 — `U3-C4`: Catalog Store & Echo v5 Handlers (`unit/3-request-types-and-chains`)
+- **User Approval**: *"lets proceed with unit 3"* (`2026-12-27T14:40:10+09:00`).
+- **Action**: Added `internal/store/store_catalog.go` (`CatalogStore` over `pgx/v5` + `sqlc` with atomic step replacement and transactional `audit_events`) and `internal/httpapi/catalog_handlers.go`; wired `Catalog` into `handler.go`, `routes.go`, `server.go` (domain error & sentinel mappings), `cmd/ringi/serve.go`, and endpoint/unit test harnesses. `TestRateLimiter_RouteCoverage` now passes (removed from Known Failures Register) and `TestOpenAPI_RateLimit429Coverage` updated to `52` operations. `make lint` green (`0 issues.`).

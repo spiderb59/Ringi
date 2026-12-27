@@ -7,9 +7,41 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/org"
 )
+
+type stubCatalogFlow struct{}
+
+func (stubCatalogFlow) ListActiveRequestTypes(context.Context, catalog.ListParams) (catalog.RequestTypePage, error) {
+	return catalog.RequestTypePage{}, nil
+}
+func (stubCatalogFlow) GetActiveRequestType(context.Context, string) (catalog.RequestType, error) {
+	return catalog.RequestType{}, nil
+}
+func (stubCatalogFlow) PreviewChain(context.Context, catalog.Actor, string, *int64) (catalog.PreviewChainResult, error) {
+	return catalog.PreviewChainResult{}, nil
+}
+func (stubCatalogFlow) ListAdminRequestTypes(context.Context, catalog.ListParams) (catalog.RequestTypePage, error) {
+	return catalog.RequestTypePage{}, nil
+}
+func (stubCatalogFlow) GetAdminRequestType(context.Context, string) (catalog.RequestTypeDetail, error) {
+	return catalog.RequestTypeDetail{}, nil
+}
+func (stubCatalogFlow) CreateRequestType(context.Context, catalog.Actor, catalog.CreateRequestTypeInput) (catalog.RequestTypeDetail, error) {
+	return catalog.RequestTypeDetail{}, nil
+}
+func (stubCatalogFlow) UpdateRequestType(context.Context, catalog.Actor, string, catalog.UpdateRequestTypeInput) (catalog.RequestTypeDetail, error) {
+	return catalog.RequestTypeDetail{}, nil
+}
+func (stubCatalogFlow) DeleteRequestType(context.Context, catalog.Actor, string) error { return nil }
+func (stubCatalogFlow) GetRequestTypeSteps(context.Context, string) ([]catalog.WorkflowStep, error) {
+	return nil, nil
+}
+func (stubCatalogFlow) ReplaceRequestTypeSteps(context.Context, catalog.Actor, string, []catalog.WorkflowStepInput) ([]catalog.WorkflowStep, error) {
+	return nil, nil
+}
 
 type stubTierLabelStore struct{}
 
@@ -64,6 +96,7 @@ func validHandlerDeps(t *testing.T) httpapi.HandlerDeps {
 		AdminRoleRead:  &stubAdminRoleReader{},
 		AdminRoleWrite: &stubAdminRoleWriter{},
 		TierLabels:     stubTierLabelStore{},
+		Catalog:        stubCatalogFlow{},
 	}
 }
 
@@ -107,6 +140,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 			{field: "AdminRoleRead", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleRead = nil }},
 			{field: "AdminRoleWrite", clear: func(d *httpapi.HandlerDeps) { d.AdminRoleWrite = nil }},
 			{field: "TierLabels", clear: func(d *httpapi.HandlerDeps) { d.TierLabels = nil }},
+			{field: "Catalog", clear: func(d *httpapi.HandlerDeps) { d.Catalog = nil }},
 		}
 
 		numFields := reflect.TypeFor[httpapi.HandlerDeps]().NumField()
@@ -168,7 +202,7 @@ func TestHandlerDeps_Validate(t *testing.T) {
 		if allNilErr == nil {
 			t.Fatal("Validate() on zero HandlerDeps = nil, want error naming all fields")
 		}
-		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels"
+		wantAll := "missing required handler dependencies: Login, OTP, PasskeyLogin, PasskeyReg, Account, Sessions, Preferences, PasskeyList, PasskeyManage, UserSecurity, UserProvision, UserRoles, AdminAuth, ActiveDepts, AdminDeptRead, AdminDeptWrite, UserDirectory, AdminUserRead, AdminUserWrite, Permissions, AdminRoleRead, AdminRoleWrite, TierLabels, Catalog"
 		if diff := cmp.Diff(wantAll, allNilErr.Error()); diff != "" {
 			t.Fatalf("Validate() all-nil error mismatch (-want +got):\n%s", diff)
 		}

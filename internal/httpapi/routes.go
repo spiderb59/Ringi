@@ -5,6 +5,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/org"
 )
 
@@ -35,6 +36,10 @@ func (h *Handler) hasOrgRoutes() bool {
 		h.AdminRoleWrite != nil ||
 		h.TierLabels != nil ||
 		h.UserSecurity != nil
+}
+
+func (h *Handler) hasCatalogRoutes() bool {
+	return h.Catalog != nil
 }
 
 func registerAuthRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
@@ -101,4 +106,25 @@ func registerOrgRBACRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard e
 	rl.route(rbacGroup, "/api/v1/admin/rbac", http.MethodGet, "/roles/:roleId", RateLimitTierRead, h.getRole)
 	rl.route(rbacGroup, "/api/v1/admin/rbac", http.MethodPut, "/roles/:roleId", RateLimitTierMutation, h.updateRole)
 	rl.route(rbacGroup, "/api/v1/admin/rbac", http.MethodDelete, "/roles/:roleId", RateLimitTierMutation, h.deleteRole)
+}
+
+func registerCatalogRoutes(v1 *echo.Group, h *Handler, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
+	requestsCreate := requirePermissionMiddleware(catalog.PermRequestsCreate)
+	catalogManage := requirePermissionMiddleware(catalog.PermCatalogManage)
+
+	// Authenticated catalog reads and chain preview.
+	reqTypes := v1.Group("/request-types", sessionGuard)
+	rl.route(reqTypes, "/api/v1/request-types", http.MethodGet, "", RateLimitTierRead, h.listRequestTypes)
+	rl.route(reqTypes, "/api/v1/request-types", http.MethodGet, "/:typeId", RateLimitTierRead, h.getRequestType)
+	rl.route(reqTypes, "/api/v1/request-types", http.MethodPost, "/:typeId/preview-chain", RateLimitTierMutation, h.previewRequestTypeChain, csrfGuard, requestsCreate)
+
+	// Admin request-type and workflow-step configuration (catalog:manage).
+	adminTypes := v1.Group("/admin/request-types", sessionGuard, csrfGuard, catalogManage)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodGet, "", RateLimitTierRead, h.listAdminRequestTypes)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodPost, "", RateLimitTierMutation, h.createRequestType)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodGet, "/:typeId", RateLimitTierRead, h.getAdminRequestType)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodPut, "/:typeId", RateLimitTierMutation, h.updateRequestType)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodDelete, "/:typeId", RateLimitTierMutation, h.deleteRequestType)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodGet, "/:typeId/steps", RateLimitTierRead, h.getRequestTypeSteps)
+	rl.route(adminTypes, "/api/v1/admin/request-types", http.MethodPut, "/:typeId/steps", RateLimitTierMutation, h.replaceRequestTypeSteps)
 }

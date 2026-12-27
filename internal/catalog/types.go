@@ -15,6 +15,7 @@ const (
 // AmountPolicy controls whether a request type requires, permits, or forbids amount_yen.
 type AmountPolicy string
 
+// Supported amount policies for request types.
 const (
 	AmountPolicyRequired AmountPolicy = "required"
 	AmountPolicyOptional AmountPolicy = "optional"
@@ -24,6 +25,7 @@ const (
 // TargetKind indicates whether a workflow step targets a specific user or an organisational role.
 type TargetKind string
 
+// Supported workflow step target kinds.
 const (
 	TargetKindUser TargetKind = "user"
 	TargetKindRole TargetKind = "role"
@@ -32,6 +34,7 @@ const (
 // TargetRole is the closed set of built-in organisational role targets locked by Q3=A.
 type TargetRole string
 
+// Built-in organisational role target identifiers (Q3=A).
 const (
 	TargetRoleSectionChief    TargetRole = "applicant_section_chief"
 	TargetRoleDepartmentHead  TargetRole = "applicant_department_head"

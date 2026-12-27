@@ -18,6 +18,7 @@ type Store interface {
 	ListWorkflowSteps(ctx context.Context, requestTypeID string) ([]WorkflowStep, error)
 	ReplaceWorkflowSteps(ctx context.Context, requestTypeID string, steps []WorkflowStepInput, audit AuditEntry) ([]WorkflowStep, error)
 	GetDepartmentLeaders(ctx context.Context, departmentID string) (DepartmentLeaders, error)
+	GetUserDepartmentID(ctx context.Context, userID string) (string, error)
 	ListActiveFinanceApprovers(ctx context.Context) ([]Approver, error)
 	GetApproversByIDs(ctx context.Context, ids []string) (map[string]Approver, error)
 }
@@ -90,8 +91,24 @@ func (s *Service) GetActiveRequestType(ctx context.Context, id string) (RequestT
 	return rt, nil
 }
 
+func (s *Service) resolveActor(ctx context.Context, actor Actor) (Actor, error) {
+	if actor.DepartmentID != "" {
+		return actor, nil
+	}
+	deptID, err := s.store.GetUserDepartmentID(ctx, actor.UserID)
+	if err != nil {
+		return Actor{}, err
+	}
+	actor.DepartmentID = deptID
+	return actor, nil
+}
+
 // PreviewChain resolves the approval chain for the caller's department and entered amount_yen.
 func (s *Service) PreviewChain(ctx context.Context, actor Actor, requestTypeID string, amountYen *int64) (PreviewChainResult, error) {
+	actor, err := s.resolveActor(ctx, actor)
+	if err != nil {
+		return PreviewChainResult{}, err
+	}
 	rt, err := s.GetActiveRequestType(ctx, requestTypeID)
 	if err != nil {
 		return PreviewChainResult{}, err
@@ -202,6 +219,10 @@ func (s *Service) CreateRequestType(ctx context.Context, actor Actor, input Crea
 	if fieldDefs == nil {
 		fieldDefs = []FieldDef{}
 	}
+	actor, err := s.resolveActor(ctx, actor)
+	if err != nil {
+		return RequestTypeDetail{}, err
+	}
 	id := s.newID()
 	rt := RequestType{
 		ID:            id,
@@ -260,6 +281,10 @@ func (s *Service) UpdateRequestType(ctx context.Context, actor Actor, id string,
 		FieldDefs:     fieldDefs,
 		IsActive:      input.IsActive,
 	}
+	actor, err := s.resolveActor(ctx, actor)
+	if err != nil {
+		return RequestTypeDetail{}, err
+	}
 	audit := AuditEntry{
 		ActorID:      actor.UserID,
 		DepartmentID: actor.DepartmentID,
@@ -285,6 +310,10 @@ func (s *Service) UpdateRequestType(ctx context.Context, actor Actor, id string,
 
 // DeleteRequestType deletes an unused request type and records an audit event.
 func (s *Service) DeleteRequestType(ctx context.Context, actor Actor, id string) error {
+	actor, err := s.resolveActor(ctx, actor)
+	if err != nil {
+		return err
+	}
 	audit := AuditEntry{
 		ActorID:      actor.UserID,
 		DepartmentID: actor.DepartmentID,
@@ -330,6 +359,10 @@ func (s *Service) ReplaceRequestTypeSteps(ctx context.Context, actor Actor, requ
 				return nil, &ValidationError{Field: "steps.target_user_id", Message: "target user not found or inactive"}
 			}
 		}
+	}
+	actor, err := s.resolveActor(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	audit := AuditEntry{
 		ActorID:      actor.UserID,

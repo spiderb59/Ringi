@@ -1,3 +1,4 @@
+// Package catalog implements request-type configuration and data-driven approval chain resolution.
 package catalog
 
 import (

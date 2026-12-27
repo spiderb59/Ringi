@@ -12,8 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/httpapi"
 	"github.com/spiderb59/ringi/internal/org"
@@ -86,6 +88,11 @@ func runServe(cfg config.Config) error {
 	}
 	orgSvc := org.NewService(org.PasswordHasherFunc(auth.HashPassword), orgStore, orgStore).
 		WithAuthorization(orgStore, orgStore)
+	catalogStore := store.NewCatalogStore(pool)
+	catalogSvc, err := catalog.NewService(catalogStore, uuid.NewString)
+	if err != nil {
+		return fmt.Errorf("init catalog service: %w", err)
+	}
 
 	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
 	eng := testgen.NewEngine(reg, time.Now)
@@ -131,6 +138,7 @@ func runServe(cfg config.Config) error {
 		AdminRoleRead:  orgStore,
 		AdminRoleWrite: orgStore,
 		TierLabels:     orgStore,
+		Catalog:        catalogSvc,
 	}
 	if err := handlerDeps.Validate(); err != nil {
 		return fmt.Errorf("validate handler deps: %w", err)
