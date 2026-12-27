@@ -940,3 +940,7 @@
 - **User Approval**: *"continue"* (`2026-12-27T23:43:55+09:00`).
 - **Skills Audit**: Verified governing skills (`go-migrations-goose`, `go-sqlc-workflow`, `go-concurrency`, `go-context`, `go-http-production`, `go-echo`, `go-testing`, `go-postgres-testing`, `design-system`, `ui-styling`, `ui-ux-pro-max`, `vue-components`) present in `.agents/skills/`.
 - **Action**: Branched `unit/6-delegation-notifications-reminders` from merged `main` (`0ef61f4`, PR #7); added `migrations/00008_delegations_and_notifications.sql` (`delegations`, `step_instances.acted_on_behalf_of_id`/`reminded_at`, `notifications`) and `internal/store/queries/{delegations,notifications}.sql`; ran `make sqlc` (`vet` + `generate`).
+
+## 2026-12-27T23:46+09:00 — `U6-C3` & `U6-C4`: Delegation Domain & `testing/synctest` Stale-Step Reminder Worker (`unit/6-delegation-notifications-reminders`)
+- **User Approval**: *"continue"* (`2026-12-27T23:43:55+09:00`).
+- **Action**: Added `internal/notify/{delegation,reminder_worker}.go` and TDD tests (`delegation_test.go`, `reminder_worker_test.go`) covering `[starts_at, ends_at)` window boundaries, self-delegation ban, delegate-is-applicant `ErrForbidden`, expired delegation `ErrNotFound` masking, idempotent `71h59m59s` vs `72h00m00s` stale reminder sweep, and deterministic `testing/synctest` shutdown. `go test -short -race ./internal/notify/...` PASS.
