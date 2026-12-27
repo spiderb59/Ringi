@@ -73,9 +73,12 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
 }
 
+// metaQueryTimeout bounds the system_meta lookup performed by GET /api/v1/meta.
+const metaQueryTimeout = 2 * time.Second
+
 // GetMeta reads the walking-skeleton product_name row from system_meta.
 func (s *Store) GetMeta(ctx context.Context) (config.MetaInfo, error) {
-	qctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	qctx, cancel := context.WithTimeout(ctx, metaQueryTimeout)
 	defer cancel()
 
 	productName, err := s.q.GetSystemMetaValue(qctx, "product_name")

@@ -600,3 +600,18 @@
   - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `12.256s`, `internal/endpoint` `141.917s`, `internal/httpapi` `1.505s`).
 - **Retried Commands**:
   - `make lint`: fixed `group.Add` single return value (`_ = group.Add(...)`) in `internal/httpapi/ratelimit.go`.
+
+## 2026-12-26T22:35+09:00 — `P1`: Move Remaining Environment Reads & Runtime Literals into `internal/config` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P1"* (`2026-12-26T22:30:14+09:00`), with P1 amendments (`2026-12-26T22:29:55+09:00`) keeping `APP_ENV`/`SESSION_SECRET` defaults and existing `RATE_LIMIT_*`/`ARGON2_MAX_CONCURRENT`/`TRUSTED_PROXIES`/`AUTH_THROTTLE_*` unchanged, and classifying `cmd/ringi/dev_admin.go:35-36` (`DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`) and `cmd/ringi/admin_recover.go:24` (`RECOVER_ADMIN_CONFIRM`) as rule C CLI inputs/guard alongside `cmd/ringi/mailer.go` (`P3`).
+- **Action**:
+  1. Added typed config structs `WebAuthnConfig` (`WEBAUTHN_RP_ID`, `WEBAUTHN_RP_DISPLAY_NAME`, `WEBAUTHN_RP_ORIGINS`), `HTTPServerConfig` (`HTTP_READ_HEADER_TIMEOUT`, `HTTP_READ_TIMEOUT`, `HTTP_WRITE_TIMEOUT`, `HTTP_IDLE_TIMEOUT`), `DBPoolConfig` (`DB_MAX_CONN_LIFETIME`, `DB_MAX_CONN_IDLE_TIME`), and `ProductName` (`PRODUCT_NAME`, default `"Ringi"`) in `internal/config/config.go` with `parseDurationEnv` and `Validate()` invariants.
+  2. Production requires `WEBAUTHN_RP_ID` and `https://` `WEBAUTHN_RP_ORIGINS`; dev/qa keep `localhost` defaults. `WEBAUTHN_RP_DISPLAY_NAME` defaults to `ProductName`. `DATABASE_URL` credentialed localhost default applies to `development` only (`qa`/`production` must set it explicitly). Exported `config.DefaultRequestTimeout` and `config.DefaultProductName`.
+  3. Removed `os.Getenv` and `"Ringi"`/localhost fallbacks from `cmd/ringi/serve.go`; wired `cfg.HTTPServer`, `cfg.WebAuthn`, and `cfg.DBPool` (`cmd/ringi/pool.go`).
+  4. Extracted named constants `metaQueryTimeout = 2 * time.Second` (`internal/store/store.go`) and `readyzPingTimeout = 1 * time.Second` (`internal/httpapi/server.go`), and replaced the repeated `15 * time.Second` fallback in `httpapi.NewServer` with `config.DefaultRequestTimeout`.
+  5. Updated `.env.example` and `.env.qa.example` to document all `internal/config` variables. Verified `GET /api/v1/meta` already requires and returns `product_name` in `api/openapi.yaml` (`MetaResponse`) and `internal/httpapi/server.go`.
+  6. Added table-driven tests in `internal/config/config_test.go` covering defaults, `qa`/`production` fallbacks, `PRODUCT_NAME` propagation, malformed durations, and `Validate()` invariants.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0` (`cmd/ringi` `12.009s`, `internal/config` `1.143s`, `internal/endpoint` `145.765s`, `internal/httpapi` `1.511s`, `internal/store` `1.242s`).
+- **Retried Commands**:
+  - `make lint`: initial sandboxed run returned `403 Forbidden` on `proxy.golang.org` for `golangci-lint@v2.15.0`; re-ran with sandbox bypass (`exit 0`).

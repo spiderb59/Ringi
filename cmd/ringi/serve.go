@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -44,7 +43,7 @@ func runServe(cfg config.Config) error {
 	}
 	authStore := store.NewAuthStore(st, time.Now)
 
-	passkeySvc, err := buildPasskeyService(time.Now)
+	passkeySvc, err := buildPasskeyService(cfg.WebAuthn, time.Now)
 	if err != nil {
 		return fmt.Errorf("init passkey service: %w", err)
 	}
@@ -155,10 +154,10 @@ func runServe(cfg config.Config) error {
 		Address:         cfg.HTTPAddr,
 		GracefulTimeout: cfg.ShutdownTimeout,
 		BeforeServeFunc: func(s *http.Server) error {
-			s.ReadHeaderTimeout = 5 * time.Second
-			s.ReadTimeout = 15 * time.Second
-			s.WriteTimeout = 30 * time.Second
-			s.IdleTimeout = 60 * time.Second
+			s.ReadHeaderTimeout = cfg.HTTPServer.ReadHeaderTimeout
+			s.ReadTimeout = cfg.HTTPServer.ReadTimeout
+			s.WriteTimeout = cfg.HTTPServer.WriteTimeout
+			s.IdleTimeout = cfg.HTTPServer.IdleTimeout
 			return nil
 		},
 	}
@@ -177,34 +176,11 @@ func runServe(cfg config.Config) error {
 	return nil
 }
 
-func buildPasskeyService(clock auth.Clock) (*auth.PasskeyService, error) {
-	rpID := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ID"))
-	if rpID == "" {
-		rpID = "localhost"
-	}
-	rpDisplay := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_DISPLAY_NAME"))
-	if rpDisplay == "" {
-		rpDisplay = "Ringi"
-	}
-	var origins []string
-	if rawOrigins := strings.TrimSpace(os.Getenv("WEBAUTHN_RP_ORIGINS")); rawOrigins != "" {
-		for _, part := range strings.Split(rawOrigins, ",") {
-			if o := strings.TrimSpace(part); o != "" {
-				origins = append(origins, o)
-			}
-		}
-	}
-	if len(origins) == 0 {
-		origins = []string{
-			"http://localhost:8080",
-			"http://localhost:8090",
-			"http://localhost:5173",
-		}
-	}
+func buildPasskeyService(cfg config.WebAuthnConfig, clock auth.Clock) (*auth.PasskeyService, error) {
 	return auth.NewPasskeyService(auth.PasskeyConfig{
-		RPID:          rpID,
-		RPDisplayName: rpDisplay,
-		RPOrigins:     origins,
+		RPID:          cfg.RPID,
+		RPDisplayName: cfg.RPDisplayName,
+		RPOrigins:     cfg.RPOrigins,
 		ChallengeTTL:  auth.DefaultOTPPolicy().TTL,
 		Clock:         clock,
 	})

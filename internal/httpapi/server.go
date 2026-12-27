@@ -138,6 +138,9 @@ func (r generateTestdataReq) Validate() error {
 	return nil
 }
 
+// readyzPingTimeout bounds the database ping performed by GET /readyz.
+const readyzPingTimeout = 1 * time.Second
+
 // NewServer constructs the Echo v5 router with probes, /api/openapi.yaml, /api/v1, and embedded SPA fallback.
 func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	if cfg.Environment == "" {
@@ -147,7 +150,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		cfg.Version = "dev"
 	}
 	if cfg.RequestTimeout <= 0 {
-		cfg.RequestTimeout = 15 * time.Second
+		cfg.RequestTimeout = config.DefaultRequestTimeout
 	}
 	if cfg.Authenticator == nil && cfg.SessionVerifier != nil {
 		cfg.Authenticator = NewSessionAuthenticator(cfg.SessionVerifier)
@@ -179,7 +182,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	})
 
 	e.GET("/readyz", func(c *echo.Context) error {
-		pctx, cancel := context.WithTimeout(c.Request().Context(), 1*time.Second)
+		pctx, cancel := context.WithTimeout(c.Request().Context(), readyzPingTimeout)
 		defer cancel()
 		if err := store.Ping(pctx); err != nil {
 			return echo.NewHTTPError(http.StatusServiceUnavailable, "unready")
