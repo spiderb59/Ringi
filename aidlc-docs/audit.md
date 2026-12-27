@@ -790,3 +790,10 @@
   1. Removed dead `SessionIssued.RememberMe` field and its unused assignments/discard across `internal/auth/{service_session,service_otp,service_passkey,service_otp_test}.go` and `internal/httpapi/csrf.go`.
   2. Extracted shared `web/src/composables/useAdminList.ts` (`useAdminListState` + `useAdminErrorMessage`) and refactored `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` to reuse it (preserving identical return shapes and zero behavior change).
   3. Removed now-unused `ApiClientError` imports from `useAdminRoles.ts` and `useAdminUsers.ts`.
+
+## 2026-12-27T13:30+09:00 — `D0`: Screen Design Docs Conventions, Template & Index (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D0"* (`2026-12-27T13:28:57+09:00`).
+- **Action**:
+  1. Added bilingual screen design docs index at `docs/{jp,en}/screens/README.md` cataloging all 12 screens + shared shells (`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `ACCT-01`, `ADM-DEP-01`..`03`, `ADM-USR-01`..`02`, `ADM-ROL-01`..`02`).
+  2. Added `docs/{jp,en}/screens/CONVENTIONS.md` defining JA-first parity, YAML front-matter schema, shared create/edit `mode` column, `scripts/check_screen_docs.py` contract (enforced from `D1`), and `make docs-screens` screenshot rules.
+  3. Added `docs/{jp,en}/screens/TEMPLATE.md` with the required YAML front matter and all 12 standard numbered sections.

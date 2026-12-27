@@ -1,0 +1,35 @@
+# Screen Design Docs Index
+
+This directory maintains the **Screen Design Docs (Japanese source of truth, English mirror)** for all Ringi screens.
+See [CONVENTIONS.md](./CONVENTIONS.md) for authoring rules and [TEMPLATE.md](./TEMPLATE.md) for the standard structure.
+
+> [!NOTE]
+> The legacy `user/README.md` and `admin/README.md` files will be retired in `D7`. All new specs and updates go into the per-screen documents listed below.
+
+## Screen Catalog (12 Screens + Shared Shells)
+
+| Screen ID | Name | Routes | Required Permissions | Kind | Planned Path | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `SYS-01` | Authenticated Shell | `/*` (authenticated layout) | authenticated | Shell | `system/SYS-01-authenticated-shell.md` | Planned (`D2`) |
+| `SYS-02` | Centered Auth Shell | `/login`, `/login/2fa` | none | Shell | `system/SYS-02-centered-auth-shell.md` | Planned (`D2`) |
+| `AUTH-01` | Sign In | `/login` | none | User | `auth/AUTH-01-login.md` | Planned (`D1` exemplar, review gate) |
+| `AUTH-02` | Two-Factor Auth (OTP / Passkey) | `/login/2fa` | pre-auth (`preauth`) | User | `auth/AUTH-02-two-factor.md` | Planned (`D2`) |
+| `ACCT-01` | Account & Security | `/account/security` | authenticated | User | `account/ACCT-01-account-security.md` | Planned (`D2`) |
+| `ADM-DEP-01` | Departments List | `/admin/departments` | `departments:manage` | Admin | `admin/ADM-DEP-01-departments-list.md` | Planned (`D3`) |
+| `ADM-DEP-02` | Department Create / Edit | `/admin/departments/new`, `/admin/departments/:id/edit` | `departments:manage` | Admin (shared, `mode` column) | `admin/ADM-DEP-02-department-edit.md` | Planned (`D3`) |
+| `ADM-DEP-03` | Tier Labels | `/admin/departments/tier-labels` | `departments:manage` | Admin | `admin/ADM-DEP-03-tier-labels.md` | Planned (`D3`) |
+| `ADM-USR-01` | Users List | `/admin/users` | `users:manage` / `rbac:manage` / `users:manage_2fa` | Admin | `admin/ADM-USR-01-users-list.md` | Planned (`D4`) |
+| `ADM-USR-02` | User Create / Edit | `/admin/users/new`, `/admin/users/:id/edit` | `users:manage` / `rbac:manage` | Admin (shared, `mode` column) | `admin/ADM-USR-02-user-edit.md` | Planned (`D4`) |
+| `ADM-ROL-01` | Roles List | `/admin/roles` | `rbac:manage` | Admin | `admin/ADM-ROL-01-roles-list.md` | Planned (`D5`) |
+| `ADM-ROL-02` | Role Create / Edit | `/admin/roles/new`, `/admin/roles/:id/edit` | `rbac:manage` | Admin (shared, `mode` column) | `admin/ADM-ROL-02-role-edit.md` | Planned (`D5`) |
+
+## Authoring & Review Order
+
+- **`D0`**: Conventions, template, and index (this commit)
+- **`D1`**: `AUTH-01` exemplar + `scripts/check_screen_docs.py` (reviewer checkpoint)
+- **`D2`**: Auth, account, and shells (`AUTH-02`, `ACCT-01`, `SYS-01`, `SYS-02`)
+- **`D3`**: Departments (`ADM-DEP-01`, `ADM-DEP-02`, `ADM-DEP-03`)
+- **`D4`**: Users (`ADM-USR-01`, `ADM-USR-02`)
+- **`D5`**: Roles (`ADM-ROL-01`, `ADM-ROL-02`)
+- **`D6`**: Playwright screenshot automation (`make docs-screens`)
+- **`D7`**: Retire legacy screen READMEs
