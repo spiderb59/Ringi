@@ -2,11 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  setActiveApiClient,
-  type ApiClient,
-  type RequestTypeDetail,
-} from '../api/client'
+import { setActiveApiClient, type ApiClient, type RequestTypeDetail } from '../api/client'
 import { i18n } from '../i18n'
 import { createAppRouter } from '../router'
 import { useAuthStore } from '../stores/auth'

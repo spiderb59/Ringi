@@ -95,12 +95,7 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form
-    class="card-form"
-    novalidate
-    data-testid="request-type-form"
-    @submit.prevent="handleSubmit"
-  >
+  <form class="card-form" novalidate data-testid="request-type-form" @submit.prevent="handleSubmit">
     <div
       v-if="localError || error"
       class="form-error"
@@ -187,20 +182,10 @@ function handleSubmit(): void {
     </label>
 
     <div class="form-actions">
-      <button
-        type="button"
-        class="btn-secondary"
-        data-testid="rt-cancel"
-        @click="emit('cancel')"
-      >
+      <button type="button" class="btn-secondary" data-testid="rt-cancel" @click="emit('cancel')">
         {{ t('admin.requestTypes.cancelButton') }}
       </button>
-      <button
-        type="submit"
-        class="btn-primary"
-        :disabled="saving"
-        data-testid="rt-submit"
-      >
+      <button type="submit" class="btn-primary" :disabled="saving" data-testid="rt-submit">
         {{ saving ? t('admin.requestTypes.savingButton') : t('admin.requestTypes.saveButton') }}
       </button>
     </div>

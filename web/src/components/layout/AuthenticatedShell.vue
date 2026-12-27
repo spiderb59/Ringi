@@ -38,9 +38,7 @@ const canManageUsers = computed(() => {
   )
 })
 const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
-const canManageCatalog = computed(
-  () => auth.user?.permissions.includes('catalog:manage') ?? false,
-)
+const canManageCatalog = computed(() => auth.user?.permissions.includes('catalog:manage') ?? false)
 
 const accountItems = computed<SidebarNavItem[]>(() => [
   {

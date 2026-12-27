@@ -107,9 +107,7 @@ const typeDisplayName = computed(() => {
 
     <header>
       <h1>{{ t('admin.requestTypes.chainHeading') }}</h1>
-      <p v-if="activeType" class="page-subtitle">
-        {{ activeType.code }} — {{ typeDisplayName }}
-      </p>
+      <p v-if="activeType" class="page-subtitle">{{ activeType.code }} — {{ typeDisplayName }}</p>
     </header>
 
     <div

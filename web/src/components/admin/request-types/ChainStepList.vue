@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type {
-  UserDirectoryItem,
-  WorkflowTargetKind,
-  WorkflowTargetRole,
-} from '../../../api/client'
+import type { UserDirectoryItem, WorkflowTargetKind, WorkflowTargetRole } from '../../../api/client'
 
 export interface EditableChainStep {
   localId: string
@@ -161,12 +157,7 @@ function userLabel(u: UserDirectoryItem): string {
     </ol>
 
     <div class="chain-footer">
-      <button
-        type="button"
-        class="btn-secondary"
-        data-testid="chain-add-step"
-        @click="emit('add')"
-      >
+      <button type="button" class="btn-secondary" data-testid="chain-add-step" @click="emit('add')">
         {{ t('admin.requestTypes.addStep') }}
       </button>
       <button type="submit" class="btn-primary" :disabled="saving" data-testid="chain-save">
