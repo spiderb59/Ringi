@@ -77,3 +77,8 @@ stateDiagram-v2
 - **可視性（`404` マスキング）**: 下書きは申請者本人のみ閲覧可能。提出済み申請は、申請者・割当承認者（他部門含む）・有効な参考共有者・同一部門の上位役職者・全件閲覧監査役のみ閲覧可能で、その他はすべて `404 Not Found` を返します。
 - **同時実行制御**: ステップ遷移は `SELECT ... FOR UPDATE` と `:execrows` ガード付きトランザクションで実行され、二重承認競合は常に 1 件のみ成功・残りは `409 Conflict` になります。
 - **監査の原子性**: すべての状態遷移は同一トランザクション内で `audit_events` を記録します。
+
+## 6. 代理承認・滞留リマインダーワーカー（`U6`）
+
+- **代理ウィンドウ規則**: `revoked_at IS NULL` かつ `[starts_at, ends_at)` の期間のみ有効。代理による自己承認（`delegate == applicant`）は `403` で禁止し、失効・取消済み権限は `404` としてマスクします。
+- **リマインダーワーカー**: `notify.ReminderWorker` は `cmd/ringi/serve.go` 内で稼働し、72 時間以上承認待ちかつ `reminded_at IS NULL` のステップをトランザクション内で冪等に処理して日英 `notifications` と `audit_events` を作成し、`ctx.Done()` で安全に停止します（`testing/synctest` で決定論的検証済み）。

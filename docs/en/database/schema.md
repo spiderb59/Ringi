@@ -215,3 +215,9 @@ erDiagram
 - `step_instances`: Immutable per-cycle snapshot of resolved approval steps with DB check enforcing `char_length(btrim(comment)) >= 10` on `returned`/`rejected`.
 - `request_watchers`: Read-only CC/watcher grants (`request_id`, `user_id`, `added_by`); removing a watcher immediately returns `404` on future reads.
 - `comments`: Discussion entries restricted to active participants (pure auditors remain read-only `403`).
+
+## Delegations & Notifications Tables (`migrations/00008_delegations_and_notifications.sql`)
+
+- `delegations`: Time-bounded proxy grants (`[starts_at, ends_at)`), DB checks forbidding self-delegation and inverted windows, soft revocation via `revoked_at`.
+- `step_instances`: Extended with `acted_on_behalf_of_id` (proxy attribution) and `reminded_at` (idempotent stale-step reminder guard).
+- `notifications`: Per-user persistent bilingual notification stream with partial index on `read_at IS NULL` for fast unread counts.

@@ -215,3 +215,9 @@ erDiagram
 - `step_instances`: 解決済み承認ルートをサイクルごとに不変スナップショットとして保持し、`returned`／`rejected` 時は `char_length(btrim(comment)) >= 10` の DB チェックを強制。
 - `request_watchers`: 読み取り専用の参考共有（CC）付与テーブル（削除後は即座に `404`）。
 - `comments`: 関係者向けの議論コメント（監査役は読み取り専用のため `403`）。
+
+## 代理承認・通知テーブル（`migrations/00008_delegations_and_notifications.sql`）
+
+- `delegations`: 期間限定の代理承認権限（`[starts_at, ends_at)`）。自己委任禁止・終了時刻 > 開始時刻の DB チェックおよび `revoked_at` による即時失効を保持。
+- `step_instances`: `acted_on_behalf_of_id`（代理承認者帰属）と `reminded_at`（滞留リマインダーの冪等送信ガード）を追加。
+- `notifications`: ユーザー別の日英通知ストリーム（未読件数高速取得用 `read_at IS NULL` 部分インデックス付き）。

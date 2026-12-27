@@ -13,6 +13,7 @@
     "qaBannerNotice": "Connected to isolated QA backend — disposable test data",
     "bootLoading": "Verifying session status…",
     "navSecurity": "Account & Security",
+    "navDelegations": "Delegations",
     "navDepartments": "Departments",
     "navUsers": "Users",
     "navRoles": "Roles & RBAC",
@@ -535,6 +536,27 @@
     "toastWatcherRemoved": "Watcher removed.",
     "toastCommentAdded": "Comment posted."
   },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "markRead": "Mark read",
+    "markAllRead": "Mark all read"
+  },
+  "delegations": {
+    "title": "Proxy Approval Delegations",
+    "subtitle": "Assign a temporary delegate while you are away.",
+    "delegateLabel": "Delegate",
+    "selectPlaceholder": "Select a colleague…",
+    "startsAtLabel": "Starts at",
+    "endsAtLabel": "Ends at",
+    "reasonLabel": "Reason",
+    "createBtn": "Create delegation",
+    "revokeBtn": "Revoke",
+    "revoked": "Revoked",
+    "empty": "No delegations configured.",
+    "toastCreated": "Delegation created.",
+    "toastRevoked": "Delegation revoked."
+  },
   "titles": {
     "login": "Sign in",
     "twoFactor": "Two-factor verification",
@@ -556,6 +578,7 @@
     "requestCompose": "New Request",
     "requestDetail": "Request Detail",
     "requestPrint": "Print Request",
+    "delegations": "Delegations",
     "notFound": "Not found"
   },
   "errors": {

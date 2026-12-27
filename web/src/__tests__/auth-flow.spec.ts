@@ -244,6 +244,15 @@ function createStubApiClient(overrides: Partial<ApiClient> = {}): ApiClient {
     createRequestComment: vi.fn(async () => {
       throw new Error('unimplemented in auth-flow stub')
     }),
+    listDelegations: vi.fn(async () => ({ delegations: [], total: 0, limit: 20, offset: 0 })),
+    createDelegation: vi.fn(async () => {
+      throw new Error('unimplemented in auth-flow stub')
+    }),
+    revokeDelegation: vi.fn(async () => undefined),
+    listNotifications: vi.fn(async () => ({ notifications: [], total: 0, limit: 20, offset: 0 })),
+    getUnreadNotificationCount: vi.fn(async () => ({ unread_count: 0 })),
+    markNotificationRead: vi.fn(async () => undefined),
+    markAllNotificationsRead: vi.fn(async () => ({ unread_count: 0 })),
     ...overrides,
   }
 }
