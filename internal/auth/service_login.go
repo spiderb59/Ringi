@@ -119,6 +119,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 			Locale:      user.Locale,
 			Code:        code,
 			ExpiresAt:   ch.ExpiresAt,
+			ValidFor:    s.otpPolicy.TTL,
 		}); err != nil {
 			return LoginResult{}, fmt.Errorf("deliver login email otp: %w", err)
 		}

@@ -159,6 +159,7 @@ func (s *Service) ResendEmailOTP(ctx context.Context, preTok PreAuthToken) (Rese
 			Locale:      profile.Locale,
 			Code:        newCode,
 			ExpiresAt:   rotated.ExpiresAt,
+			ValidFor:    s.otpPolicy.TTL,
 		}); err != nil {
 			return ResendOTPResult{}, fmt.Errorf("resend login email otp: %w", err)
 		}

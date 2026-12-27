@@ -42,6 +42,11 @@ func validConfig() config.Config {
 			RPDisplayName: "Ringi",
 			RPOrigins:     []string{"http://localhost:8080"},
 		},
+		Mail: config.MailConfig{
+			SMTPAddr: "localhost:1025",
+			From:     "noreply@ringi.local",
+			FromName: "Ringi",
+		},
 		Version: "0.1.0",
 	}
 }
@@ -53,6 +58,11 @@ func validProdMutate(c *config.Config) {
 		RPID:          "ringi.example.com",
 		RPDisplayName: "Ringi",
 		RPOrigins:     []string{"https://ringi.example.com"},
+	}
+	c.Mail = config.MailConfig{
+		SMTPAddr: "smtp.example.com:587",
+		From:     "noreply@ringi.example.com",
+		FromName: "Ringi",
 	}
 }
 
@@ -241,6 +251,57 @@ func TestConfig_Validate(t *testing.T) {
 			name: "unsupported webauthn origin scheme rejected",
 			mutate: func(c *config.Config) {
 				c.WebAuthn.RPOrigins = []string{"ftp://localhost:8080"}
+			},
+			wantErr: true,
+		},
+		{
+			name: "production requires smtp_addr",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.Mail.SMTPAddr = ""
+			},
+			wantErr: true,
+		},
+		{
+			name: "production requires mail_from",
+			mutate: func(c *config.Config) {
+				validProdMutate(c)
+				c.Mail.From = ""
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid smtp_addr missing port rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.SMTPAddr = "mailpit"
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid smtp_addr out of range port rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.SMTPAddr = "mailpit:70000"
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid mail_from address rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.From = "not-an-email"
+			},
+			wantErr: true,
+		},
+		{
+			name: "CR/LF in mail_from rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.From = "noreply@ringi.local\r\nBcc: evil@example.com"
+			},
+			wantErr: true,
+		},
+		{
+			name: "CR/LF in mail_from_name rejected",
+			mutate: func(c *config.Config) {
+				c.Mail.FromName = "Ringi\nInjected"
 			},
 			wantErr: true,
 		},
@@ -444,6 +505,31 @@ func TestConfig_LoadEnvDefaultsAndFallbacks(t *testing.T) {
 		}
 		if cfg.WebAuthn.RPDisplayName != "Custom RP" {
 			t.Fatalf("WebAuthn.RPDisplayName = %q, want Custom RP", cfg.WebAuthn.RPDisplayName)
+		}
+	})
+
+	t.Run("mail defaults in dev/qa vs empty in production", func(t *testing.T) {
+		t.Setenv("APP_ENV", "development")
+		t.Setenv("PRODUCT_NAME", "Acme Ringi")
+		t.Setenv("SMTP_ADDR", "")
+		t.Setenv("MAIL_FROM", "")
+		t.Setenv("MAIL_FROM_NAME", "")
+
+		cfg, err := config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.Mail.SMTPAddr != "localhost:1025" || cfg.Mail.From != "noreply@ringi.local" || cfg.Mail.FromName != "Acme Ringi" {
+			t.Fatalf("unexpected dev Mail defaults: %+v", cfg.Mail)
+		}
+
+		t.Setenv("APP_ENV", "production")
+		cfg, err = config.Load("dev")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if cfg.Mail.SMTPAddr != "" || cfg.Mail.From != "" || cfg.Mail.FromName != "Acme Ringi" {
+			t.Fatalf("unexpected prod Mail defaults: %+v", cfg.Mail)
 		}
 	})
 }

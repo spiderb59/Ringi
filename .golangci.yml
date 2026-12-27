@@ -40,6 +40,8 @@ linters:
               desc: "domain packages (auth, org) must not import store"
             - pkg: "github.com/spiderb59/ringi/internal/store/**"
               desc: "domain packages (auth, org) must not import store/*"
+            - pkg: "github.com/spiderb59/ringi/internal/mail"
+              desc: "domain packages (auth, org) must not import mail"
             - pkg: "github.com/spiderb59/ringi/cmd/**"
               desc: "internal packages must never import cmd"
         httpapi_boundary:
@@ -95,3 +97,10 @@ linters:
               desc: "locale must remain a stdlib-only leaf package and must not import config"
             - pkg: "github.com/spiderb59/ringi/cmd/**"
               desc: "internal packages must never import cmd"
+        mail_boundary:
+          list-mode: strict
+          files:
+            - "**/internal/mail/**"
+            - "!**/internal/mail/*_test.go"
+          allow:
+            - "$gostd"

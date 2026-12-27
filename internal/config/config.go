@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	stdmail "net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -30,6 +32,8 @@ const (
 	defaultDBMaxConnLifetime = 30 * time.Minute
 	defaultDBMaxConnIdleTime = 5 * time.Minute
 	defaultDevWebAuthnRPID   = "localhost"
+	defaultDevSMTPAddr       = "localhost:1025"
+	defaultDevMailFrom       = "noreply@ringi.local"
 	defaultShutdownTimeout   = 10 * time.Second
 	defaultDBMaxConns        = int32(16)
 )
@@ -70,6 +74,13 @@ type DBPoolConfig struct {
 	MaxConnIdleTime time.Duration
 }
 
+// MailConfig holds SMTP transport and sender identity settings.
+type MailConfig struct {
+	SMTPAddr string
+	From     string
+	FromName string
+}
+
 // Config holds validated runtime configuration loaded from environment variables.
 type Config struct {
 	AppEnv                 string
@@ -93,6 +104,7 @@ type Config struct {
 	ThrottleWindow         time.Duration
 	ThrottleLockDuration   time.Duration
 	WebAuthn               WebAuthnConfig
+	Mail                   MailConfig
 	Version                string
 }
 
@@ -218,6 +230,7 @@ func Load(defaultVersion string) (Config, error) {
 	}
 
 	webAuthn := loadWebAuthnConfig(appEnv, productName)
+	mailCfg := loadMailConfig(appEnv, productName)
 
 	ver := os.Getenv("APP_VERSION")
 	if ver == "" {
@@ -257,6 +270,7 @@ func Load(defaultVersion string) (Config, error) {
 		ThrottleWindow:         throttleWindow,
 		ThrottleLockDuration:   throttleLock,
 		WebAuthn:               webAuthn,
+		Mail:                   mailCfg,
 		Version:                ver,
 	}, nil
 }
@@ -287,6 +301,26 @@ func loadWebAuthnConfig(appEnv, productName string) WebAuthnConfig {
 		RPID:          rpID,
 		RPDisplayName: rpDisplay,
 		RPOrigins:     origins,
+	}
+}
+
+func loadMailConfig(appEnv, productName string) MailConfig {
+	smtpAddr := strings.TrimSpace(os.Getenv("SMTP_ADDR"))
+	if smtpAddr == "" && (appEnv == "development" || appEnv == "qa") {
+		smtpAddr = defaultDevSMTPAddr
+	}
+	from := strings.TrimSpace(os.Getenv("MAIL_FROM"))
+	if from == "" && (appEnv == "development" || appEnv == "qa") {
+		from = defaultDevMailFrom
+	}
+	fromName := strings.TrimSpace(os.Getenv("MAIL_FROM_NAME"))
+	if fromName == "" {
+		fromName = productName
+	}
+	return MailConfig{
+		SMTPAddr: smtpAddr,
+		From:     from,
+		FromName: fromName,
 	}
 }
 
@@ -383,6 +417,42 @@ func (c Config) Validate() error {
 	}
 	if err := c.validateWebAuthn(); err != nil {
 		return err
+	}
+	if err := c.validateMail(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (c Config) validateMail() error {
+	if c.AppEnv == "production" {
+		if strings.TrimSpace(c.Mail.SMTPAddr) == "" {
+			return errors.New("smtp_addr is required in production")
+		}
+		if strings.TrimSpace(c.Mail.From) == "" {
+			return errors.New("mail_from is required in production")
+		}
+	}
+	if addr := strings.TrimSpace(c.Mail.SMTPAddr); addr != "" {
+		host, portStr, err := net.SplitHostPort(addr)
+		if err != nil || strings.TrimSpace(host) == "" {
+			return fmt.Errorf("smtp_addr must be host:port, got %q", c.Mail.SMTPAddr)
+		}
+		port, err := strconv.Atoi(portStr)
+		if err != nil || port < 1 || port > 65535 {
+			return fmt.Errorf("smtp_addr port must be 1..65535, got %q", portStr)
+		}
+	}
+	if strings.ContainsAny(c.Mail.From, "\r\n") {
+		return errors.New("mail_from must not contain CR or LF")
+	}
+	if from := strings.TrimSpace(c.Mail.From); from != "" {
+		if _, err := stdmail.ParseAddress(from); err != nil {
+			return fmt.Errorf("invalid mail_from address %q: %w", from, err)
+		}
+	}
+	if strings.ContainsAny(c.Mail.FromName, "\r\n") {
+		return errors.New("mail_from_name must not contain CR or LF")
 	}
 	return nil
 }

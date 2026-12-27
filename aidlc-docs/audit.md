@@ -626,4 +626,14 @@
   5. Added `org.RoleCodeAdmin = "admin"` in `internal/org/rbac.go` and replaced all non-test `"admin"` literals in `internal/httpapi/server.go`, `internal/store/{store_rbac_seed,store_admin_lock}.go`, and `cmd/ringi/{dev_admin,qa_seed}.go`.
   6. Added `auth.DefaultPasskeyChallengeTTL = 5 * time.Minute` in `internal/auth/passkey.go` and decoupled `internal/auth/passkey.go` and `cmd/ringi/serve.go` from `auth.DefaultOTPPolicy().TTL`.
 - **Verification**:
-  - Pending exact-tree `make lint` and `make test-endpoint` run recorded in step report.
+  - `go build ./... && make lint` → `0 issues.`; `make test-endpoint` (`go test -race ./...`) → exit `0` (`cmd/ringi` `20.892s`, `internal/auth` `4.523s`, `internal/endpoint` `287.571s`, `internal/httpapi` `2.255s`, `internal/locale` `1.247s`, `internal/org` `1.247s`, `internal/store` `1.436s`).
+
+## 2026-12-27T10:02+09:00 — `P3`: Extract `internal/mail` & Move Mail Config into `internal/config` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P3"* (`2026-12-27T09:57:53+09:00`), with strict `depguard` allow-list refinement (`list-mode: strict`, `allow: ["$gostd"]`).
+- **Action**:
+  1. Extracted stdlib-only `internal/mail` (`Message`, `Validate()`, `Sender`, `SMTPSender`, `NewSMTPSender`, plain SMTP `Send` moved as-is; TLS/auth deferred to `A7`) with `internal/mail/mail_test.go` (validation + in-process fake SMTP server covering envelope/DATA, 550 error, and context cancellation).
+  2. Added `mail_boundary` strict allow-list `depguard` rule (`list-mode: strict`, `allow: ["$gostd"]`, excluding `*_test.go`) and denied `internal/mail` inside `domain_boundary` (`internal/auth`, `internal/org`). Proved `mail_boundary` rejects `internal/locale` via `golangci-lint` (`1 issues: depguard: 1`), then removed the temporary import.
+  3. Added typed `MailConfig` (`SMTP_ADDR`, `MAIL_FROM`, `MAIL_FROM_NAME`) in `internal/config/config.go` (`MAIL_FROM_NAME` defaults to `ProductName`; `dev`/`qa` keep `localhost:1025` / `noreply@ringi.local` defaults; `production` requires `SMTP_ADDR` and `MAIL_FROM`; validates `host:port`, `net/mail.ParseAddress`, and no CR/LF). Added table-driven tests in `internal/config/config_test.go`.
+  4. Added `ValidFor time.Duration` to `auth.EmailOTPMessage` (`internal/auth/mailer.go`) and populated it from `s.otpPolicy.TTL` in both `internal/auth/service_login.go` and `internal/auth/service_otp.go`.
+  5. Slimmed `cmd/ringi/mailer.go` to an `auth.OTPMailer` adapter delegating to `mail.Sender` with identical subject/body and zero `os.Getenv` or `DATABASE_URL` `@postgres:` guess; added `cmd/ringi/mailer_test.go`.
+  6. Set explicit `SMTP_ADDR` and `MAIL_FROM` in `compose.yaml` and `compose.qa.yaml` (replacing unused `SMTP_HOST`/`SMTP_PORT`), and documented `SMTP_ADDR`, `MAIL_FROM`, `MAIL_FROM_NAME` in `.env.example` and `.env.qa.example`.

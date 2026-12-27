@@ -14,6 +14,7 @@ type EmailOTPMessage struct {
 	Locale      string
 	Code        string
 	ExpiresAt   time.Time
+	ValidFor    time.Duration
 }
 
 // OTPMailer is the narrow consumer-side interface for delivering 2FA Email OTP messages (SMTP/Mailpit in U2-C6/C7).
