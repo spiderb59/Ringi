@@ -53,7 +53,7 @@ describe('fetchSystemMeta & QA environment banner truth', () => {
         default_locale: 'ja',
         environment: 'production',
       }),
-    ).toBe(false ? 'never' : 'Ringi — 稟議システム')
+    ).toBe('Ringi — 稟議システム')
     expect(isQAEnvironment(null)).toBe(false)
   })
 

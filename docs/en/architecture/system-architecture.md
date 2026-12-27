@@ -16,13 +16,25 @@ flowchart TB
     subgraph QA["Isolated QA Stack (compose.qa.yaml / ringi-qa)"]
         PW["Playwright Parallel Workers\nworker{n}@qa.local"] --> AppQA["Go Echo v5 (:8090)\nAPP_ENV=qa\nTESTDATA_ENABLED=on\n+ Async Journey Worker"]
         Swagger --> AppQA
-        PW -->|"OTP Lookup & Inbox Clear"| MailQA["Mailpit QA (:8026 UI / :1026 SMTP)"]
+        PW -->|"OTP Lookup & Snapshot"| MailQA["Mailpit QA (:8026 UI / :1026 SMTP)"]
         AppQA --> PGQA[("PostgreSQL 17 (:5435)\nvol: ringi_qa")]
         AppQA --> MailQA
     end
 ```
 
-## 2. QA Banner & Test-Data Worker Flow
+## 2. Frontend Application Shell & Layering (`U2.1`)
+
+- **Shell separation**:
+  - `CenteredAuthShell.vue`: centered no-sidebar card layout for `/login` and `/login/2fa`.
+  - `AuthenticatedShell.vue` + `AppSidebar.vue`: persistent left side navigation with `Account` and permission-gated `Administration` sections, compact footer status line, skip-to-content link, route-change `h1` focus, and mobile drawer collapse below `56.25em` (`nav-toggle`).
+  - Full-width vermillion `QA ENVIRONMENT` banner renders above every shell when `GET /api/v1/meta` returns `environment === "qa"`.
+- **Feedback primitives**:
+  - Queued top-right `ToastRegion.vue` + `useToast.ts` (max 3 visible, 5s auto-dismiss, `aria-live` polite/assertive).
+  - Reusable `ConfirmDialog.vue` modal (focus trap, Esc/backdrop dismiss, focus restoration to trigger).
+  - Shared `PaginationBar.vue` paired with URL query state (`limit`, `offset`, `search`, `sort`).
+- **Component boundaries**: Route views (`views/`) compose presentational child components (`components/`) and call composables (`composables/use*.ts`), which own all API calls and state transitions. See [api.md](api.md) for the server-side list standard.
+
+## 3. QA Banner & Test-Data Worker Flow
 
 ```mermaid
 sequenceDiagram
@@ -41,7 +53,7 @@ sequenceDiagram
     W->>DB: Run real service journeys (Clock + Cast) + stamp testdata_records + audit_events
 ```
 
-## 3. Production Topology
+## 4. Production Topology
 
 - Single static `CGO_ENABLED=0` Go binary (`gcr.io/distroless/static-debian12:nonroot`) embedding `web/dist`, `migrations/*.sql`, `api/openapi.yaml`, and `docs/{en,jp}` behind TLS ingress.
 - `APP_ENV=production`, `TESTDATA_ENABLED=off` (zero testdata worker goroutine; all `/api/v1/admin/dev-tools/testdata/*` routes answer `404`; zero CORS).

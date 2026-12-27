@@ -1,48 +1,60 @@
 # システムアーキテクチャ — Ringi
 
-## 1. ローカル開発（Dev）および独立 QA 環境の並列構成
+## 1. ローカル Dev と隔離 QA 環境の並列構成
 
-Dev（`compose.yaml`）と QA（`compose.qa.yaml`、プロジェクト名 `ringi-qa`、`.env.qa`）は、コンテナ・プロセス・メールボックス・PostgreSQL ボリューム（`ringi_pg_data` と `ringi_qa`）を完全分離した状態で同一マシン上に同時稼働できる。Swagger UI（`:8081`）は Dev 側の 1 インスタンスで両環境を対象とし、各アプリバイナリも自身の埋め込み契約を `GET /api/openapi.yaml` で配信する。
+Dev（`compose.yaml`）と QA（`compose.qa.yaml`、プロジェクト `ringi-qa`、`.env.qa`）は完全に分離されたコンテナ・プロセス・メールボックス・PostgreSQL ボリューム（`ringi_pg_data` と `ringi_qa`）で同一マシン上に同時起動できます。共有 Swagger UI（`:8081`）が両環境を参照し、各アプリバイナリは組み込みの OpenAPI 3.1 仕様を `GET /api/openapi.yaml` で配信します。
 
 ```mermaid
 flowchart TB
-    subgraph Dev["Dev スタック (compose.yaml)"]
-        Vite["Vite 開発サーバー (:5173)\nmake fe-dev (:8080) | make fe-qa (:8090)"] --> AppDev["Go Echo v5 (:8080)\nAPP_ENV=development\nTESTDATA_ENABLED=off"]
-        Swagger["共有 Swagger UI (:8081)"] --> AppDev
+    subgraph Dev["Dev Stack (compose.yaml)"]
+        Vite["Vite Dev Server (:5173)\nmake fe-dev (:8080) | make fe-qa (:8090)"] --> AppDev["Go Echo v5 (:8080)\nAPP_ENV=development\nTESTDATA_ENABLED=off"]
+        Swagger["Shared Swagger UI (:8081)"] --> AppDev
         AppDev --> PGDev[("PostgreSQL 17 (:5434)\nvol: ringi_pg_data")]
         AppDev --> MailDev["Mailpit (:8025 UI / :1025 SMTP)"]
     end
 
-    subgraph QA["独立 QA スタック (compose.qa.yaml / ringi-qa)"]
-        PW["Playwright 並列ワーカー\nworker{n}@qa.local"] --> AppQA["Go Echo v5 (:8090)\nAPP_ENV=qa\nTESTDATA_ENABLED=on\n+ 非同期 Journey ワーカー"]
+    subgraph QA["Isolated QA Stack (compose.qa.yaml / ringi-qa)"]
+        PW["Playwright Parallel Workers\nworker{n}@qa.local"] --> AppQA["Go Echo v5 (:8090)\nAPP_ENV=qa\nTESTDATA_ENABLED=on\n+ Async Journey Worker"]
         Swagger --> AppQA
-        PW -->|"OTP 取得・受信箱クリア"| MailQA["Mailpit QA (:8026 UI / :1026 SMTP)"]
+        PW -->|"OTP Lookup & Snapshot"| MailQA["Mailpit QA (:8026 UI / :1026 SMTP)"]
         AppQA --> PGQA[("PostgreSQL 17 (:5435)\nvol: ringi_qa")]
         AppQA --> MailQA
     end
 ```
 
-## 2. QA バナーおよびテストデータ生成ワーカーのフロー
+## 2. フロントエンドシェルとレイヤー構成（`U2.1`）
+
+- **シェルの分離**:
+  - `CenteredAuthShell.vue`: `/login`・`/login/2fa` 用の中央配置カードレイアウト（サイドバーなし）。
+  - `AuthenticatedShell.vue` + `AppSidebar.vue`: 左サイドナビゲーション（`アカウント` セクションと権限連動の `管理` セクション、コンパクトなフッターステータス行、スキップリンク、遷移時の `h1` フォーカス、`56.25em` 未満でのモバイルドロワー収納 `nav-toggle`）。
+  - `GET /api/v1/meta` が `environment === "qa"` を返す場合、すべてのシェル最上部に朱色の `QA ENVIRONMENT` バナーを表示します。
+- **フィードバック基盤**:
+  - 右上キュー型 `ToastRegion.vue` + `useToast.ts`（最大3件表示、5秒自動消去、`aria-live` polite / assertive）。
+  - 再利用可能な `ConfirmDialog.vue` モーダル（フォーカストラップ、Esc/背景クリックで閉じる、トリガーへフォーカス復帰）。
+  - URL クエリ状態（`limit`, `offset`, `search`, `sort`）と連動する共有 `PaginationBar.vue`。
+- **責務分離**: ルートビュー（`views/`）はプレゼンテーショナル子コンポーネント（`components/`）とコンポーザブル（`composables/use*.ts`）を組み合わせ、API 呼び出しはコンポーザブルのみに集約します。サーバーサイド一覧標準は [api.md](api.md) を参照してください。
+
+## 3. QA バナーおよびテストデータワーカーの流れ
 
 ```mermaid
 sequenceDiagram
     participant SPA as Vue 3 SPA / Playwright
     participant API as Echo v5 (/api/v1)
     participant DB as PostgreSQL (jobs, ledger, audit_events)
-    participant W as 非同期 Testdata ワーカー (TESTDATA_ENABLED=on)
+    participant W as Async Testdata Worker (TESTDATA_ENABLED=on)
 
     SPA->>API: GET /api/v1/meta
     API-->>SPA: { product_name, version, default_locale, environment: "qa" }
-    Note over SPA: 朱色 "QA ENVIRONMENT" バナー表示 + タイトル末尾 "(QA)" 付与
+    Note over SPA: 朱色の "QA ENVIRONMENT" バナー + "(QA)" タイトルを表示
     SPA->>API: POST /api/v1/admin/dev-tools/testdata/generate
-    API->>DB: jobs + testdata_batches + audit_events (triggered) 登録
+    API->>DB: jobs + testdata_batches + audit_events を挿入
     API-->>SPA: 202 Accepted { job_id, batch_id }
-    W->>DB: キュー内ジョブ取得 (FOR UPDATE SKIP LOCKED)
-    W->>DB: 実サービス Journey 実行 (Clock + Cast) + testdata_records 記録 + audit_events 追記
+    W->>DB: キューからジョブを取得 (FOR UPDATE SKIP LOCKED)
+    W->>DB: 実サービス経由でデータ生成 + testdata_records / audit_events 記録
 ```
 
-## 3. 本番想定構成
+## 4. 本番構成
 
-- `web/dist`、`migrations/*.sql`、`api/openapi.yaml`、`docs/{en,jp}` を `//go:embed` で統合した単一静的 Go バイナリ（`gcr.io/distroless/static-debian12:nonroot`）を TLS イングレス配下で稼働。
-- `APP_ENV=production`、`TESTDATA_ENABLED=off`（テストデータ生成ワーカーは起動せず、`/api/v1/admin/dev-tools/testdata/*` はすべて `404` を返し、CORS も無効）。
-- マネージド PostgreSQL 17 に対し起動時に埋め込み `goose` マイグレーションを適用。
+- `CGO_ENABLED=0` の単一静的 Go バイナリ（`gcr.io/distroless/static-debian12:nonroot`）に `web/dist`、`migrations/*.sql`、`api/openapi.yaml`、`docs/{en,jp}` を組み込み、TLS Ingress の背後に配置。
+- `APP_ENV=production`、`TESTDATA_ENABLED=off`（ワーカー起動なし、`/api/v1/admin/dev-tools/testdata/*` はすべて `404`、CORS なし）。
+- 起動時に組み込み `goose` マイグレーションをマネージド PostgreSQL 17 へ適用。

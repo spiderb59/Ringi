@@ -11,10 +11,13 @@ type JobProcessor interface {
 	ProcessNext(ctx context.Context) (processed bool, err error)
 }
 
+const maxWorkerBackoff = 5 * time.Second
+
 // Worker polls and processes queued test-data generation jobs until its context is cancelled.
 type Worker struct {
-	processor    JobProcessor
-	pollInterval time.Duration
+	processor         JobProcessor
+	pollInterval      time.Duration
+	consecutiveErrors int
 	// Size 1 coalesces wake signals without blocking HTTP/CLI callers when the worker is busy.
 	wakeCh chan struct{}
 }
@@ -62,15 +65,40 @@ func (w *Worker) Start(ctx context.Context) <-chan struct{} {
 	return stopped
 }
 
+func (w *Worker) retryBackoff() time.Duration {
+	delay := w.pollInterval
+	for i := 1; i < w.consecutiveErrors && delay < maxWorkerBackoff; i++ {
+		delay *= 2
+	}
+	if delay > maxWorkerBackoff {
+		return maxWorkerBackoff
+	}
+	return delay
+}
+
 func (w *Worker) drain(ctx context.Context) {
 	for ctx.Err() == nil {
 		processed, err := w.processor.ProcessNext(ctx)
 		if err != nil {
-			if ctx.Err() == nil {
-				slog.ErrorContext(ctx, "testdata worker failed processing job", slog.Any("err", err))
+			if ctx.Err() != nil {
+				return
+			}
+			w.consecutiveErrors++
+			backoff := w.retryBackoff()
+			slog.ErrorContext(ctx, "testdata worker failed processing job",
+				slog.Int("consecutive_errors", w.consecutiveErrors),
+				slog.Duration("retry_backoff", backoff),
+				slog.Any("err", err),
+			)
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+			case <-timer.C:
 			}
 			return
 		}
+		w.consecutiveErrors = 0
 		if !processed {
 			return
 		}

@@ -59,6 +59,9 @@ Full setup, port topology, test commands, and VPN/Docker troubleshooting are doc
 # 1. Initialize .env.local and .env.qa with 256-bit SESSION_SECRET keys and start Dev (:8080)
 make up
 
+# 1b. Optional (development only): seed a single system admin via env vars
+DEV_ADMIN_EMAIL=<email> DEV_ADMIN_PASSWORD=<12+-char-password> make dev-seed-admin
+
 # 2. Start the isolated QA environment (:8090, PostgreSQL :5435, Mailpit :8026) alongside Dev
 make qa-up
 make qa-seed
@@ -77,7 +80,7 @@ make test-e2e
 - [x] **Bootstrap** — Blank repository, MIT `LICENSE`, `.gitignore`, and planning `README.md` / `README.ja.md` on `main`.
 - [x] **U0** — Inception pack (personas, user stories, acceptance criteria, NFRs, architecture sketch, entity model draft, v1 scope line). Hard stop for author approval.
 - [x] **U1** — Scaffold & QA Foundation (`U1-QA`): progressive Go layout, CI (`go vet` → `golangci-lint` → `go test -race`, `sqlc` drift check, frontend typecheck + build + Playwright smoke), `docker-compose` (Dev + isolated `ringi-qa` stack), embedded SPA skeleton with backend-driven QA banner, `goose` + `sqlc` walking skeleton, and journey test-data engine + ledger.
-- [ ] **U2** — Auth, users, roles, and admin user management.
+- [x] **U2** — Auth, mandatory 2FA (Mailpit OTP + WebAuthn passkeys), multi-dept users, managed RBAC, and `U2.1` Admin UX Foundation (sidebar shell, pagination, separate pages, pre-merge hardening).
 - [ ] **U3** — Request types + chain configuration (admin), including the amount-threshold rule as data.
 - [ ] **U4** — Lifecycle core: submit → step engine → approve / reject / return service with unit tests, plus HTTP API handlers.
 - [ ] **U5** — Main screens: pending-approvals dashboard, my-requests list, request detail timeline, and comments.
@@ -89,7 +92,7 @@ make test-e2e
 
 ## Status
 
-Status: Unit 1 (Scaffold + QA Foundation) complete on `unit/1-scaffold` — ready for PR review. Next: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC).
+Status: Unit 2 (Auth, 2FA, Multi-Dept Users & Managed RBAC) + `U2.1` (Admin UX Foundation & pre-merge hardening) complete on `unit/2-auth-2fa-users-rbac` — Draft PR #4 held for author review. Next: Unit 3 (Request Types & Chain Configuration).
 
 ## Author
 

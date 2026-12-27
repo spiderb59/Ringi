@@ -65,3 +65,16 @@ ORDER BY created_at DESC;
 -- name: DeleteTestdataBatchRow :execrows
 DELETE FROM testdata_batches
 WHERE id = $1;
+
+-- name: DeleteUsersByIDs :execrows
+DELETE FROM users
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: DeleteCustomRolesByIDs :execrows
+DELETE FROM roles
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND is_system = false;
+
+-- name: DeleteDepartmentsByIDs :execrows
+DELETE FROM departments
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);

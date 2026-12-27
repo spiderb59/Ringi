@@ -78,6 +78,42 @@ func CalculateTotal(items []int64) int64 {
 }
 ```
 
+### 6. 閉じた集合（列挙値）は型付き文字列定数と `Valid() bool` で表現する
+Go には `enum` キーワードがない。コード出荷時のみ変化する閉じた集合（階層ティア、権限コード、ステータス値）は、プレフィックス付き定数と `Valid() bool` メソッドを持つ型付き `string` として定義し、DB 保存・JSON 送信・ログ出力される値には `iota` 整数より文字列定数を優先する。管理者が実行時に変更できる集合（部署、ロール）は列挙値ではなくテーブル上のデータとして扱い、DB の `CHECK` 制約・Go 型付き定数・OpenAPI `enum` の 3 者を同期させる。
+*理由:* 文字列定数はログ・JSON・SQL 上で自己記述的であり、脆い `iota` 番号ずれを防げるためである。
+
+```go
+type Tier string
+
+const (
+	TierEmployee       Tier = "employee"
+	TierManager        Tier = "manager"
+	TierDepartmentHead Tier = "department_head"
+)
+
+func (t Tier) Valid() bool {
+	switch t {
+	case TierEmployee, TierManager, TierDepartmentHead:
+		return true
+	default:
+		return false
+	}
+}
+```
+
+### 7. ブランク識別子 `_` は意図的な破棄・インターフェース検証・副作用インポートに限定する
+`_` は意図的な戻り値破棄、コンパイル時のインターフェース実装検証（`var _ Iface = (*T)(nil)`）、副作用のみのインポートに限定する。安全な理由をコメントで明記しない限り、`error` を `_` に捨ててはならない。
+*理由:* 無言の `_ = fn()` によるエラー握りつぶしは、本番障害が起きるまで失敗を隠蔽するためである。
+
+```go
+var _ io.Reader = (*OrderReader)(nil) // Compile-time interface check.
+
+_, err := fmt.Fprintln(w, "ok")
+if err != nil {
+	return err
+}
+```
+
 ## チェックリスト
 
 - [ ] `gofmt -s -w .` と `goimports` の差分がゼロである。
@@ -85,6 +121,8 @@ func CalculateTotal(items []int64) int64 {
 - [ ] 同一型のすべてのメソッドが同じ 1〜2 文字のレシーバ名を使用している。
 - [ ] エクスポートされた識別子がパッケージ名と重複していない。
 - [ ] エクスポートされたすべての識別子に識別子名で始まるドキュメントコメントがある。
+- [ ] 閉じた集合が型付き `string` + `Valid() bool` を使い（DB/JSON/ログに `iota` 不使用、実行時変更対象はテーブル）、DB `CHECK` と OpenAPI `enum` に一致している。
+- [ ] コメントなしの `_` によるエラー破棄がなく、インターフェース検証に `var _ Iface = (*T)(nil)` を使っている。
 
 ## リファレンス
 

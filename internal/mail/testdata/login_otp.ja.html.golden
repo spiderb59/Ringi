@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ringi</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-shell { padding: 16px 12px !important; }
+      .email-card-body { padding: 24px 20px !important; }
+      .otp-code { font-size: 28px !important; letter-spacing: 0.18em !important; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .email-canvas { background-color: #1C2321 !important; }
+      .email-card { background-color: #1C2321 !important; border-color: #71835C !important; }
+      .email-text, .email-text p, .email-text strong { color: #F6F2EA !important; }
+      .email-muted { color: #E4DCC6 !important; }
+      .email-accent { color: #F6F2EA !important; }
+      .email-code-box { background-color: #1C2321 !important; border-color: #71835C !important; }
+    }
+  </style>
+</head>
+<body class="email-canvas" style="margin:0;padding:0;background-color:#F6F2EA;color:#1C2321;font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">Ringi のログイン確認コード（有効期限 5 分）です。</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-canvas" style="width:100%;background-color:#F6F2EA;border-collapse:collapse;">
+    <tr>
+      <td align="center" class="email-shell" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-card" style="width:100%;max-width:600px;background-color:#FFFFFF;border:1px solid #E4DCC6;border-radius:8px;border-collapse:separate;">
+          <tr>
+            <td style="padding:24px 32px 16px 32px;border-bottom:1px solid #E4DCC6;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td align="left" class="email-accent" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-size:22px;font-weight:700;letter-spacing:0.02em;color:#2F4A3C;">Ringi</td>
+                  <td align="right" style="vertical-align:middle;"><span style="display:inline-block;padding:2px 8px;background-color:#E4DCC6;color:#1C2321;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;font-weight:600;border-radius:4px;">DEVELOPMENT</span></td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="email-card-body email-text" style="padding:28px 32px;color:#1C2321;font-size:15px;line-height:1.65;">
+              <p class="email-text" style="margin:0 0 16px 0;font-size:15px;color:#1C2321;">山田 太郎 様</p>
+<p class="email-text" style="margin:0 0 20px 0;font-size:15px;color:#1C2321;">Ringi へのログイン確認コードをお送りします。以下の 6 桁のコードを入力してサインインを完了してください。</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px 0;border-collapse:collapse;">
+  <tr>
+    <td align="center" class="email-code-box" style="padding:20px 16px;background-color:#F6F2EA;border:1px solid #E4DCC6;border-radius:6px;">
+      <span class="otp-code email-accent" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:0.25em;color:#2F4A3C;">482910</span>
+    </td>
+  </tr>
+</table>
+<p class="email-text email-muted" style="margin:0;font-size:14px;color:#1C2321;">有効期限: <strong>5 分間</strong>（10:30 JST まで）</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px 24px 32px;background-color:#F6F2EA;border-top:1px solid #E4DCC6;border-radius:0 0 8px 8px;color:#1C2321;font-size:14px;line-height:1.55;">
+              <p style="margin:0 0 6px 0;">このメールは自動送信されています。返信はできません。</p>
+              <p style="margin:0 0 6px 0;">お心当たりがない場合は、このメールを破棄してください。 不正アクセスの恐れがある場合は、システム管理者へご連絡ください。</p>
+              <p style="margin:12px 0 0 0;font-weight:600;color:#2F4A3C;">© 2026 Ringi (DEVELOPMENT)</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

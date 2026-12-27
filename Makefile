@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: hooks env-init up down qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
-	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills
+.PHONY: hooks env-init up down dev-seed-admin qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
+	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills docs-screens
 
 DEV_COMPOSE := docker compose --env-file .env.local
 QA_COMPOSE := docker compose -p ringi-qa -f compose.qa.yaml --env-file .env.qa
@@ -17,7 +17,7 @@ env-init:
 	@for pair in ".env.example:.env.local" ".env.qa.example:.env.qa"; do \
 		src=$${pair%%:*}; dst=$${pair##*:}; \
 		[ -f "$$dst" ] || cp "$$src" "$$dst"; \
-		if grep -q "placeholder-secret" "$$dst"; then \
+		if grep -qE "^SESSION_SECRET=($$|.*placeholder-secret)" "$$dst"; then \
 			secret=$$(openssl rand -hex 32); \
 			sed -i.bak "s/^SESSION_SECRET=.*/SESSION_SECRET=$$secret/" "$$dst" && rm -f "$$dst.bak"; \
 			echo "Generated 256-bit SESSION_SECRET in $$dst"; \
@@ -27,6 +27,10 @@ env-init:
 # Dev stack (:8080 app, :5434 postgres, :8025 mailpit, :8081 shared swagger-ui)
 up: env-init
 	$(DEV_COMPOSE) up -d --build
+
+# Seed exactly one system admin in development only (requires DEV_ADMIN_EMAIL & DEV_ADMIN_PASSWORD)
+dev-seed-admin:
+	$(DEV_COMPOSE) exec -T -e DEV_ADMIN_EMAIL -e DEV_ADMIN_PASSWORD app /ringi app:seed-dev-admin
 
 down:
 	@if [ -f .env.local ]; then $(DEV_COMPOSE) down; else docker compose down; fi
@@ -83,6 +87,10 @@ test-endpoint:
 test-e2e:
 	cd web && npx playwright test
 
+# Capture JA/EN fixed-viewport (1280x800) screenshots against the seeded QA stack (:8090)
+docs-screens:
+	cd web && node scripts/capture-docs-screens.mjs
+
 test-all: test-unit test-endpoint test-e2e
 
 test: test-unit
@@ -95,10 +103,14 @@ check-skills:
 	cd web && npm run lint:tokens
 
 # Enforces go-quality-gates strict sequence: gofmt -> go vet -> golangci-lint -> go test -race (+ bilingual & web gates)
+# Keep golangci-lint version (v2.15.0) pinned in sync with .github/workflows/ci.yml (`lint` job).
 lint:
 	test -z "$$(gofmt -l .)"
 	python3 .agents/skills/go-quality-gates/scripts/check_go_version.py .
 	python3 .agents/skills/go-context/scripts/check_ctx.py .
+	python3 scripts/check_config_docs.py .
+	python3 -m unittest scripts/test_check_config_docs.py
+	python3 scripts/check_screen_docs.py .
 	go vet ./...
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 	go test -short -race ./...

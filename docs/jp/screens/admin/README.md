@@ -1,9 +1,12 @@
-# 管理者画面設計 — Ringi
+# 管理画面設計書（移行済み）
 
-## 1. フラグ制御付き System Dev Tools API 基盤（`QA Foundation` → `U7` で画面統合）
+本ドキュメントは `D7` で廃止され、画面ごとの個別設計書へ移行しました。
+最新の画面設計書は [../README.md](../README.md) を参照してください。
 
-- **バックエンド制御（`ADR-017`, `ADR-018`）**:
-  - `/api/v1/admin/dev-tools/testdata/*`（`POST /generate`、`GET /jobs/{jobId}`、`GET /batches`、`DELETE /batches/{batchId}`）は `TESTDATA_ENABLED=on` かつ `admin` ロールの双方を必須とする。
-  - `TESTDATA_ENABLED` がオフ（開発・本番の既定値）の場合、すべてのエンドポイントは `404 Not Found` を返し、画面上にも生成コントロールは一切表示されない。
-- **後続ユニットで実装する管理画面（`U2`〜`U7`）**:
-  - 部門管理、ユーザー・2FA 管理、RBAC 管理（`U2`）、申請種別・承認ルート設定（`U3`）、実運用型システム管理者ダッシュボード、監査エクスプローラ、埋め込み日英設計ドキュメントビューア、および System Dev Tools パネル（`U7`）。
+- `ADM-DEP-01` 部署一覧: [./ADM-DEP-01-departments-list.md](./ADM-DEP-01-departments-list.md)
+- `ADM-DEP-02` 部署作成・編集: [./ADM-DEP-02-department-edit.md](./ADM-DEP-02-department-edit.md)
+- `ADM-DEP-03` 階層ラベル設定: [./ADM-DEP-03-tier-labels.md](./ADM-DEP-03-tier-labels.md)
+- `ADM-USR-01` ユーザー一覧: [./ADM-USR-01-users-list.md](./ADM-USR-01-users-list.md)
+- `ADM-USR-02` ユーザー作成・編集: [./ADM-USR-02-user-edit.md](./ADM-USR-02-user-edit.md)
+- `ADM-ROL-01` ロール一覧: [./ADM-ROL-01-roles-list.md](./ADM-ROL-01-roles-list.md)
+- `ADM-ROL-02` ロール作成・編集: [./ADM-ROL-02-role-edit.md](./ADM-ROL-02-role-edit.md)

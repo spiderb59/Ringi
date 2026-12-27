@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,23 +15,33 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 
 	"github.com/spiderb59/ringi/api"
+	"github.com/spiderb59/ringi/internal/auth"
+	"github.com/spiderb59/ringi/internal/config"
+	"github.com/spiderb59/ringi/internal/locale"
+	"github.com/spiderb59/ringi/internal/org"
+	"github.com/spiderb59/ringi/internal/reason"
+	"github.com/spiderb59/ringi/internal/testgen"
 )
 
 const maxRequestBodyBytes int64 = 1 << 20 // 1 MiB cap per go-security.
 
-var (
-	// ErrUnauthenticated indicates the request lacks a valid authenticated session.
-	ErrUnauthenticated = errors.New("unauthenticated")
-	// ErrForbidden indicates the authenticated principal lacks the required role/permission.
-	ErrForbidden = errors.New("forbidden")
-	// ErrNotFound indicates a requested resource does not exist or is hidden by IDOR/gating rules.
-	ErrNotFound = errors.New("not found")
-)
+// ErrForbidden indicates the authenticated principal lacks the required role or RBAC permission.
+var ErrForbidden = errors.New("forbidden")
 
-// ValidationError represents a 422 Unprocessable Entity input validation failure.
+// ValidationError represents a 422 Unprocessable Entity transport input validation failure.
 type ValidationError struct {
 	Field   string
+	Reason  reason.Reason
+	Params  reason.Params
 	Message string
+}
+
+// EffectiveReason returns Reason when set, otherwise reason.InvalidValue.
+func (e *ValidationError) EffectiveReason() reason.Reason {
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return reason.InvalidValue
 }
 
 func (e *ValidationError) Error() string {
@@ -42,54 +51,53 @@ func (e *ValidationError) Error() string {
 	return fmt.Sprintf("invalid %s: %s", e.Field, e.Message)
 }
 
-// Principal represents the authenticated caller resolved by Authenticator.
-type Principal struct {
-	UserID string
-	Roles  []string
-}
-
-// HasRole reports whether the principal holds the named role.
-func (p Principal) HasRole(role string) bool {
-	return slices.Contains(p.Roles, role)
-}
-
 // Authenticator resolves the calling Principal from an incoming HTTP request.
 type Authenticator interface {
-	Authenticate(r *http.Request) (Principal, error)
+	Authenticate(r *http.Request) (auth.Principal, error)
 }
 
-// MetaInfo is the payload returned by GET /api/v1/meta.
-type MetaInfo struct {
+// MetaStore is the narrow consumer-side interface required for readiness and system metadata endpoints.
+type MetaStore interface {
+	Ping(ctx context.Context) error
+	GetMeta(ctx context.Context) (config.MetaInfo, error)
+}
+
+// DevToolsService executes gated admin test-data generation and batch cleanup operations.
+type DevToolsService interface {
+	EnqueueGenerate(ctx context.Context, in testgen.GenerateTestdataInput) (testgen.GenerateTestdataOutput, error)
+	GetJob(ctx context.Context, jobID string) (testgen.TestdataJobView, error)
+	ListBatches(ctx context.Context) ([]testgen.TestdataBatchView, error)
+	DeleteBatch(ctx context.Context, batchID, actorID string) (int, error)
+}
+
+// Config configures HTTP middleware, narrow route handlers, and gated routes without global state.
+type Config struct {
+	Environment     string
+	Version         string
+	RequestTimeout  time.Duration
+	DevCORSOrigin   string
+	TestdataEnabled bool
+	DevTools        DevToolsService
+	Authenticator   Authenticator
+	SessionVerifier SessionVerifier
+	Handler         *Handler
+	RateLimiter     *RateLimiter
+}
+
+type metaResp struct {
 	ProductName   string `json:"product_name"`
 	Version       string `json:"version"`
 	DefaultLocale string `json:"default_locale"`
 	Environment   string `json:"environment"`
 }
 
-// MetaStore is the narrow consumer-side interface required for health and metadata endpoints.
-type MetaStore interface {
-	Ping(ctx context.Context) error
-	GetMeta(ctx context.Context) (MetaInfo, error)
-}
-
-// GenerateTestdataInput is the validated input to DevToolsService.EnqueueGenerate.
-type GenerateTestdataInput struct {
-	Pattern string
-	Count   int
-	Seed    int64
-	Clean   bool
-	ActorID string
-}
-
-// GenerateTestdataOutput is returned with HTTP 202 Accepted when a generation job is enqueued.
-type GenerateTestdataOutput struct {
+type generateTestdataResp struct {
 	JobID   string `json:"job_id"`
 	BatchID string `json:"batch_id"`
 	Status  string `json:"status"`
 }
 
-// TestdataJobView represents an asynchronous generation job's status and progress.
-type TestdataJobView struct {
+type testdataJobResp struct {
 	ID          string         `json:"id"`
 	Type        string         `json:"type"`
 	Status      string         `json:"status"`
@@ -100,8 +108,7 @@ type TestdataJobView struct {
 	CompletedAt *time.Time     `json:"completed_at"`
 }
 
-// TestdataBatchView represents a single test-data generation batch.
-type TestdataBatchView struct {
+type testdataBatchResp struct {
 	ID             string         `json:"id"`
 	JobID          *string        `json:"job_id"`
 	Pattern        string         `json:"pattern"`
@@ -113,29 +120,19 @@ type TestdataBatchView struct {
 	CompletedAt    *time.Time     `json:"completed_at"`
 }
 
-// DevToolsService executes gated admin test-data generation and batch cleanup operations.
-type DevToolsService interface {
-	EnqueueGenerate(ctx context.Context, in GenerateTestdataInput) (GenerateTestdataOutput, error)
-	GetJob(ctx context.Context, jobID string) (TestdataJobView, error)
-	ListBatches(ctx context.Context) ([]TestdataBatchView, error)
-	DeleteBatch(ctx context.Context, batchID, actorID string) (int, error)
-}
-
-// Config configures HTTP middleware and gated routes without global state.
-type Config struct {
-	Environment     string
-	Version         string
-	RequestTimeout  time.Duration
-	DevCORSOrigin   string
-	TestdataEnabled bool
-	DevTools        DevToolsService
-	Authenticator   Authenticator
+type apiErrorDetail struct {
+	Field   string        `json:"field"`
+	Reason  reason.Reason `json:"reason"`
+	Params  reason.Params `json:"params,omitempty"`
+	Message string        `json:"message"`
 }
 
 type apiErrorBody struct {
 	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code    string           `json:"code"`
+		Reason  reason.Reason    `json:"reason"`
+		Message string           `json:"message"`
+		Details []apiErrorDetail `json:"details,omitempty"`
 	} `json:"error"`
 }
 
@@ -148,13 +145,16 @@ type generateTestdataReq struct {
 
 func (r generateTestdataReq) Validate() error {
 	if strings.TrimSpace(r.Pattern) == "" {
-		return &ValidationError{Field: "pattern", Message: "pattern is required"}
+		return &ValidationError{Field: "pattern", Reason: reason.Required, Message: "pattern is required"}
 	}
 	if r.Count != nil && *r.Count < 1 {
-		return &ValidationError{Field: "count", Message: "count must be at least 1"}
+		return &ValidationError{Field: "count", Reason: reason.OutOfRange, Params: reason.Params{"min": 1}, Message: "count must be at least 1"}
 	}
 	return nil
 }
+
+// readyzPingTimeout bounds the database ping performed by GET /readyz.
+const readyzPingTimeout = 1 * time.Second
 
 // NewServer constructs the Echo v5 router with probes, /api/openapi.yaml, /api/v1, and embedded SPA fallback.
 func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
@@ -165,16 +165,21 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		cfg.Version = "dev"
 	}
 	if cfg.RequestTimeout <= 0 {
-		cfg.RequestTimeout = 15 * time.Second
+		cfg.RequestTimeout = config.DefaultRequestTimeout
+	}
+	if cfg.Authenticator == nil && cfg.SessionVerifier != nil {
+		cfg.Authenticator = NewSessionAuthenticator(cfg.SessionVerifier)
 	}
 
 	e := echo.New()
 	e.HTTPErrorHandler = centralErrorHandler
 
-	// Strict middleware order per go-http-production: recover -> request-id -> logging -> timeout.
+	// Strict middleware order per go-http-production: request-id -> recover -> logging -> timeout.
+	// Request ID and security headers sit before Recover so 401/404/5xx, timeouts, and recovered panics carry them.
+	e.Use(requestIDMiddleware())
+	e.Use(securityHeadersMiddleware())
 	e.Use(middleware.Recover())
-	e.Use(middleware.RequestID())
-	e.Use(middleware.RequestLogger())
+	e.Use(requestLoggerMiddleware())
 	e.Use(middleware.ContextTimeout(cfg.RequestTimeout))
 	e.Use(middleware.BodyLimit(maxRequestBodyBytes))
 
@@ -182,7 +187,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 		e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 			AllowOrigins:     []string{cfg.DevCORSOrigin},
 			AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions},
-			AllowHeaders:     []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, "X-CSRF-Token"},
+			AllowHeaders:     []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, CSRFHeaderName},
 			AllowCredentials: true,
 		}))
 	}
@@ -192,7 +197,7 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	})
 
 	e.GET("/readyz", func(c *echo.Context) error {
-		pctx, cancel := context.WithTimeout(c.Request().Context(), 1*time.Second)
+		pctx, cancel := context.WithTimeout(c.Request().Context(), readyzPingTimeout)
 		defer cancel()
 		if err := store.Ping(pctx); err != nil {
 			return echo.NewHTTPError(http.StatusServiceUnavailable, "unready")
@@ -206,51 +211,80 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	})
 
 	v1 := e.Group("/api/v1")
-	v1.GET("/meta", func(c *echo.Context) error {
+	cfg.RateLimiter.route(v1, "/api/v1", http.MethodGet, "/meta", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
 		meta, err := store.GetMeta(ctx)
 		if err != nil {
 			return err
 		}
-		if meta.Version == "" {
-			meta.Version = cfg.Version
+		ver := meta.Version
+		if ver == "" {
+			ver = cfg.Version
 		}
-		if meta.DefaultLocale == "" {
-			meta.DefaultLocale = "ja"
+		defLocale := meta.DefaultLocale
+		if defLocale == "" {
+			defLocale = string(locale.Default)
 		}
-		meta.Environment = cfg.Environment
-		return c.JSON(http.StatusOK, meta)
+		return c.JSON(http.StatusOK, metaResp{
+			ProductName:   meta.ProductName,
+			Version:       ver,
+			DefaultLocale: defLocale,
+			Environment:   cfg.Environment,
+		})
 	})
+
+	sessionGuard := requireSessionMiddleware(cfg.Authenticator)
+	csrfGuard := requireCSRFMiddleware()
+
+	if cfg.Handler != nil {
+		h := *cfg.Handler
+		h.env = cfg.Environment
+		if h.hasAuthRoutes() {
+			registerAuthRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
+		}
+		if h.hasOrgRoutes() {
+			registerOrgRBACRoutes(v1, &h, sessionGuard, csrfGuard, cfg.RateLimiter)
+		}
+	}
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
 	if cfg.TestdataEnabled && cfg.DevTools != nil {
-		registerDevToolsRoutes(v1, cfg.DevTools, cfg.Authenticator)
+		registerDevToolsRoutes(v1, cfg.DevTools, cfg.Authenticator, cfg.RateLimiter)
 	}
 
 	registerSPA(e, spaFS)
 	return e
 }
 
-func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, auth Authenticator) {
+func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator, rl *RateLimiter) {
 	devGroup := v1.Group("/admin/dev-tools/testdata")
+	const devPrefix = "/api/v1/admin/dev-tools/testdata"
 
-	requireAdmin := func(c *echo.Context) (Principal, error) {
-		if auth == nil {
-			return Principal{}, ErrUnauthenticated
+	requireAdmin := func(c *echo.Context, checkCSRF bool) (auth.Principal, error) {
+		if authn == nil {
+			return auth.Principal{}, auth.ErrUnauthenticated
 		}
-		p, err := auth.Authenticate(c.Request())
+		p, err := authn.Authenticate(c.Request())
 		if err != nil {
-			return Principal{}, ErrUnauthenticated
+			return auth.Principal{}, auth.ErrUnauthenticated
 		}
-		if !p.HasRole("admin") {
-			return Principal{}, ErrForbidden
+		if !p.HasRole(org.RoleCodeAdmin) {
+			return auth.Principal{}, ErrForbidden
+		}
+		if checkCSRF {
+			_, hasSessionCookie := readCookieValue(c.Request(), SessionCookieName)
+			if len(p.CSRFTokenHash) > 0 || hasSessionCookie {
+				if !auth.VerifyCSRFTokenHash(p.CSRFTokenHash, c.Request().Header.Get(CSRFHeaderName)) {
+					return auth.Principal{}, ErrInvalidCSRF
+				}
+			}
 		}
 		return p, nil
 	}
 
-	devGroup.POST("/generate", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodPost, "/generate", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		p, err := requireAdmin(c)
+		p, err := requireAdmin(c, true)
 		if err != nil {
 			return err
 		}
@@ -269,7 +303,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, auth Authentica
 		if req.Seed != nil {
 			seed = *req.Seed
 		}
-		out, err := svc.EnqueueGenerate(ctx, GenerateTestdataInput{
+		out, err := svc.EnqueueGenerate(ctx, testgen.GenerateTestdataInput{
 			Pattern: strings.TrimSpace(req.Pattern),
 			Count:   count,
 			Seed:    seed,
@@ -279,39 +313,63 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, auth Authentica
 		if err != nil {
 			return err
 		}
-		return c.JSON(http.StatusAccepted, out)
+		return c.JSON(http.StatusAccepted, generateTestdataResp{
+			JobID:   out.JobID,
+			BatchID: out.BatchID,
+			Status:  out.Status,
+		})
 	})
 
-	devGroup.GET("/jobs/:jobId", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodGet, "/jobs/:jobId", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		if _, err := requireAdmin(c); err != nil {
+		if _, err := requireAdmin(c, false); err != nil {
 			return err
 		}
 		job, err := svc.GetJob(ctx, c.Param("jobId"))
 		if err != nil {
 			return err
 		}
-		return c.JSON(http.StatusOK, job)
+		return c.JSON(http.StatusOK, testdataJobResp{
+			ID:          job.ID,
+			Type:        job.Type,
+			Status:      job.Status,
+			Progress:    job.Progress,
+			Error:       job.Error,
+			CreatedAt:   job.CreatedAt,
+			StartedAt:   job.StartedAt,
+			CompletedAt: job.CompletedAt,
+		})
 	})
 
-	devGroup.GET("/batches", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodGet, "/batches", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		if _, err := requireAdmin(c); err != nil {
+		if _, err := requireAdmin(c, false); err != nil {
 			return err
 		}
 		batches, err := svc.ListBatches(ctx)
 		if err != nil {
 			return err
 		}
-		if batches == nil {
-			batches = []TestdataBatchView{}
+		items := make([]testdataBatchResp, 0, len(batches))
+		for _, b := range batches {
+			items = append(items, testdataBatchResp{
+				ID:             b.ID,
+				JobID:          b.JobID,
+				Pattern:        b.Pattern,
+				Seed:           b.Seed,
+				RequestedCount: b.RequestedCount,
+				Counts:         b.Counts,
+				Status:         b.Status,
+				CreatedAt:      b.CreatedAt,
+				CompletedAt:    b.CompletedAt,
+			})
 		}
-		return c.JSON(http.StatusOK, map[string]any{"batches": batches})
+		return c.JSON(http.StatusOK, map[string]any{"batches": items})
 	})
 
-	devGroup.DELETE("/batches/:batchId", func(c *echo.Context) error {
+	rl.route(devGroup, devPrefix, http.MethodDelete, "/batches/:batchId", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		p, err := requireAdmin(c)
+		p, err := requireAdmin(c, true)
 		if err != nil {
 			return err
 		}
@@ -326,62 +384,185 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, auth Authentica
 	})
 }
 
+func readCookieValue(r *http.Request, name string) (string, bool) {
+	if r == nil {
+		return "", false
+	}
+	ck, err := r.Cookie(name)
+	if err != nil || strings.TrimSpace(ck.Value) == "" {
+		return "", false
+	}
+	return ck.Value, true
+}
+
 func centralErrorHandler(c *echo.Context, err error) {
 	if resp, uErr := echo.UnwrapResponse(c.Response()); uErr == nil && resp.Committed {
 		return
 	}
-	code := http.StatusInternalServerError
-	errCode := "internal_error"
-	msg := "internal server error"
 
-	var valErr *ValidationError
-	switch {
-	case errors.Is(err, ErrUnauthenticated):
-		code = http.StatusUnauthorized
-		errCode = "unauthenticated"
-		msg = "authentication required"
-	case errors.Is(err, ErrForbidden):
-		code = http.StatusForbidden
-		errCode = "forbidden"
-		msg = "insufficient permissions"
-	case errors.Is(err, ErrNotFound):
-		code = http.StatusNotFound
-		errCode = "not_found"
-		msg = "resource not found"
-	case errors.As(err, &valErr):
-		code = http.StatusUnprocessableEntity
-		errCode = "validation_error"
-		msg = valErr.Error()
-	default:
-		if sc := echo.StatusCode(err); sc != 0 {
-			code = sc
-			switch code {
-			case http.StatusNotFound:
-				errCode = "not_found"
-				msg = "resource not found"
-			case http.StatusRequestEntityTooLarge:
-				errCode = "payload_too_large"
-				msg = "request body exceeds maximum allowed size"
-			case http.StatusServiceUnavailable:
-				errCode = "unready"
-				msg = "service unavailable"
-			default:
-				errCode = "http_error"
-				msg = http.StatusText(code)
-				var httpErr *echo.HTTPError
-				if errors.As(err, &httpErr) && httpErr.Message != "" {
-					msg = httpErr.Message
-				}
-			}
-		} else {
-			slog.ErrorContext(c.Request().Context(), "http internal error", slog.Any("err", err))
-		}
+	var tierConflictErr *org.TierLabelsConflictError
+	if errors.As(err, &tierConflictErr) {
+		_ = c.JSON(http.StatusConflict, map[string]any{
+			"error": map[string]any{
+				"code":            "conflict",
+				"reason":          reason.Conflict,
+				"message":         tierConflictErr.Error(),
+				"current_version": tierConflictErr.CurrentVersion,
+			},
+		})
+		return
+	}
+
+	code, errCode, errReason, msg, details, logInternal := mapDomainError(err)
+	if logInternal {
+		slog.ErrorContext(c.Request().Context(), "http internal error", slog.Any("err", err))
 	}
 
 	var body apiErrorBody
 	body.Error.Code = errCode
+	body.Error.Reason = errReason
 	body.Error.Message = msg
+	body.Error.Details = details
+	// Best-effort JSON error write; client socket disconnect cannot be recovered inside error handler.
 	_ = c.JSON(code, body)
+}
+
+type sentinelErrorRule struct {
+	target error
+	status int
+	code   string
+	reason reason.Reason
+	msg    string
+	field  string
+}
+
+// sentinelMappings is the single table mapping domain/transport sentinel errors to HTTP responses.
+// Checked in order via errors.Is; security-sensitive auth checks deliberately map to generic reasons.
+var sentinelMappings = []sentinelErrorRule{
+	// --- 401 Unauthorized ---
+	{auth.ErrInvalidCredentials, http.StatusUnauthorized, "unauthenticated", reason.InvalidCredentials, "invalid email or password", ""},
+	{auth.ErrInvalidOTP, http.StatusUnauthorized, "unauthenticated", reason.InvalidCode, "invalid verification code", ""},
+	{auth.ErrUnauthenticated, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrInvalidChallenge, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrChallengeExpired, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrChallengeConsumed, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrInvalidSessionToken, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrSessionExpired, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrSessionRevoked, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrUserInactive, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyVerificationFailed, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyCloned, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+	{auth.ErrPasskeyBackupInconsistent, http.StatusUnauthorized, "unauthenticated", reason.Unauthenticated, "authentication required", ""},
+
+	// --- 403 Forbidden (CSRF & RBAC) ---
+	{ErrInvalidCSRF, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
+	{auth.ErrInvalidCSRFToken, http.StatusForbidden, "csrf_invalid", reason.Forbidden, "missing or invalid csrf token", ""},
+	{ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
+	{org.ErrForbidden, http.StatusForbidden, "forbidden", reason.Forbidden, "insufficient permissions", ""},
+
+	// --- 404 Not Found (including owner/IDOR non-enumeration) ---
+	{auth.ErrNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
+	{auth.ErrPasskeyNotFound, http.StatusNotFound, "not_found", reason.NotFound, "resource not found", ""},
+
+	// --- 429 Too Many Requests (OTP lockout & resend cooldown) ---
+	{auth.ErrChallengeLockedOut, http.StatusTooManyRequests, "rate_limited", reason.TooManyAttempts, "maximum verification attempts exceeded", ""},
+	{auth.ErrResendCooldown, http.StatusTooManyRequests, "rate_limited", reason.ResendCooldown, "verification code resend rate limit active", ""},
+	{auth.ErrResendRateLimited, http.StatusTooManyRequests, "rate_limited", reason.ResendLimitReached, "verification code resend rate limit active", ""},
+	{auth.ErrAccountThrottled, http.StatusTooManyRequests, "rate_limited", reason.RateLimited, "too many requests", ""},
+
+	// --- 409 Conflict ---
+	{auth.ErrDuplicateEmail, http.StatusConflict, "conflict", reason.EmailTaken, "email already exists", ""},
+	{org.ErrDuplicateDepartmentCode, http.StatusConflict, "conflict", reason.DepartmentCodeTaken, "department code already exists", ""},
+	{org.ErrDuplicateRoleCode, http.StatusConflict, "conflict", reason.RoleCodeTaken, "role code already exists", ""},
+	{auth.ErrDuplicatePasskeyCredential, http.StatusConflict, "conflict", reason.PasskeyAlreadyRegistered, "passkey credential already registered", ""},
+	{org.ErrDepartmentInUse, http.StatusConflict, "conflict", reason.DepartmentInUse, "department cannot be deleted while users belong to it", ""},
+	{org.ErrRoleInUse, http.StatusConflict, "conflict", reason.RoleInUse, "role cannot be deleted while assigned to users", ""},
+	{org.ErrSystemRoleProtected, http.StatusConflict, "conflict", reason.SystemRoleProtected, "system role is protected", ""},
+	{org.ErrLastActiveAdmin, http.StatusConflict, "conflict", reason.LastActiveAdmin, "cannot remove or deactivate the last active rbac administrator", ""},
+	{auth.ErrNoPasskeysEnrolled, http.StatusConflict, "conflict", reason.NoPasskeysEnrolled, "no passkeys enrolled for user", ""},
+	{auth.ErrPasswordConflict, http.StatusConflict, "conflict", reason.Conflict, "password was changed concurrently", ""},
+	{org.ErrConflict, http.StatusConflict, "conflict", reason.Conflict, "resource conflict", ""},
+
+	// --- 422 Unprocessable Entity (domain & hierarchy sentinels) ---
+	{org.ErrInvalidTier, http.StatusUnprocessableEntity, "validation_error", reason.InvalidTier, "invalid department tier", "department_tier"},
+	{org.ErrSelfReport, http.StatusUnprocessableEntity, "validation_error", reason.SelfReport, "user cannot report to themselves", "reports_to_id"},
+	{org.ErrManagerNotFound, http.StatusUnprocessableEntity, "validation_error", reason.ManagerNotFound, "manager not found", "reports_to_id"},
+	{org.ErrInactiveManager, http.StatusUnprocessableEntity, "validation_error", reason.ManagerInactive, "manager must be active", "reports_to_id"},
+	{org.ErrCrossDepartmentManager, http.StatusUnprocessableEntity, "validation_error", reason.ManagerOtherDepartment, "manager must belong to the same department", "reports_to_id"},
+	{org.ErrInvalidTierOrder, http.StatusUnprocessableEntity, "validation_error", reason.ManagerTierTooLow, "manager tier must rank strictly above user tier", "reports_to_id"},
+	{org.ErrHierarchyCycle, http.StatusUnprocessableEntity, "validation_error", reason.ReportsToCycle, "reports_to relationship creates a cycle", "reports_to_id"},
+	{org.ErrInvalidPrimaryLeader, http.StatusUnprocessableEntity, "validation_error", reason.InvalidPrimaryLeader, "primary leader must be an active member of the department with the required tier", ""},
+	{org.ErrInvalidReference, http.StatusUnprocessableEntity, "validation_error", reason.InvalidReference, "referenced resource does not exist", ""},
+	{auth.ErrInvalidChallengeKind, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "invalid authentication parameters", ""},
+	{auth.ErrInvalidAuthMethod, http.StatusUnprocessableEntity, "validation_error", reason.InvalidValue, "invalid authentication parameters", ""},
+
+	// --- 503 Service Unavailable ---
+	{auth.ErrPasskeysUnavailable, http.StatusServiceUnavailable, "unready", reason.InternalError, "service unavailable", ""},
+	{auth.ErrPasswordHashBusy, http.StatusServiceUnavailable, "service_busy", reason.InternalError, "authentication service busy", ""},
+}
+
+func mapDomainError(err error) (int, string, reason.Reason, string, []apiErrorDetail, bool) {
+	var httpValErr *ValidationError
+	if errors.As(err, &httpValErr) {
+		r := httpValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, httpValErr.Error(), singleFieldDetail(httpValErr.Field, r, httpValErr.Params, httpValErr.Message), false
+	}
+	var orgValErr *org.ValidationError
+	if errors.As(err, &orgValErr) {
+		r := orgValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, orgValErr.Error(), singleFieldDetail(orgValErr.Field, r, orgValErr.Params, orgValErr.Message), false
+	}
+	var authValErr *auth.ValidationError
+	if errors.As(err, &authValErr) {
+		r := authValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, authValErr.Error(), singleFieldDetail(authValErr.Field, r, authValErr.Params, authValErr.Message), false
+	}
+	var testgenValErr *testgen.ValidationError
+	if errors.As(err, &testgenValErr) {
+		r := testgenValErr.EffectiveReason()
+		return http.StatusUnprocessableEntity, "validation_error", r, testgenValErr.Error(), singleFieldDetail(testgenValErr.Field, r, testgenValErr.Params, testgenValErr.Message), false
+	}
+
+	for _, rule := range sentinelMappings {
+		if errors.Is(err, rule.target) {
+			return rule.status, rule.code, rule.reason, rule.msg, singleFieldDetail(rule.field, rule.reason, nil, rule.msg), false
+		}
+	}
+
+	if sc := echo.StatusCode(err); sc != 0 {
+		switch sc {
+		case http.StatusBadRequest:
+			return sc, "bad_request", reason.InvalidValue, "invalid request body", nil, false
+		case http.StatusNotFound:
+			return sc, "not_found", reason.NotFound, "resource not found", nil, false
+		case http.StatusTooManyRequests:
+			return sc, "rate_limited", reason.RateLimited, "too many requests", nil, false
+		case http.StatusRequestEntityTooLarge:
+			return sc, "payload_too_large", reason.PayloadTooLarge, "request body exceeds maximum allowed size", nil, false
+		case http.StatusServiceUnavailable:
+			return sc, "unready", reason.InternalError, "service unavailable", nil, false
+		default:
+			msg := http.StatusText(sc)
+			var httpErr *echo.HTTPError
+			if errors.As(err, &httpErr) && httpErr.Message != "" {
+				msg = httpErr.Message
+			}
+			r := reason.InternalError
+			if sc < 500 {
+				r = reason.InvalidValue
+			}
+			return sc, "http_error", r, msg, nil, sc >= 500
+		}
+	}
+
+	return http.StatusInternalServerError, "internal_error", reason.InternalError, "internal server error", nil, true
+}
+
+func singleFieldDetail(field string, r reason.Reason, params reason.Params, message string) []apiErrorDetail {
+	if field == "" {
+		return nil
+	}
+	return []apiErrorDetail{{Field: field, Reason: r, Params: params, Message: message}}
 }
 
 func registerSPA(e *echo.Echo, fsys fs.FS) {

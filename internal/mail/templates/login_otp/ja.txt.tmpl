@@ -1,0 +1,8 @@
+{{define "content"}}{{if .DisplayName}}{{.DisplayName}} 様{{else}}ご利用者様{{end}}
+
+{{.ProductName}} へのログイン確認コードをお送りします。
+以下の 6 桁のコードを入力してサインインを完了してください。
+
+確認コード: {{.Code}}
+
+有効期限: {{.ValidMins}} 分間（{{.ExpiresAt}} まで）{{end}}

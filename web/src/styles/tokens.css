@@ -3,17 +3,19 @@
 /* === LAYER 1: PRIMITIVES (Raw Design Values) === */
 :root {
   /* Named Brand Palette (Prompt Section 2) */
-  --primitive-paper: #F6F2EA;
-  --primitive-ink: #1C2321;
-  --primitive-pine: #2F4A3C;
-  --primitive-moss: #71835C;
-  --primitive-vermillion: #D9481C;
-  --primitive-sand: #E4DCC6;
-  --primitive-white: #FFFFFF;
+  --primitive-paper: #f6f2ea;
+  --primitive-ink: #1c2321;
+  --primitive-pine: #2f4a3c;
+  --primitive-moss: #71835c;
+  --primitive-vermillion: #d9481c;
+  --primitive-sand: #e4dcc6;
+  --primitive-white: #ffffff;
 
   /* Typography Families */
   --primitive-font-display: 'Fraunces', Georgia, serif;
-  --primitive-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --primitive-font-ui:
+    'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP',
+    sans-serif;
   --primitive-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Typography Scale */
@@ -35,8 +37,18 @@
 
   /* Layout & Radius */
   --size-container: 60rem;
+  --size-content-max: 80rem;
+  --size-sidebar: 15.5rem;
+  --size-menu-min: 11rem;
+  --size-form-max: 44rem;
+  --size-auth-card: 32rem;
+  --size-control-min-h: 2.75rem;
   --radius-sm: 4px;
   --radius-md: 6px;
+  --radius-lg: 8px;
+  --z-drawer: 40;
+  --z-modal: 60;
+  --z-toast: 80;
 }
 
 /* === LAYER 2: SEMANTIC TOKENS (Purpose Aliases) === */
@@ -44,6 +56,7 @@
   --color-bg-canvas: var(--primitive-paper);
   --color-bg-surface: var(--primitive-white);
   --color-bg-subtle: var(--primitive-sand);
+  --color-bg-overlay: rgba(28, 35, 33, 0.48);
 
   --color-text-primary: var(--primitive-ink);
   --color-text-accent: var(--primitive-pine);
@@ -51,9 +64,12 @@
   --color-text-on-accent: var(--primitive-white);
   --color-status-ok: var(--primitive-pine);
   --color-status-alert: var(--primitive-vermillion);
+  --color-border-alert: var(--primitive-vermillion);
 
   --color-border-default: var(--primitive-sand);
   --color-focus-ring: var(--primitive-pine);
+
+  --shadow-elevated: 0 10px 28px rgba(28, 35, 33, 0.16);
 
   --font-display: var(--primitive-font-display);
   --font-ui: var(--primitive-font-ui);

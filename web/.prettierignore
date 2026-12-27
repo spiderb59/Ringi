@@ -1,0 +1,7 @@
+dist
+node_modules
+src/api/schema.d.ts
+src/i18n/ja.json
+src/i18n/en.json
+test-results
+playwright-report

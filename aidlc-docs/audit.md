@@ -50,3 +50,793 @@
   - Verified `make test-unit` (`go test -short -race ./...` + `vitest run`), `make test-endpoint` (`testcontainers-go` `postgres:17-alpine` OpenAPI contract + batch ledger cleanup), `make check-skills` (`gofmt`, `check_go_version.py`, `check_ctx.py`, `validate-tokens.cjs`), `go vet ./...`, frontend `vue-tsc` + `vite build`, and `diff` parity between `docs/en/` and `docs/jp/`.
   - Verified simultaneous Dev (`:8080`, `APP_ENV=development`, `TESTDATA_ENABLED=off` → `404` on `/api/v1/admin/dev-tools/testdata/*`) and QA (`:8090`, `APP_ENV=qa`, `TESTDATA_ENABLED=on`, `/api/openapi.yaml`) against isolated Docker PostgreSQL (`:5434` vs `:5435`) and Mailpit (`:8025` vs `:8026`) instances, CLI `app:generate-test-data --all` waiting for async job completion, `make fe-qa` / `make fe-dev` proxy switching, and Playwright E2E smoke (`web/e2e/smoke.spec.ts` asserting vermillion `QA ENVIRONMENT` banner and `(QA)` title suffix).
   - Note: Docker image build for `app` could not pull `node:22-alpine` / `golang:1.26-alpine` on this network due to an external registry TLS proxy certificate (`auth.docker.io`), so live Dev/QA verification ran the compiled host binary against the Dockerized Postgres + Mailpit containers (`compose.yaml` + `compose.qa.yaml`).
+
+## 2026-12-13 — Unit 2 (`unit/2-auth-2fa-users-rbac`) Step 0 Skills Audit & Chunk `U2-C1`
+- **Step 0 — Governing Skills Audit**: Audited `.agents/skills/` (25 vendored directories) against Unit 2's 14 governing skills (`go-migrations-goose`, `go-sqlc-workflow`, `go-pgx-deep`, `go-security`, `go-error-handling`, `go-context`, `go-interfaces-and-design`, `go-echo`, `go-testing`, `go-postgres-testing`, `go-vue-spa-integration`, `design-system`, `ui-styling`, `ui-ux-pro-max`). **Result: 14/14 already present, 0 missing** — no `chore(skills)` commit manufactured per installment rules.
+- **Chunk `U2-C1` — Org, User, RBAC & Auth Schema + `sqlc` Codegen**:
+  - Added `migrations/00003_auth_org_rbac.sql` (`departments`, `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `webauthn_credentials`, `auth_challenges`, `sessions`) with circular leader FKs broken via `ALTER TABLE`, case-insensitive email uniqueness (`uq_users_email_lower`), `BIGINT` `sign_count`, SHA-256 `token_hash`/`otp_hash` digests, and clean `-- +goose Down`.
+  - Added typed `sqlc` queries in `internal/store/queries/{org,users,rbac,auth}.sql` and regenerated `internal/store/dbgen/*` via `make sqlc`.
+  - Verified `00003_auth_org_rbac.sql` up (15 tables) → down (6 tables) → up (15 tables) cleanly on `postgres:17-alpine` via `goose v3.30.2`.
+- **Chunk `U2-C2` — OpenAPI 3.1 Contract & TypeScript Schema Sync**:
+  - Expanded `api/openapi.yaml` (`0.2.0`) with all 35 Unit 2 endpoints from `api-design.md` §2.1–2.5 (43 total operations across 33 paths), documenting `sessionCookie` (`ringi_session`), `preAuthCookie` (`ringi_2fa_pending`), and `csrfHeader` (`X-CSRF-Token`) security schemes and reusable error responses (`401`/`403`/`404`/`409`/`422`/`429`).
+  - Regenerated `web/src/api/schema.d.ts` via `make gen-api` (`openapi-typescript 7.13.0`); verified `211` `$ref` pointers (`0` broken), zero sensitive hash/ceremony fields exposed, and `csrf_token` returned exclusively on `AuthMeResponse` (`GET /api/v1/auth/me`).
+- **Chunk `U2-C3` — Org Hierarchy & Managed RBAC Domain Service + Unit Tests**:
+  - Added pure domain package `internal/org` (`org.go`, `rbac.go`, `org_test.go`) with zero DB/HTTP coupling: typed `Tier` constants (`employee < manager < department_head`) with `Valid()`, `Rank()`, `IsAbove()`, renamable bilingual `TierLabel` (`DefaultTierLabels`, `ResolveTierLabels`), closed 16-code `Permission` catalog, `ValidateReportsTo` (self-report, missing/inactive/cross-department manager, tier order, cycle detection via 1-method `ParentLookup`), `ValidatePrimaryLeader`, `ValidateDeleteDepartment`, `ValidateDeleteRole`, `ValidateRenameRoleCode`, `ValidatePermissions`, and `ValidateLastActiveAdmin`.
+  - Verified TDD `Red → Green` with `go test -race -v ./internal/org/...` and grep confirming zero raw tier or permission-code literals outside the constant blocks.
+- **Phase A Audit of `U2-C1`..`U2-C3` (`b6b292a`)**:
+  - Audited `00003_auth_org_rbac.sql`, `internal/store/queries/{org,users,rbac,auth}.sql`, `api/openapi.yaml` + `schema.d.ts`, and `internal/org/*` against governing skills, ADR-003/ADR-004, and `api-design.md` §2.1–2.5.
+  - Found and fixed 1 catalog violation in dedicated commit `b6b292a`: `ListUsersFiltered` in `internal/store/queries/users.sql` omitted the optional `role_code` filter required by `GET /api/v1/admin/users?role=...`; regenerated `internal/store/dbgen/users.sql.go` via `make sqlc` and passed `make lint`.
+- **Chunk `U2-C4` — Password (`argon2id`), Email OTP & Session Domain + Unit Tests**:
+  - Added pure domain package `internal/auth` (`password.go`, `otp.go`, `session.go`, `mailer.go`, `auth_test.go`) with zero DB/HTTP/SMTP coupling and injected `Clock`: OWASP `argon2id` PHC hashing (`64 MiB`, `t=2`, `p=1`, `16B` salt, `32B` key, constant-time verify, malformed-hash rejection), closed `ChallengeKind` and `AuthMethod` constants, distinct redacted `PreAuthToken` (`r2fa_`) vs `SessionToken` (`rses_`) types with domain-separated SHA-256 digests, 6-digit Email OTP (`5m` exact TTL, `5`-attempt lockout, single-use replay rejection, `60s` resend cooldown + hash rotation), 256-bit CSRF synchronizer helpers, and 1-method `OTPMailer` interface.
+  - Verified TDD `Red → Green` with `go test -short -race -v ./internal/auth/...`, zero raw closed-set literals outside constant blocks, and `make lint`.
+- **Chunk `U2-C5` — WebAuthn Passkey Domain Service + Edge-Case Unit Tests**:
+  - Added `github.com/go-webauthn/webauthn v0.18.2` (and promoted `golang.org/x/crypto v0.58.0` to direct require via `go mod tidy`).
+  - Added `internal/auth/passkey.go` and `internal/auth/passkey_test.go` implementing pure WebAuthn registration and 2FA login ceremonies (`PasskeyService` with injected RP config & `Clock`, UV=`required`, ResidentKey=`preferred`, Attestation=`none`), strict `ValidateSignCount` (`0->0` & `new > stored`, rejecting `5->5`/`5->4` as `ErrPasskeyCloned`), W3C L3 `ValidateBackupFlags` (`BE` immutability + `BS=1 && BE=0` ban), and non-enumerating `CheckPasskeyOwner` (`ErrPasskeyNotFound` → `404`).
+  - Verified with virtual P-256 authenticator tests (wrong origin, wrong RP ID, cloned sign counts, backup-flag flips, expired/replayed challenges, cross-user IDOR), zero `go mod tidy` diff, zero raw closed-set literals, and `make lint` (`golangci-lint@v2.15.0`: `0 issues.`).
+- **Chunk `U2-C6` — PostgreSQL Auth/Org/RBAC Store Adapters, Seeding & Ledger Cleaners**:
+  - Extended `internal/store/queries/{system_meta,auth,org,users,rbac,testdata}.sql` (including atomic `UpdateWebAuthnCredentialOnLogin` persisting `sign_count`, `backup_state`, and `last_used_at` under `((sign_count = 0 AND $2 = 0) OR sign_count < $2)`, batch role/passkey/member count queries avoiding N+1, `system_meta` upsert/delete for `org.tier_labels`, and `sqlc`-backed batch cleanup deletes) and regenerated `internal/store/dbgen/*` via `make sqlc` (zero diff).
+  - Implemented `internal/store/auth_store.go` (`AuthStore`), `internal/store/org_store.go` (`OrgStore` + `DepartmentHierarchySnapshot` implementing `org.ParentLookup` without stored `context.Context`, idempotent `SeedRBAC` for the 16 closed permissions and 5 built-in system roles, `system_meta` tier-label overrides, atomic session revocation on user deactivation, and `pgconn.PgError` → domain sentinel translation), `internal/store/testdata_store.go` (`user` → `role` → `department` children-first ledger cleaners), and TDD unit tests in `internal/store/auth_org_store_test.go`.
+  - Verified `make sqlc` zero diff, `go build ./...`, `make test-unit`, and `make lint` (`golangci-lint@v2.15.0`: `0 issues.`).
+- **Chunk `U2-C7` — Echo v5 Auth, Cookie/CSRF, Org & RBAC HTTP Handlers**:
+  - Added `internal/httpapi/csrf.go` (`SessionAuthenticator` resolving `httpOnly`, `SameSite=Lax` `ringi_session` cookies while rejecting `r2fa_` pre-auth tokens by construction; `requireCSRFMiddleware` enforcing constant-time `X-CSRF-Token` verification with `403` on mutating requests; `requirePermissionMiddleware` enforcing granular RBAC `403`).
+  - Added `internal/httpapi/auth_handlers.go` and `internal/httpapi/org_rbac_handlers.go`, and updated `internal/httpapi/server.go` exposing all 35 Unit 2 OpenAPI operations across §2.1–2.5 with centralized `mapDomainError` status/envelope mapping (`401`/`403`/`404`/`409`/`422`/`429`), constant-time non-enumerating login (`auth.login_failed`, `auth.challenge_issued`, `auth.2fa_failed`, `auth.otp_resent`), Email OTP fallback preservation alongside WebAuthn 2FA, and cross-user Passkey IDOR `404`.
+  - Updated `cmd/ringi/main.go` to run idempotent `orgStore.SeedRBAC` at startup after `store.MigrateUp`, wire `storeAuthAdapter` / `storeOrgAdapter`, `PasskeyService`, and context-aware `smtpOTPMailer` targeting Mailpit.
+  - Verified TDD `Red → Green` in `internal/httpapi/auth_handlers_test.go` (`go test -short -race ./internal/httpapi/...`) and `make lint` (`golangci-lint@v2.15.0`: `0 issues.`).
+
+## 2026-12-14..2026-12-20 — Unit 2 (`unit/2-auth-2fa-users-rbac`) Skills Re-Vendor (`v1.1.0` / `v1.2.1`) & Separation-of-Concerns Refactor (`R1a`..`R2`)
+- **Skills Re-Vendors**:
+  - `96b6de6`: Re-vendored `go-style-and-naming` and `go-interfaces-and-design` from `spiderb59/go-agent-skills` `v1.1.0` (closed-set enums, blank identifier, type switches, earned-only generics); `make lint` passed.
+  - `5453331`: Re-vendored `spiderb59/go-agent-skills` `v1.2.1` adding separation-of-concerns rules (`go-project-layout` Rules 5/6/7: dependency direction toward domain, one concern per file without `"and"`, thin `main`; `go-interfaces-and-design` Rules 8/9: parse-call-respond handlers, concrete domain services, consumer-sized interfaces; `go-http-production` Rule 6 pointer); `make lint` passed.
+- **Pre-Refactor Clock Fix (`0ec5e65`)**:
+  - Enforced WebAuthn Passkey challenge expiry solely via injected `Clock` (`validateChallengeState`) rather than `go-webauthn`'s wall-clock `Timeouts.*.Enforce: true`; `make lint` passed.
+- **Step `R1a` — Dependency Inversion & Domain Services (`09ae115`, `f6d3db5`)**:
+  - Added characterization suite `internal/httpapi/characterize_r1a_test.go` (`09ae115`) locking route table dump (`50` dev / `54` QA routes), 43-route live auth/CSRF/RBAC middleware probes, audit payloads, cookie attributes, and golden JSON response/error shapes.
+  - Inverted all `store -> httpapi` dependencies into `internal/config` (`MetaInfo`), `internal/testgen` (`GenerateTestdata*`, `Testdata*View`, `ValidationError`), `internal/auth` (`Principal`, `AuditEntry`, `UserRecord`, `AuthenticatedProfile`, auth sentinels), and `internal/org` (org models/inputs, org sentinels), and relocated `endpoint_postgres_test.go` to `internal/endpoint/` (`0` `httpapi` references in `internal/store`, tests included).
+  - Extracted concrete `*auth.Service` (`internal/auth`) and `*org.Service` (`internal/org`) with concern-split 1–3 method domain store interfaces; deleted `AuthBackend` (23 methods), `OrgBackend` (19 methods), `storeAuthAdapter`, `storeOrgAdapter`, and `mapStoreErr`; narrowed `httpapi.Handler` to 1–3 method consumer interfaces. Verified `make lint` (`0 issues.`) and full Docker Postgres 17 suite (`217` → `227` `--- PASS` lines, `0` dropped assertions).
+- **Step `R1b` — `internal/httpapi` Handler & Test Splits (`e69337f`)**:
+  - Pure-move split of `auth_handlers.go`, `org_rbac_handlers.go`, and `auth_handlers_test.go` by flow into one-concern files (`handler.go`, `routes.go`, `dto.go`, `helpers.go`, `auth_{login,otp,passkey,me}.go`, `org_{departments,users,roles}.go`, `helpers_test.go`, `auth_{login,otp,passkey,me}_test.go`, `csrf_test.go`, `org_rbac_test.go`). Verified `make lint` (`0 issues.`) and full Docker suite (`227` `--- PASS` lines unchanged).
+- **Step `R1b-2` — `internal/auth/service*` & `internal/httpapi` Characterization Harness Splits (`ef5b50d`)**:
+  - Pure-move split of `internal/auth/service.go` (`service.go`, `service_{ports,login,otp,session,passkey,account,helpers}.go`), `internal/auth/service_test.go` (`service_stubs_test.go`, `service_{login,otp,session,passkey}_test.go`), and `internal/httpapi/characterize_harness_test.go` (`characterize_{memstore,server,webauthn}_test.go`).
+  - Proven via `godecls_diff.py` (`PURE MOVE (205 declarations)` in `internal/auth`, `PURE MOVE (331 declarations)` in `internal/httpapi`), `comm -3` empty diff on all `227` full-suite `--- PASS` lines, shuffled short test pass, and `make lint` (`0 issues.`).
+- **Step `R1c` — Thin `cmd/ringi/main.go` (`af46c77`, user approval: `"update audit.md and and aidlc state and continue wwth r1c"`)**:
+  - Pure-move split of `cmd/ringi/main.go` (`452` → `53` lines) into `main.go`, `pool.go` (`26`), `migrate.go` (`28`), `serve.go` (`163`), `mailer.go` (`110`), and `testdata.go` (`129`), preceded by AIDLC tracking sync (`f1a4610`).
+  - Proven via `godecls_diff.py` (`PURE MOVE (13 declarations)`), zero diff across 10 safe CLI invocations, `227` full-suite `--- PASS` lines, and `make lint` (`0 issues.`).
+- **Step `R2` — `internal/store` File Splits by Concern (`e29d837`, user approval: `"GO"`)**:
+  - Pure-move split of `auth_store.go`, `org_store.go`, and `auth_org_store_test.go` into 27 single-concern files (`auth_store.go`, `org_store.go`, `store_{queries,audit,errors,pgtype,login,account,otp,passkey,session,rbac_seed,tier_labels,departments,users,roles}.go`, `store_fake_db{,_org,_auth}_test.go`, `store_{rbac_seed,tier_labels,departments,users,session,passkey,errors}_test.go`, `testdata_store_test.go`), keeping `store.go`, `testdata_store.go`, `queries/*.sql`, `dbgen/*`, and all transaction boundaries untouched.
+  - Proven via `godecls_diff.py` (`PURE MOVE (237 declarations)`), shuffled store unit tests (`0.459s`), `227` full-suite `--- PASS` lines (`comm` diff empty), and `make lint` (`0 issues.`).
+
+## 2026-12-20T10:11+09:00 — AI-DLC Rule Amendments Adopted & Enforced Before `U2-C8` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"AI-DLC rule amendments (approved by Shital, 20 Dec 2026)"* (`2026-12-20T10:10:41+09:00`).
+- **Commits & Verification**:
+  1. `820d547` (`chore(process): adopt 2026-12-20 AI-DLC rule amendments and depguard import boundaries`): Codified all 7 amendments (Step Report Gate, Known Failures Register, Race Detector Scope, Retried Commands, Import Boundaries in CI, Identifier Naming, Entrypoint Smoke Test) + confirmed conventions in `.agents/rules/ringi-process.md`, and enabled `depguard` in `.golangci.yml` enforcing `store`, `auth`/`org`, `httpapi`, and `config`/`testgen` import boundaries in both local `make lint`/pre-push and GitHub Actions CI (`golangci-lint-action@v7`). Proven with deliberate forbidden-import probe files (`net/http` in `internal/auth`, `internal/httpapi` in `internal/store`) rejected by `depguard` before removal; `make lint` passed (`0 issues.`).
+  2. `cf3f796` (`chore(naming): remove unit and refactor-step prefixes from Go identifiers`): Renamed `unit2Queries` → `storeQueries`, `unit2TxFunc` → `storeTxFunc`, `translateUnit2Error` → `translateConstraintError`, `registerUnit2Cleaners` → `registerOrgCleaners`, `fakeUnit2DB` → `fakeStoreDB`, `newFakeUnit2DB` → `newFakeStoreDB`, `newTestUnit2Stores` → `newTestStores`, `TestTranslateUnit2Error_ConstraintMapping` → `TestTranslateConstraintError_ConstraintMapping`, `TestTestdataCoordinator_RegistersUnit2CleanersChildrenFirst` → `TestTestdataCoordinator_RegistersOrgCleanersChildrenFirst`, and `internal/httpapi/characterize_r1a_test.go` → `internal/httpapi/characterize_test.go` (`0` remaining unit/refactor-step identifiers across `cmd/`, `internal/`, and `web/`); `make lint` passed (`0 issues.`).
+  3. `0f2f365` (`test(cmd): add real-Postgres migrate and serve entrypoint smoke test`) + `5eb7be6` (`fix(lint): place context.Context first in waitForReadyz test helper`): Added `cmd/ringi/smoke_postgres_test.go` (`TestEntrypointSmoke_MigrateServeAndQASystemMeta`) compiling the `ringi` binary with `-ldflags="-X main.version=0.2.0-smoke"`, running `ringi migrate` and `ringi serve` (`APP_ENV=qa`, `TESTDATA_ENABLED=on`) against a real Docker `postgres:17-alpine` `testcontainers-go` database, verifying `GET /readyz` (`200`), `GET /api/v1/meta` (`200`, `version: "0.2.0-smoke"`, `environment: "qa"`, `product_name: "Ringi"`, `default_locale: "ja"`), and `SIGTERM` graceful drain (`exit 0`). Verified `make lint` (`0 issues.`) and full `-race` suite (`go test -race -count=1 -v ./...`: `228` `--- PASS` lines, `0` skipped, and only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
+
+## 2026-12-21T12:22+09:00 — `httpapi.NewHandler` Narrow `HandlerDeps` Constructor Refactor (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — replace grouped NewHandler interfaces (one commit, then STOP)"* (`2026-12-21T12:22:30+09:00`).
+- **Action**:
+  - Deleted grouped `AuthSingleCallStore` (5 embedded interfaces / 7 methods) and `OrgSingleCallStore` (9 embedded interfaces / 17 methods) from `internal/httpapi/handler.go`.
+  - Replaced `NewHandler(authSvc, authStore, orgSvc, orgStore)` with `NewHandler(deps HandlerDeps) *Handler`, where every field on `HandlerDeps` is a narrow 1–3 method consumer-side interface matching `Handler`'s unchanged narrow fields (`go-interfaces-and-design` Rules 1, 8, 9), shifting all fan-out from `*auth.Service`, `*org.Service`, `*store.AuthStore`, and `*store.OrgStore` to the composition root.
+  - Updated `cmd/ringi/serve.go`, `internal/httpapi/characterize_server_test.go`, and all 6 handler unit-test suites (`auth_{login,otp,passkey,me}_test.go`, `csrf_test.go`, `org_rbac_test.go`) to invoke `httpapi.NewHandler(httpapi.HandlerDeps{...})` without widening any test stub.
+- **Verification**:
+  - `grep -rn "AuthSingleCallStore\|OrgSingleCallStore" --include="*.go" .` → `0` matches.
+  - `go test -race -count=1 -v ./...` → `228` `--- PASS` lines (identical before and after; `comm -3` diff empty; only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
+  - `make lint` → `0 issues.`
+
+## 2026-12-21T13:18+09:00 — Fail-Fast `httpapi.HandlerDeps.Validate()` Startup Check (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — HandlerDeps.Validate() nil-dependency check (one commit, then STOP)"* (`2026-12-21T13:18:17+09:00`).
+- **Action**:
+  - Added `func (d HandlerDeps) Validate() error` in `internal/httpapi/handler.go` collecting every nil dependency field (including typed-nil pointers wrapped in interface values) into a single descriptive error (`missing required handler dependencies: ...`), while keeping `NewHandler` permissive for partial-deps unit tests.
+  - Invoked `handlerDeps.Validate()` solely at the composition root in `runServe` (`cmd/ringi/serve.go`) so `ringi serve` fails fast before serving HTTP traffic if any handler dependency is unwired.
+  - Added table-driven TDD unit test `TestHandlerDeps_Validate` in `internal/httpapi/handler_test.go` covering fully-populated deps, each of the 21 `HandlerDeps` fields nil in turn (enforcing `len(cases) == reflect.TypeFor[httpapi.HandlerDeps]().NumField()`), typed-nil pointer rejection, and multi-field / all-field nil aggregation.
+- **Verification**:
+  - `grep` proof confirms `runServe` (`cmd/ringi/serve.go`) is the sole production caller of `HandlerDeps.Validate()`.
+  - `go test -race -count=1 -v ./...` → `254` `--- PASS` lines (`228` previous + `26` new `TestHandlerDeps_Validate` test/subtests; `0` skipped; only the single registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`).
+  - `make lint` → `0 issues.`
+
+## 2026-12-21T13:31+09:00 — CI Job Split & `golangci-lint` `v2.15.0` Version Pin (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — CI job split + golangci-lint version pin (one commit, then STOP)"* + follow-up specifying `lint` / `test` / `vulncheck` / `frontend` / `e2e` job split and `install-mode: goinstall` (`2026-12-21T13:29:48+09:00`, `2026-12-21T13:31:22+09:00`).
+- **Action**:
+  - Split the monolithic `verify` job in `.github/workflows/ci.yml` into 5 parallel independent jobs with zero `needs:` dependencies (`lint`, `test`, `vulncheck`, `frontend`, `e2e`), preserving triggers (`pull_request` / `push` on `main`), permissions, and every pre-existing check once.
+  - Resolved the `golangci-lint` version disagreement between `Makefile` (`v2.15.0`) and `.github/workflows/ci.yml` (`version: latest`) by pinning `golangci/golangci-lint-action@v7` to `version: v2.15.0` with `install-mode: goinstall` and adding cross-referencing sync comments in `.github/workflows/ci.yml` and `Makefile`.
+  - Left `TestOpenAPIEndpointChecklistAndQAWorkflow` unfiltered in `test` (registered Known Failure owned by `U2-C8`; `test` job is expected red until `U2-C8` lands). Note: GitHub branch-protection required checks on `main` must be updated manually from `verify` to `lint`, `test`, `vulncheck`, `frontend`, and `e2e`.
+- **Verification**:
+  - Local YAML syntax & structure validated via Ruby `Psych` (`YAML.safe_load`); `git diff` confirms `on:` block is unchanged.
+  - `grep -rn "golangci-lint.*@latest\|version: latest" .github Makefile docs README*` → `0` matches; `.github/workflows/ci.yml` and `Makefile` both specify `v2.15.0`.
+  - `make lint` → `0 issues.`
+
+## 2026-12-21T14:55+09:00 — `U2-C8a` Endpoint Tests: Auth / Session / OTP / Passkey Operations (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Start now with TASK C8a only. Report, then wait for my \"continue\"."* (`2026-12-21T14:43:21+09:00`), then *"continue"* (`2026-12-21T14:51:29+09:00`).
+- **Action** (test-only; zero production changes):
+  - Added a shared real-Postgres full-stack harness (`internal/endpoint/harness_postgres_test.go`) wiring the real `auth.Service`, `org.Service`, `store.AuthStore`/`OrgStore`, `HandlerDeps.Validate()`, an adjustable injected clock, and a capturing OTP mailer; users and departments are seeded through the real `ProvisionUser` / `CreateDepartment` entry points.
+  - Rewired `TestOpenAPIEndpointChecklistAndQAWorkflow` to the same stack (replacing the header-based `testRoleAuth` stub with real two-stage login + Email OTP + session cookie + CSRF for the admin dev-tools calls) and kept its existing coverage mechanism (`coveredOps` map vs. every path+verb in `api/openapi.yaml`); no parallel registry.
+  - Covered 14 auth/session/OTP/passkey operations through that mechanism (`login`, `2fa/email/resend`, `2fa/email/verify`, `auth/me`, `me/preferences`, `me/passkeys` GET, `passkeys/begin`, `passkeys/finish`, `passkeys/{id}` PUT + DELETE, `2fa/passkey/begin`, `2fa/passkey/finish`, `me/password`, `auth/session` DELETE) with OpenAPI response-shape checks.
+  - Added `TestAuthAndPasskeyEndpoints_SecurityNegatives`: unauthenticated 401 on 14 routes, pre-auth cookie isolation (pre-auth token and forged session cookie rejected on protected routes), missing/invalid/other-user CSRF 403 on 7 mutations, passkey cross-user IDOR 404 (never 403), wrong/expired/replayed OTP, resend cooldown 429, expired passkey registration challenge (422 per contract), wrong-origin and expired passkey login assertions 401.
+- **Coverage**: `8/43` → `22/43` OpenAPI operations covered; checklist test now stops at an org/admin operation (C8b scope: 21 operations).
+- **Verification**: `go test -race -count=1 -v ./...` → `260` `--- PASS` (was `254`; `+6` = new security-negatives test and 5 subtests), `0` skipped; only failure is the registered Known Failure `TestOpenAPIEndpointChecklistAndQAWorkflow`. `make lint` → `0 issues.`
+
+## 2026-12-22T13:50+09:00 — `U2-C8b` Endpoint Tests: Org / Admin Operations; Known Failure Cleared (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"continue"* (`2026-12-21T14:57:20+09:00`, resumed `"continue"` `2026-12-22T13:49:52+09:00`) after the C8a report, under the gated C8a → C8b → C9 → C10 → C11 sequence.
+- **Action** (test-only; zero production changes):
+  - Added `internal/endpoint/org_admin_postgres_test.go`. `exerciseOrgAdminChecklist` covers the remaining 21 operations through the existing `coveredOps` checklist mechanism, against real PostgreSQL through the full HTTP stack, signed in as a real admin via login + Email OTP + CSRF: `GET /departments`, `GET /users/directory`, admin departments (list, create, get, update, delete), admin users (list+filters, create, get, update, deactivate, replace roles, revoke sessions, reset passkeys) and RBAC (permissions, roles list/create/get/update/delete). Includes live side-effect proofs (revoked session turns 401, deactivated user reports `is_active=false`, deleted department then 404).
+  - `TestOrgAdminEndpoints_AuthorizationNegatives`: unauthenticated 401 on all 21 routes (route table asserted to be 21), authenticated-without-permission 403 on all 19 admin routes, lookup routes open to any authenticated user with no email/password/hash/token leakage in the directory, CSRF 403 on every admin mutation even for an admin (missing, forged, other-user token), unknown ids 404.
+  - `TestOrgAdminEndpoints_ValidationHierarchyAndConflictRules`: 11 validation 422 cases; hierarchy and primary-leader rules rejected at the API boundary (equal-tier manager, cross-department manager, unknown manager, head reporting to employee, self-report, wrong-tier and wrong-department primary leaders, unknown leader) plus the valid-leader positive; 409 for duplicate department code / email / role code, system role delete, department in use, last active admin deactivation and last admin role removal.
+- **Known Failures Register**: `TestOpenAPIEndpointChecklistAndQAWorkflow` removed from `aidlc-state.md`; it now passes with `OpenAPI checklist coverage: 43/43 operations covered`. The register is empty.
+- **Verification**: `go test -race -count=1 -v ./...` → `292` `--- PASS` (was `260` with the checklist failing; `+32` = the checklist now passing, `+31` new test/subtest lines), `0` failures, `0` skipped. `make lint` → `0 issues.`
+
+## 2026-12-22T14:12+09:00 — `U2-C9` Frontend Login, Mandatory 2FA & Account Passkey UI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2-C9: frontend login, mandatory 2FA, account passkey UI (one commit, then STOP)"* (`2026-12-22T13:58:02+09:00`, resumed `"continue"` `2026-12-22T14:03:29+09:00`).
+- **Action** (frontend only; zero Go changes):
+  - Added runtime dependencies `pinia@^3.0.4` (`3.0.4`) and `vue-router@^4.6.5` (`4.6.5`), plus dev dependencies `@vue/test-utils@^2.6.0` (`2.6.0`) and `happy-dom@^21.0.4` (`21.0.4`) configured in `web/vitest.config.ts`.
+  - Expanded `web/src/api/client.ts` with OpenAPI-typed auth & passkey client methods (`createApiClient`), same-origin `credentials: 'same-origin'`, in-memory `X-CSRF-Token` injection on mutating calls, `204` handling, and structured `ApiClientError` mapping.
+  - Added native WebAuthn + Base64URL composable (`web/src/composables/useWebAuthn.ts`), focus helper (`web/src/composables/useFocusManagement.ts`), account security composable (`web/src/composables/useAccountSecurity.ts`), in-memory Pinia auth store (`web/src/stores/auth.ts`: `anonymous` / `preauth` / `authenticated` with reload recovery via `GET /api/v1/auth/me` and zero `localStorage`/`sessionStorage`/cookie writes), and guarded Vue Router (`web/src/router/index.ts`).
+  - Built accessible token-styled `LoginView.vue`, `TwoFactorView.vue` (Email OTP with `inputmode="numeric"` + `autocomplete="one-time-code"` + resend, and Passkey 2FA mode switcher), and `AccountSecurityView.vue` (profile summary, passkey list/register/rename/delete, and password change), wired into `App.vue` + `main.ts` while preserving the backend-driven vermillion `QA ENVIRONMENT` banner and `(QA)` title suffix, with full `ja.json` / `en.json` i18n parity.
+  - Added `web/src/__tests__/auth-flow.spec.ts` covering API client CSRF/error mapping, WebAuthn Base64URL/ceremonies with mocked `navigator.credentials`, store state machine, router guards, and view error/loading/interaction states.
+- **Verification**:
+  - `cd web && npm ci && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `2` files / `14` tests passed (up from `1` file / `4` tests), production bundle built cleanly.
+  - `make lint` → `0 issues.`; `make test-endpoint` → `292` `--- PASS`, `0` failures, `0` skipped.
+
+## 2026-12-22T14:23+09:00 — `U2-C8c` Finish C8: Audit Events, Deactivation Session Kill & Checklist Hardening (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2-C8c: finish C8 (audit events, deactivation session kill, checklist hardening) (test-only, one commit, then STOP)"* (`2026-12-22T14:21:40+09:00`).
+- **Action** (test-only; zero production changes):
+  - Added `internal/endpoint/audit_deactivation_postgres_test.go` querying `audit_events` via SQL on the real Postgres pool across all 22 HTTP-reachable audit events (`auth.login_failed`, `auth.challenge_issued`, `auth.otp_resent`, `auth.login_succeeded`, `user.preferences_updated`, `security.passkey_registered`, `security.passkey_updated`, `security.passkey_deleted`, `auth.password_change_failed`, `auth.password_changed`, `auth.logout`, `admin.department_created`, `admin.department_updated`, `admin.department_deleted`, `admin.user_created`, `admin.user_updated`, `admin.role_saved`, `admin.user_roles_updated`, `admin.role_deleted`, `security.sessions_revoked`, `security.passkeys_reset`, `admin.user_deactivated`), verifying `actor_kind`/`actor_id`/`entity_type`/`entity_id`, failure-path absence of success events, and zero secret leakage in `metadata` (`admin.tier_labels_updated` is not reachable over HTTP yet and deferred to C10).
+  - Added `TestDeactivateUser_KillsLiveSessionWithoutPriorRevoke` proving `DELETE /api/v1/admin/users/{userId}` with no prior `/sessions` revoke immediately turns the user's live `ringi_session` cookie into `401`, blocks fresh login (`401`), and sets `revoked_at` in `sessions`.
+  - Updated `TestOpenAPIEndpointChecklistAndQAWorkflow` to collect, sort, and report all uncovered OpenAPI operations in a single failure; replaced the user-directory substring scan with an exact contract-key check (`id`, `display_name_ja`, `display_name_en`, `department_id`, `department_tier`); corrected `U2-C8` `Files:` in `aidlc-docs/inception/unit-of-work.md` to `internal/endpoint/*_postgres_test.go`.
+- **Verification**: `make lint` → `0 issues.`; `make test-endpoint` (`go test -race ./...`) → `294` `--- PASS` (`292` + `2` new tests), `0` failures, `0` skipped.
+
+## 2026-12-22T18:55+09:00 — UUID Request-ID Propagation into `audit_events` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — request-ID propagation to audit_events (one commit, then STOP)"* (`2026-12-22T18:50:00+09:00`, resumed *"continue"* `2026-12-22T18:52:01+09:00`).
+- **Action** (zero new dependencies; `go.mod`/`go.sum` and `api/openapi.yaml` untouched):
+  - Added stdlib-only leaf package `internal/reqid` (`New`, `Parse`, `WithID`, `FromContext`) generating canonical lowercase UUIDv4 values via `crypto/rand` and accepting only 36-char `8-4-4-4-12` hex strings (case-insensitive, normalized to lowercase), with `reqid_boundary` enforced by `depguard` in `.golangci.yml`.
+  - Added `internal/httpapi/request_id.go` (`requestIDMiddleware` registered **before** `middleware.Recover()` so `401`/`404`/`5xx`, timeouts, and recovered panics all carry `X-Request-Id`; `requestLoggerMiddleware` reading `X-Request-Id` from the response header after the handler runs so log lines and audit rows share one identifier) and wired both in `internal/httpapi/server.go`.
+  - Updated `insertAuditEntry` (`internal/store/store_audit.go`) to fall back to `reqid.FromContext(ctx)` when `entry.RequestID == ""`, leaving non-HTTP seed/CLI writes `NULL`. (Known separate writer noted: `internal/store/testdata_store.go`'s `insertAudit` does not route through `insertAuditEntry`.)
+  - Added TDD unit tests (`internal/reqid/reqid_test.go`, `internal/httpapi/request_id_test.go`) and updated `TestAuditEvents_AllReachableOperationsAndNoSecretLeakage` (`internal/endpoint/audit_deactivation_postgres_test.go`) to assert every HTTP-triggered audit row's `request_id` equals its response `X-Request-Id` header.
+- **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `320` `--- PASS` (`294` baseline + `26` new tests/subtests), `0` failures, `0` skipped.
+
+## 2026-12-22T19:01+09:00 — Admin Tier-Label Override Endpoints (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: Selected *"Add the missing tier-labels OpenAPI + HTTP endpoints first in a separate backend chunk, then build U2-C10"* (`2026-12-22T18:58:16+09:00`).
+- **Action**:
+  - Added `GET /api/v1/admin/tier-labels` and `PUT /api/v1/admin/tier-labels` (`departments:manage`, CSRF on `PUT`) with strict `TierLabelEntry`, `TierLabelsResponse`, and `UpdateTierLabelsRequest` schemas in `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts` via `make gen-api`.
+  - Added narrow 2-method `TierLabelStore` interface and handlers in `internal/httpapi/org_tier_labels.go`, wired `TierLabels` into `Handler` / `HandlerDeps` (`Validate()` check + `cmd/ringi/serve.go` + test harnesses) with zero store changes.
+  - Added both endpoints to `TestOpenAPIEndpointChecklistAndQAWorkflow` (`45/45` operations covered), updated the golden route dump in `internal/httpapi/characterize_test.go`, and asserted `admin.tier_labels_updated` with `request_id == X-Request-Id` in `internal/endpoint/audit_deactivation_postgres_test.go`.
+- **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `321` `--- PASS` (`320` + `1` new `TierLabels` `HandlerDeps.Validate` subtest), `0` failures, `0` skipped.
+
+## 2026-12-22T19:04+09:00 — `U2-C10` Frontend Admin Departments, Multi-Tier Users & Managed RBAC Views (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"now for c10"* (`2026-12-22T18:58:16+09:00`).
+- **Action** (frontend only; zero Go changes):
+  - Extended `web/src/api/client.ts` with OpenAPI-typed admin methods for departments, tier-label overrides, user directory/admin/roles/sessions/passkeys, and RBAC permissions/roles (reusing in-memory CSRF token injection).
+  - Added permission-guarded routes (`/admin/departments`, `/admin/users`, `/admin/roles`) in `web/src/router/index.ts` and permission-gated nav links in `web/src/App.vue`.
+  - Built accessible, token-styled `web/src/views/admin/DepartmentsView.vue` (departments CRUD, primary leader selectors, editable bilingual tier-label overrides), `web/src/views/admin/UsersView.vue` (filters, provision/edit, role checkboxes, revoke sessions, reset passkeys, inline-confirmed deactivate), and `web/src/views/admin/RolesView.vue` (system-role delete protection, permission checkboxes, custom role CRUD).
+  - Added matching `admin.*` namespaces to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  - Added `web/src/__tests__/admin-rbac.spec.ts` covering route permission guards, department CRUD + tier labels + `409` delete conflict, user session/passkey/deactivate flows, and system-role protection + custom role CRUD (and updated the `auth-flow.spec.ts` API stub for the new client methods).
+- **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `3` files / `19` tests passed (up from `2` files / `14` tests), production bundle built cleanly.
+
+## 2026-12-22T19:13+09:00 — Add `vue-components` Skill (EN/JA) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action**:
+  - Added `.agents/skills/vue-components/SKILL.md` and `.agents/skills/vue-components/SKILL.ja.md` (mirroring `go-vue-spa-integration/SKILL.ja.md` frontmatter and structure). No `.agents/skills/` index file exists.
+- **Verification**: `make lint` → `0 issues.` (gate run on push).
+
+## 2026-12-22T19:15+09:00 — Harden Tier-Label Contract & Open Authenticated Read (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action**:
+  - Replaced `GET /api/v1/admin/tier-labels` with authenticated `GET /api/v1/tier-labels` (no permission, no CSRF) and documented full REPLACE semantics on `PUT /api/v1/admin/tier-labels` in `api/openapi.yaml`; added `maxLength: 40` on `TierLabelEntry` and `TierLabelState { label, default, overridden }` on `TierLabelsResponse`; regenerated `web/src/api/schema.d.ts`.
+  - Added pure `org.ValidateTierLabelOverrides` (`<= 40` runes, rejects `unicode.Cc` / `unicode.Cf` including `\n`, `\t`, NUL, `U+202E`, `U+200B`, and invalid tiers) with table-driven unit tests (`internal/org/tier_labels_test.go`).
+  - Updated `OrgStore.SaveTierLabelOverrides` to validate before any DB write and return persisted trimmed overrides; updated `httpapi.TierLabelStore` to `GetTierLabelOverrides` + `SaveTierLabelOverrides` and computed `default`/`label`/`overridden` in `internal/httpapi/org_tier_labels.go`; updated `characterize_*`, `handler_test.go`, and `internal/endpoint` real-Postgres tests (`45/45` OpenAPI checklist, REPLACE/fallback/clear, `422` zero-audit guarantee, `401`/`403`/CSRF negatives, `admin.tier_labels_updated` metadata + `request_id`).
+  - Minimal mechanical web updates (`client.ts`, `DepartmentsView.vue` `.label` read, and test mocks) to keep `types:check` and Vitest green.
+- **Verification**: `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `334` `--- PASS` (`321` + `13` new), `0` failures, `0` skipped; `cd web && npm run types:check && npm test` → `3` files / `19` tests passed.
+
+## 2026-12-22T19:16+09:00 — Admin UI Fixes: `TierLabelsForm`, Destructive Confirmations & `autocomplete` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action** (frontend only; zero Go changes):
+  - Created presentational `web/src/components/admin/departments/TierLabelsForm.vue` (typed `defineProps`/`defineEmits`, zero API/router/store imports) showing defaults as helper text, text-only `"Overridden"`/`"上書き中"` badges, per-tier `"Reset to default"`, `maxlength="40"`, `autocomplete="off"`, disabled Save when unchanged, `aria-live` error/notice regions, and minimal diff payloads (`""` for default-equal languages; omitted unchanged tiers so defaults are never frozen into overrides).
+  - Added inline two-step confirmations with focus transfer/return for **Revoke sessions** and **Reset passkeys** in `UsersView.vue` (per action & per user; zero API call before confirm; matching `ja.json`/`en.json` wording).
+  - Set `autocomplete="new-password"` on the admin create-user password input and `autocomplete="off"` on admin text/email/code/description inputs.
+  - Added focused Vitest suite `web/src/__tests__/tier-labels-and-confirms.spec.ts` (`4` tests) and updated `admin-rbac.spec.ts` for the new confirmation clicks and `TierLabelState` response shape.
+- **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `23` tests passed (up from `3` / `19`), production build clean; `make lint` → `0 issues.`.
+
+## 2026-12-22T19:19+09:00 — Extract Admin Composables & Presentational Child Components (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — Vue skill, tier-label hardening, admin UI fixes, structure (4 commits, in order, then STOP)"* (`2026-12-22T19:12:46+09:00`).
+- **Action** (behaviour-preserving frontend refactor; zero Go changes, zero test changes):
+  - Extracted API/state composables: `useAdminDepartments.ts`, `useAdminUsers.ts`, and `useAdminRoles.ts` (owning loading, error, notice, and all API calls).
+  - Extracted presentational child components (typed `defineProps`/`defineEmits`, zero API/router/store imports): `departments/{DepartmentTable,DepartmentForm}.vue` (keeping `TierLabelsForm.vue`), `users/{UserFilterBar,UserTable,UserForm}.vue`, and `roles/{RoleTable,RoleForm}.vue`.
+  - Slimmed route views: `DepartmentsView.vue` (`472` → `129`), `UsersView.vue` (`738` → `123`), `RolesView.vue` (`418` → `117`), total `1628` → `369` lines (`-77%`).
+  - Grep proof: zero `getActiveApiClient` calls under `web/src/views/admin/`; `8/8` child components under `web/src/components/admin/` declare typed `defineProps`.
+- **Verification**: `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `23` tests passed unchanged, production build clean; `make lint` → `0 issues.`.
+
+## 2026-12-22T19:23+09:00 — Pre-C11 Cleanup: Focus Refs, Tier-Label Separators, Reset `aria-label`s & Split Test (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — cleanup before C11 (one commit, then STOP)"* (`2026-12-22T19:22:44+09:00`).
+- **Action**:
+  - Replaced the sole `document.querySelector` in `web/src/components/admin/users/UserTable.vue` with keyed template ref maps (`triggerButtons` / `confirmButtons` keyed by `${userId}:${kind}`) so focus moves to the confirm button on open and returns to the trigger on cancel with zero DOM queries (`data-testid` values unchanged).
+  - Updated `validateTierLabelValue` in `internal/org/org.go` to also reject Unicode line/paragraph separators (`unicode.Zl` `U+2028`, `unicode.Zp` `U+2029`) and added both rows to `internal/org/tier_labels_test.go`.
+  - Added distinct `:aria-label`s (`t('admin.departments.tierResetAriaLabel', { tier: tierKeyLabel(tier) })`) on the three "Reset to default" buttons in `TierLabelsForm.vue` with matching `en.json`/`ja.json` keys (visible text unchanged), asserted in the existing `TierLabelsForm` test.
+  - Split the bundled `UsersView` test in `web/src/__tests__/tier-labels-and-confirms.spec.ts` into three focused tests (`autocomplete="new-password"`, revoke sessions, reset passkeys) mounted with `attachTo: document.body` + `activeElement` assertions (proven to fail when the focus call is disabled).
+- **Verification**: `grep -rn "querySelector\|getElementById" web/src --exclude-dir=__tests__` → `0` matches; `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `336` `--- PASS` (`334` + `2`), `0` fail, `0` skip; `cd web && npm run lint:tokens && npm run types:check && npm test && npm run build` → `0` token violations, `vue-tsc` clean, Vitest `4` files / `25` tests passed (`23` + `2`), production build clean.
+
+## 2026-12-22T19:51+09:00 — QA Seed Journey (`qa-accounts`) Before `U2-C11` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — QA seed journey before C11 (one commit, then STOP)"* (`2026-12-22T19:37:04+09:00`).
+- **Action** (zero direct SQL, zero `SeedRBAC` edits, zero new endpoints/env vars; `internal/testgen` remains a leaf package):
+  - Added `cmd/ringi/qa_seed.go` registering pattern `qa-accounts` **only** when `cfg.TestdataEnabled` (`TESTDATA_ENABLED=on`), shared by both `cmd/ringi/serve.go` and `cmd/ringi/testdata.go` via `buildTestdataRegistry`. Production startup still refuses `TESTDATA_ENABLED=on` (`internal/config/config.go:129-131`).
+  - Idempotently creates QA department `QA` (`QA部門` / `QA`) and provisions `admin@qa.local` (`department_head`, built-in role `admin`) and `applicant@qa.local` (`employee`, built-in role `applicant`) through the real `orgStore.CreateDepartment` and `orgSvc.ProvisionUser` entry points using QA-only password `RingiQA-Local-2026!`, recording newly created entities in the journey ledger (`jctx.Record`).
+  - Added `cmd/ringi/qa_seed_postgres_test.go` covering `TESTDATA_ENABLED=off` (empty registry), real-Postgres seeding + `auth.VerifyPassword` + role/permission checks, and second-run idempotency.
+- **Verification**:
+  - `make lint` → `0 issues.`; `go test -race -count=1 -v ./...` → `338` `--- PASS` (`336` + `2`), `0` fail, `0` skip; Vitest `4` files / `25` tests passed.
+  - Live QA proof (`make qa-up && make qa-reset && make qa-seed`): run 1 `generated_records: 3`, run 2 `generated_records: 0` (clean no-op); `POST /api/v1/auth/login` returned `200` for both `admin@qa.local` and `applicant@qa.local` with OTP emails delivered to QA Mailpit (`:8026`); `make test-e2e` → `1 passed` (`smoke.spec.ts`).
+
+## 2026-12-22T19:55+09:00 — `U2-C11` Commit 1: Playwright E2E Suite for U2 Auth & Admin Flows (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2-C11: Playwright E2E + bilingual docs (TWO commits, STOP after each)"* (`2026-12-22T19:31:55+09:00`, resumed *"continue"* `2026-12-22T19:54:07+09:00`).
+- **Action** (zero production UI/API changes; `smoke.spec.ts` unchanged):
+  - Fixed OTP staleness in `web/e2e/fixtures.ts` (`snapshotMessageIDs` + `waitForNewOTPCandidates` excluding prior Mailpit IDs) and added `loginWithEmailOTP` with a per-email temp-file lock so 5 parallel workers never burn each other's 5-attempt OTP challenge.
+  - Added 5 concern-split E2E specs (9 new tests, 10 total with `smoke.spec.ts`): `auth.spec.ts` (admin Email OTP login + `qa-banner` + `nav-admin-*`, wrong-OTP rejection + valid retry, Chromium CDP virtual-authenticator **Passkey register + sign-out + Passkey 2FA login**), `admin-departments.spec.ts` (CRUD + inline confirm; tier-label override, reload persistence, and `finally` reset-to-default), `admin-users.spec.ts` (provision/edit/cancel+confirm revoke/cancel+confirm reset/deactivate), `admin-roles.spec.ts` (custom role CRUD + inline confirm), and `unauthorized.spec.ts` (anonymous redirect + non-admin redirect on all 3 `/admin/*` routes).
+- **Verification**: `make test-e2e && make test-e2e` → **`10 passed (7.7s)`** then **`10 passed (10.5s)`** across 5 parallel workers (`0` failed, `0` skipped); `make lint` → `0 issues.`; Go/Vitest untouched (`338` PASS / `4` files, `25` tests).
+
+## 2026-12-22T19:57+09:00 — `U2-C11` Commit 2: Bilingual U2 Screens, Permission Matrix & QA E2E Runbook (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2-C11: Playwright E2E + bilingual docs (TWO commits, STOP after each)"* (`2026-12-22T19:31:55+09:00`, resumed *"continue"* `2026-12-22T19:56:52+09:00`).
+- **Action** (documentation only; zero code changes; `docs/en/` and `docs/jp/` in exact parity):
+  - Updated `docs/{en,jp}/screens/user/README.md` with shipped U2 two-stage login, Email OTP + Passkey 2FA, Account & Security, and redirect behavior (no longer `"upcoming"`).
+  - Updated `docs/{en,jp}/screens/admin/README.md` with shipped Departments + Tier Labels (`GET /api/v1/tier-labels`, `PUT /api/v1/admin/tier-labels`, REPLACE semantics), Users + confirmations/`autocomplete`, Roles/RBAC + system-role protection, exact router permission matrix, Dev-Tools gating, and honest **Known Issues** (tier-label lost updates, best-effort audit writes, `testdata_store.go` `insertAudit` bypass).
+  - Added `docs/{en,jp}/operations/qa-e2e.md` documenting QA stack topology (`:8090`/`:5435`/`:8026`/`:1026`), `make qa-*` / `test-e2e`, `qa-accounts` credentials, Mailpit OTP staleness fix + parallel worker lock, and Passkey virtual-authenticator E2E status (**passing**).
+  - Marked `U2-C11` done and **`U2` complete** in `aidlc-docs/aidlc-state.md`.
+- **Verification**: `make lint` → `0 issues.` (includes `docs/en` ↔ `docs/jp` parity diff); `make test-e2e` → `10 passed`.
+
+## 2026-12-22T19:59+09:00 — Bilingual U2 Screen Screenshots Added to Screen Docs (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"gemnerate screenshot and add it to screen docs"* (`2026-12-22T19:58:43+09:00`).
+- **Action**: Captured 12 full-page screenshots (6 English, 6 Japanese) from the live `ringi-qa` stack (`http://localhost:8090`, `1280×860`) via Playwright without mutating QA accounts (`login.png`, `two-factor-email.png`, `account-security.png`, `departments.png`, `users.png`, `roles.png`) under `docs/{en,jp}/screens/{user,admin}/images/` and embedded them in `docs/{en,jp}/screens/{user,admin}/README.md`.
+- **Verification**: `make lint` → `0 issues.` (includes `docs/en` ↔ `docs/jp` exact parity diff).
+
+## 2026-12-22T22:16+09:00 — `U2.1` Admin UX Foundation Recorded as Unit of Work (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages (same PR #4, before U2 merge; gated, STOP after each commit)"* (`2026-12-22T22:16:32+09:00`).
+- **Action** (documentation & governing skill only; zero code changes):
+  - Added Process Discipline Rule #9 (mandatory server-side `limit`/`offset` pagination, `search`, and whitelisted `sort` on all growing list endpoints) and `U2.1` (`U2.1-C1`..`U2.1-C5`) to `aidlc-docs/inception/unit-of-work.md`, noting `U5-C1` extends the `U2.1` shell and `U6-C7` mounts the notification drawer inside it.
+  - Added `U2.1` checklist entry to `aidlc-docs/aidlc-state.md` blocking `U2` merge until `U2.1` completes.
+  - Added Rule #9 ("Admin page pattern") to `.agents/skills/vue-components/SKILL.md` and `SKILL.ja.md`.
+- **Verification**: `make lint` → `0 issues.` (gate run on push).
+
+## 2026-12-22T22:23+09:00 — `U2.1-C1`: Paginate All Admin Lists (Users, Departments, Roles) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:18:36+09:00`).
+- **Action** (backend pagination, `search`, whitelisted `sort`, OpenAPI 3.1 + TS schema sync, client helper & mock updates):
+  - Added pure domain helper `internal/org/list_query.go` (`DefaultListLimit = 20`, `MaxListLimit = 100`, `MaxSearchRunes = 100`, `ListParams`, `ParseListParams`, `EscapeILIKE`, `ILIKEPattern`) + unit tests in `internal/org/list_query_test.go`.
+  - Added `CountAdmin{Departments,Users,Roles}` and `ListAdmin{Departments,Users,Roles}Page` in `internal/store/queries/{org,users,rbac}.sql` with `ILIKE ... ESCAPE '\'`, whitelisted `CASE` `ORDER BY` + `id ASC` tiebreaker, and `LIMIT`/`OFFSET`; regenerated `internal/store/dbgen/*` via `make sqlc`.
+  - Added `ListAdmin{Departments,Users,Roles}Page` returning `(items, total, error)` in `internal/store/store_{departments,users,roles}.go` and wired into `internal/store/store_queries.go`.
+  - Updated `internal/httpapi/org_{departments,users,roles}.go` handlers to parse `limit`/`offset`/`search`/`sort` via `org.ParseListParams` and return `{ departments|users|roles, total, limit, offset }`.
+  - Updated `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts` with `search`, `sort`, `limit`, `offset`, `422`, and required `total`/`limit`/`offset` (noting fixed-catalog exemption for `getTierLabels` and `listPermissions`).
+  - Updated `web/src/api/client.ts` (`ListPageFilter`, `ListAdminUsersFilter`), `web/src/composables/useAdminUsers.ts` (`limit: 100` for option lookups), and Vitest mocks (`auth-flow.spec.ts`, `admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/admin_lists_postgres_test.go` (25 users across 2 disjoint pages, offset beyond end, `en`/`ja`/case-insensitive/literal `%`/`_` search, composed filter+pagination, `422` negatives).
+- **Verification**:
+  - `make lint` → `0 issues.` (`gofmt`, `check_go_version.py`, `check_ctx.py`, `go vet`, `golangci-lint@v2.15.0`, `go test -short -race ./...`, `docs` parity, `lint:tokens`, `vue-tsc`, Vitest `4` files / `25` tests).
+  - Full Go race suite: `go test -race -count=1 -v ./...` → `355` `--- PASS` (`338` + `17`), `0` fail, `0` skip.
+- **Retried Commands**:
+  - `make sqlc` (sandboxed): failed (`403 Forbidden` fetching from `proxy.golang.org`); retried outside sandbox and passed.
+  - `go test -race` / `make lint`: first run failed on `db.depts undefined` typo in `internal/store/store_fake_db_org_test.go:601`; fixed to `db.departments` and re-ran cleanly.
+  - `make lint`: next run failed on 4 Vitest assertions (`admin-rbac.spec.ts` ×1, `tier-labels-and-confirms.spec.ts` ×3) because exact URL checks missed `?limit=100`; updated mock URL matchers to `startsWith(...)` with `total`/`limit`/`offset` and re-ran cleanly.
+
+## 2026-12-22T22:28+09:00 — `U2.1-C2`: Admin Shell with Side Navigation (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:24:00+09:00`).
+- **Action** (frontend shell, feedback primitives, 404 route; zero Go/API changes; all existing `data-testid` values preserved):
+  - Added layout & overlay tokens (`--size-content-max`, `--size-sidebar`, `--radius-lg`, `--z-drawer`, `--z-modal`, `--z-toast`, `--color-bg-overlay`, `--shadow-elevated`) to `web/src/styles/tokens.css`.
+  - Added queued toast system (`web/src/composables/useToast.ts` + `web/src/components/ui/ToastRegion.vue`, max 3 visible, auto-dismiss 5s, manual dismiss, `aria-live` polite/assertive).
+  - Added reusable `web/src/components/ui/ConfirmDialog.vue` modal (`role="dialog"`, `aria-modal="true"`, focus trap, Esc & backdrop dismiss, trigger focus restoration).
+  - Added presentational `AppSidebar.vue` (brand, `Account` + permission-gated `Administration` sections, `aria-current="page"`, user email/locale/sign-out footer, compact status line replacing legacy `.status-card`, zero router/store/API imports), `AuthenticatedShell.vue` (skip-to-content link, `@media (max-width: 56.25em)` mobile drawer with `nav-toggle`/`aria-expanded`/Esc focus return, route-change heading focus), and `CenteredAuthShell.vue` (no-sidebar layout for `/login` and `/login/2fa`).
+  - Added `web/src/views/NotFoundView.vue` for unknown authenticated routes and updated `web/src/router/index.ts` (`meta: { layout: 'auth' }` on login/2FA) and `web/src/App.vue` (preserving full-width `qa-banner`).
+  - Added matching `en`/`ja` keys in `web/src/i18n/{en,ja}.json` and 7 new tests in `web/src/__tests__/app-shell.spec.ts`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed, up from `4` / `25`).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-BysE7CEC.js`).
+  - `make qa-up && make test-e2e` → `10 passed (8.9s)` across 5 parallel workers on live rebuilt `ringi-qa`.
+- **Retried Commands**:
+  - `make lint`: first run flagged `max-width: 899px` in `AuthenticatedShell.vue` via `validate-tokens.cjs`; changed to `max-width: 56.25em`.
+  - `make lint`: next two runs failed `vue-tsc` in the new `app-shell.spec.ts` (`roles` is `string[]` and `passkey_count` is required on `AuthMeResponse`); fixed fixture typing and re-ran cleanly.
+
+## 2026-12-22T22:33+09:00 — `U2.1-C3`: Users List Pagination & Separate Create/Edit Pages (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:29:25+09:00`).
+- **Action** (zero Go/API changes; existing `data-testid` values preserved; new routes inherit permission guards):
+  - Added `--size-form-max` token to `web/src/styles/tokens.css`.
+  - Added shared presentational `web/src/components/ui/PaginationBar.vue` (`Showing X–Y of Z`, `10`/`20`/`50` page sizes, prev/next, windowed page buttons, `aria-current="page"`).
+  - Updated `web/src/composables/useAdminUsers.ts` with server-side `total`/`limit`/`offset`/`sort`, `loadPage`, `loadFormContext` (paginating forward if `total > 100` for deep-link edit), and `useToast()` feedback (replacing inline notice banners). Note: department/role dropdown option lookups request `limit: 100` (matching `MaxListLimit = 100`).
+  - Refactored `UsersView.vue` to list-only (`user-new-button`, URL query state, loading skeleton `aria-busy`, error Retry, empty CTA, `ConfirmDialog` modals for revoke/reset/deactivate), `UserFilterBar.vue` (300ms debounced search + clear button), `UserTable.vue` (sortable `email`/`name` headers with `aria-sort`, sticky header, compact single-line row actions), and `UserForm.vue` (required markers, inline field errors, password visibility toggle, `autocomplete="new-password"`, dirty tracking, sticky save/cancel bar).
+  - Added dedicated `web/src/views/admin/UserEditView.vue` (`/admin/users/new`, `/admin/users/:id/edit`) with breadcrumbs and `onBeforeRouteLeave` unsaved-changes guard modal; updated `web/src/router/index.ts` and `web/src/i18n/{en,ja}.json`.
+  - Updated Vitest (`admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts`) and E2E specs (`admin-users.spec.ts`, `auth.spec.ts`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-DNOxM1Cp.js`).
+  - `make qa-up && make qa-reset && make test-e2e` (after `auth.spec.ts` update) → `10 passed (9.1s)` across 5 parallel workers.
+- **Retried Commands**:
+  - `make lint`: first run flagged 4 hardcoded `rem` values via `validate-tokens.cjs`; replaced with `var(--space-8)` and `var(--size-form-max)`.
+  - `make lint`: second run failed 2 focus assertions in `tier-labels-and-confirms.spec.ts` because jsdom `.trigger('click')` does not move focus to the clicked button; added `.focus()` before click to match browser behavior.
+  - `make test-e2e`: first run failed 2 tests in `auth.spec.ts` waiting for inline `user-input-email` on `/admin/users`; updated `auth.spec.ts` to click `user-new-button` first and expect `toast-success`.
+
+## 2026-12-22T22:38+09:00 — `U2.1-C4`: Departments, Tier Labels & Roles Pages + Permission Matrix (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — U2.1 Admin UX Foundation: sidebar shell, pagination, separate pages"* (`2026-12-22T22:16:32+09:00`, resumed *"continue"* `2026-12-22T22:34:55+09:00`).
+- **Action** (zero Go/API changes; existing `data-testid` values preserved; all new routes inherit permission guards):
+  - Updated `useAdminDepartments.ts` and `useAdminRoles.ts` with server-side `total`/`limit`/`offset`/`sort`/`search`, `loadPage`, `loadFormContext` (paginates forward if `total > 100` for deep-link edits), `loadTierLabels`, and `useToast()` feedback.
+  - Refactored `DepartmentsView.vue` (list-only, `dept-new-button`, `tier-labels-button`, debounced search, `PaginationBar`, URL query state, loading skeleton, error Retry, empty CTA, `ConfirmDialog`), `DepartmentTable.vue` (sortable `code`/`name`, sticky header, single-line actions), and `DepartmentForm.vue` (required markers, inline field errors, dirty tracking, sticky save/cancel bar).
+  - Added dedicated `DepartmentEditView.vue` (`/admin/departments/new`, `/admin/departments/:id/edit` with breadcrumbs and `onBeforeRouteLeave` unsaved-changes modal) and `TierLabelsView.vue` (`/admin/departments/tier-labels`).
+  - Refactored `RolesView.vue` (list-only, `role-new-button`, debounced search, `PaginationBar`, URL query state, loading skeleton, error Retry, empty CTA, `ConfirmDialog`), `RoleTable.vue` (sortable `code`/`name`, sticky header, permission **chips/pills**, single-line actions, system-role hide + assigned-user disabled delete), and `RoleForm.vue` (**grouped permission matrix** by code prefix with group select-all/indeterminate, permission search, selected count, system-role lock, sticky save/cancel bar).
+  - Added dedicated `RoleEditView.vue` (`/admin/roles/new`, `/admin/roles/:id/edit` with breadcrumbs and `onBeforeRouteLeave` unsaved-changes modal), updated `web/src/router/index.ts`, added `Tier labels` nav link in `AuthenticatedShell.vue` (now backed by a live route), and synced `en`/`ja` keys in `web/src/i18n/{en,ja}.json`.
+  - Updated Vitest (`admin-rbac.spec.ts`) and E2E specs (`admin-departments.spec.ts`, `admin-roles.spec.ts`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `cd web && npm run build` → clean production build (`dist/assets/index-DsLEPuS3.js`).
+  - `make qa-up && make qa-reset && make test-e2e && make test-e2e` → Run 1 **`10 passed (8.8s)`**, Run 2 **`10 passed (8.9s)`** across 5 parallel workers.
+- **Retried Commands**: none (first run green).
+
+## 2026-12-22T22:45+09:00 — `U2.1-C5`: Bilingual Engineering Docs & Fresh-Seed Screenshots (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"contunue and for the screen deocs create ait as a professiinal enginner document with screenshrot"* (`2026-12-22T22:39:46+09:00`).
+- **Action** (complete `U2.1` documentation, 20 fresh-seed bilingual screenshots, and 3 small visual polish fixes spotted during screenshot review):
+  - Added `docs/{en,jp}/architecture/api.md` documenting contract-first governance, auth/CSRF/request-ID headers, the mandatory server-side list standard (`limit`, `offset`, `search`, whitelisted `sort`, `total`/`limit`/`offset`), and fixed-catalog exemptions (`getTierLabels`, `listPermissions`).
+  - Updated `docs/{en,jp}/database/schema.md` through `00003_auth_org_rbac.sql` with complete ER diagram and constraint notes.
+  - Updated `docs/{en,jp}/architecture/system-architecture.md` with `CenteredAuthShell` / `AuthenticatedShell` separation, feedback primitives, and composable layering.
+  - Rewrote `docs/{en,jp}/screens/{user,admin}/README.md` as professional engineering specifications (route tables, RBAC matrix, state diagrams, interaction contracts, accessibility/security invariants, known issues, `data-testid` lists, and embedded screenshots).
+  - Reset QA DB (`make qa-reset`) and captured 20 fresh-seed screenshots (`10` EN + `10` JP at `1280×800`, full-page): `login`, `two-factor-email`, `account-security`, `departments`, `department-new`, `tier-labels`, `users`, `user-new`, `roles`, and `role-new`.
+  - Fixed 3 visual polish defects spotted during screenshot review: right-aligned header CTAs on `UsersView.vue`/`DepartmentsView.vue`, `<div class="row-actions">` inside `<td>` on `RoleTable.vue`/`UserTable.vue` for crisp full-width row borders, and non-overlapping static bottom action bar on `RoleForm.vue`.
+  - Marked `U2.1` complete in `aidlc-docs/aidlc-state.md` (clearing the `U2` merge block).
+- **Verification**:
+  - `make lint` → `0 issues.` (`docs/en` ↔ `docs/jp` exact parity diff, `0` token violations, `vue-tsc` clean, Vitest `5` files / `32` tests passed).
+  - `make test-e2e` → **`10 passed (8.5s)`** across 5 parallel workers.
+- **Retried Commands**: none (first run green).
+
+## 2026-12-22T22:53+09:00 — Fix Users Table Actions Column Clipping (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — fix Users table Actions column clipping (one commit, then STOP)"* (`2026-12-22T22:49:02+09:00`).
+- **Root Cause**: At `1280×800` with the left sidebar, `.table-wrap` was `934px` wide while `.data-table` measured `1196px` (`262px` horizontal overflow) because 4 inline row buttons forced the `ACTIONS` column past the right edge.
+- **Action** (layout fix only; zero API, route, permission, or `ConfirmDialog` changes; all existing `user-*-<email>` `data-testid` values preserved):
+  - Updated `web/src/components/admin/users/UserTable.vue`: replaced the 4 inline row buttons with `Edit` + an accessible overflow menu (`⋯`, `data-testid="user-actions-<email>"`, `aria-haspopup="menu"`, `aria-expanded`, `role="menu"` / `role="menuitem"`, `position: fixed` to avoid card clipping, Esc close returning focus, `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation, outside-click/resize close) containing `Revoke sessions`, `Reset passkeys`, and `Deactivate`.
+  - Tightened `.data-table th, .data-table td` padding to `var(--space-2)` so English headers fit inside `934px` with **`0px` overflow**.
+  - Added `--size-menu-min` token (`web/src/styles/tokens.css`) and `admin.users.moreActionsAria` key (`web/src/i18n/{en,ja}.json`).
+  - Updated Vitest (`admin-rbac.spec.ts`, `tier-labels-and-confirms.spec.ts` + new keyboard/Esc/focus-return test) and E2E (`admin-users.spec.ts`).
+  - Recaptured `docs/{en,jp}/screens/admin/images/users.png` on fresh `make qa-reset` seed (`1280×800`); both visually confirmed spotless with zero clipping (`en`: `934/934`, `ja`: `934/934`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (7.4s)`** across 5 parallel workers.
+- **Retried Commands**:
+  - `make lint`: first run flagged `min-width: 11rem` in `UserTable.vue` via `validate-tokens.cjs`; moved to `--size-menu-min` token.
+  - `make lint`: second run threw `menuPanelRef.value.querySelectorAll is not a function` because `ref="menuPanelRef"` inside `v-for` binds an array in Vue 3; switched to function ref `:ref="setMenuPanelRef"`.
+  - `make test-e2e`: first run timed out in `admin-users.spec.ts` (`element was detached from the DOM`) because `window.addEventListener('scroll', onWindowChange, true)` fired during Playwright auto-scroll, and EN still had `63px` overflow; removed the capture `scroll` listener and tightened cell padding to `var(--space-2)` → EN & JP `0px` overflow and `10 passed (7.4s)`.
+
+## 2026-12-22T23:05+09:00 — `H1`: Hash CSRF Token at Rest (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`).
+- **Action** (security hardening; zero OpenAPI/frontend changes; pre-existing sessions retain matching SHA-256 hash):
+  - Added `migrations/00004_hash_csrf_token.sql` (`csrf_token_hash BYTEA NOT NULL CHECK (octet_length(csrf_token_hash) = 32)`, backfilling `sha256(convert_to('ringi:csrf:v1:' || csrf_token, 'UTF8'))` and dropping plaintext `csrf_token`; reversible `-- +goose Down`).
+  - Updated `internal/store/queries/auth.sql` and regenerated `internal/store/dbgen/auth.sql.go` via `make sqlc`; updated `store_queries.go`, `store_session.go`, `store_passkey.go`, and `store_fake_db_auth_test.go`.
+  - Updated `internal/auth/` (`session.go`, `principal.go`, `service.go`, `service_session.go`, `service_otp.go`, `service_passkey.go`): replaced plaintext `CSRFToken` on `Session` and `Principal` with `CSRFTokenHash []byte`; added domain-separated `HashCSRFToken`, constant-time `VerifyCSRFTokenHash`, and HMAC-SHA256 `DeriveCSRFToken(secret, sessionID)` keyed by `cfg.SessionSecret` so `GET /api/v1/auth/me` re-delivers the exact token across browser reloads without plaintext DB storage.
+  - Updated `internal/httpapi/` (`csrf.go`, `server.go`, `auth_me.go` + test stubs) and wired `CSRFSecret` in `cmd/ringi/serve.go` and test harnesses.
+  - Added `internal/endpoint/csrf_hash_postgres_test.go` (valid CSRF `200`, wrong CSRF `403`, DB stores only 32-byte digest matching `auth.HashCSRFToken`).
+- **Verification**:
+  - `grep -rn "csrf_token\b\|CSRFToken\b" internal/store internal/auth migrations/00004*`: zero plaintext `csrf_token` column references in `store` or `auth`.
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`356` PASS** (`355` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: fixed `gofmt` in 2 test files, matched `dbgen.CreateSessionRow` in `store_queries.go` / `store_session.go` / `store_fake_db_auth_test.go`, and updated `csrf_hash_postgres_test.go` to use `newEndpointStack` / `loginWithEmailOTP`.
+
+## 2026-12-22T23:09+09:00 — `H2`: Audit Integrity & Request-ID Propagation (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:06:54+09:00`).
+- **Action** (zero swallowed audit errors; unified `insertAuditEntry`; bilingual policy docs):
+  - `internal/auth/service.go` + `service_helpers.go`: replaced `_ = s.audit.RecordAuditEvent(ctx, entry)` with structured `slog` error logging (`ErrorContext`) and an atomic `AuditFailureCount()` counter (`Logger` optional in `ServiceConfig`, defaults to `slog.Default()`). Documented why auth ceremony/failure paths stay fail-open (avoiding permanent lockout / DoS during transient ledger outages) while never failing silently.
+  - `internal/store/testdata_store.go`: removed `insertAudit` and routed all 4 testdata audit writes (`generate_triggered`, `generate_completed`, `generate_failed`, `batch_cleaned`) through `insertAuditEntry` so `request_id` propagates from `context.Context`; returned errors from `FailTestdataBatch` and `insertAuditEntry` in `failJobAndBatch` instead of swallowing them; simplified `parseOptionalActor`.
+  - Documented the audit integrity policy in `docs/{en,jp}/architecture/api.md`.
+  - Added `internal/auth/service_audit_test.go` (failure injection verifying structured error log + `AuditFailureCount() == 1` + fail-open `ErrInvalidCredentials`) and `internal/endpoint/audit_integrity_postgres_test.go` (proving `testdata.generate_triggered` carries `request_id` from `context.Context`).
+- **Verification**:
+  - `grep -rn "_ =.*audit\|_ =.*Audit\|insertAudit\b" --include="*.go" .` → zero matches.
+  - `make lint` → `0 issues.` (`docs/en` ↔ `docs/jp` parity, `0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`358` PASS** (`356` + `2`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: fixed local stub type and method name (`svc.Login`) in the new `service_audit_test.go`.
+
+## 2026-12-22T23:13+09:00 — `H3`: Paginate User Directory (`GET /api/v1/users/directory`) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:10:16+09:00`).
+- **Action** (list standard compliance per Process Discipline Rule #9):
+  - `internal/store/queries/users.sql`: added `CountUsersDirectory` and `ListUsersDirectoryPage` (active users only, escaped `ILIKE ... ESCAPE '\'` on `email`/`display_name_ja`/`display_name_en`, safe picker projection, `id ASC` tiebreaker, `LIMIT`/`OFFSET`); regenerated `internal/store/dbgen/*` via `make sqlc`.
+  - Updated `internal/store/store_queries.go`, `store_users.go`, `store_fake_db_org_test.go`, `internal/httpapi/org_users.go` (`org.ParseListParams`), and test stubs (`org_rbac_test.go`, `characterize_memstore_test.go`).
+  - Updated `api/openapi.yaml` (`search`, `limit`, `offset`, `422`, required `total`/`limit`/`offset` on `UserDirectoryListResponse`) and regenerated `web/src/api/schema.d.ts` via `make gen-api`.
+  - Updated `web/src/api/client.ts` (`listUserDirectory(filter)`), `web/src/composables/useAdminDepartments.ts` (passes `limit: 100` for department leader pickers), and Vitest mocks (`auth-flow.spec.ts`, `admin-rbac.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/user_directory_postgres_test.go` (25 active users across 2 disjoint pages, safe projection check, offset beyond end, EN/JA + literal `%`/`_` search, `422` negatives).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`359` PASS** (`358` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint` / `go test -race`: matched argument order of `org.ParseListParams` in `org_users.go` and `*string` return of `org.ILIKEPattern` in `store_users.go`.
+
+## 2026-12-22T23:18+09:00 — `H4`: Optimistic Concurrency Version for Tier Labels (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:13:56+09:00`).
+- **Action** (versioned JSON envelope in `system_meta` key `org.tier_labels`; no new migration required):
+  - `internal/org/org.go`: added `TierLabelsConflictError { CurrentVersion int }`.
+  - `internal/store/queries/system_meta.sql` + regenerated `internal/store/dbgen/system_meta.sql.go`: added `InsertSystemMetaIfAbsent` and `GetSystemMetaValueForUpdate` (`FOR UPDATE`).
+  - `internal/store/store_queries.go` + `store_tier_labels.go`: stored `{"version": N, "overrides": {...}}` in `system_meta` (legacy unwrapped rows decode as `version: 1`); serialized concurrent writers inside `withTx` via `InsertSystemMetaIfAbsent` + `GetSystemMetaValueForUpdate`; stale `expectedVersion` returns `*org.TierLabelsConflictError` with zero DB/audit write; clearing all overrides persists incremented version + empty map so version is strictly monotonic.
+  - `internal/httpapi/org_tier_labels.go` + `server.go`: threaded `version` through `TierLabelStore`, `tierLabelsResp`, and `updateTierLabelsReq` (`< 1` → `422`); mapped `*org.TierLabelsConflictError` in `centralErrorHandler` to `409 Conflict` with `{"error":{"code":"conflict","message":"...","current_version":N}}`.
+  - `api/openapi.yaml` + regenerated `web/src/api/schema.d.ts`: required `version` (`minimum: 1`) on `TierLabelsResponse` and `UpdateTierLabelsRequest`; documented `409` on `PUT /api/v1/admin/tier-labels`.
+  - `web/src/components/admin/departments/TierLabelsForm.vue` + `web/src/composables/useAdminDepartments.ts`: included `version: props.tierLabels.version` in `PUT` payload; on `ApiClientError` `status === 409`, showed error toast and reloaded latest `getTierLabels()`.
+  - Updated stubs/tests (`handler_test.go`, `characterize_memstore_test.go`, `store_fake_db_test.go`, `store_tier_labels_test.go`, `audit_deactivation_postgres_test.go`, `org_admin_postgres_test.go`, `admin-rbac.spec.ts`, `auth-flow.spec.ts`, `tier-labels-and-confirms.spec.ts`).
+  - Added real-Postgres endpoint test `internal/endpoint/tier_labels_concurrency_postgres_test.go` (`TestTierLabels_OptimisticConcurrencyPreventsLostUpdates`: concurrent read v1 → A saves v1→v2 `200` → stale B with v1 gets `409` with `current_version: 2`, zero extra audit rows, A's labels intact).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest `5` files / `33` tests passed).
+  - `go test -race -count=1 -v ./...` → **`360` PASS** (`359` + `1`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `api/openapi.yaml`: accidental multi-replacement of `"403": Forbidden` across 31 operations was reverted immediately via `git checkout -- api/openapi.yaml` and re-applied with exact surrounding context (2 edits only).
+  - `make lint`: `vue-tsc` flagged missing `version: 1` on `TierLabelsResponse` mocks in `web/src/__tests__/auth-flow.spec.ts` and `web/src/__tests__/tier-labels-and-confirms.spec.ts`; added `version: 1` to both and re-ran `make lint` → green.
+
+## 2026-12-22T23:23+09:00 — `H5`: Cleanup Bundle (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:19:23+09:00`).
+- **Action**:
+  - **Dead SQL query removed**: dropped unused `ListUsersDirectory` from `internal/store/queries/users.sql`, `internal/store/store_queries.go`, `internal/store/store_fake_db_org_test.go`, and regenerated `internal/store/dbgen/users.sql.go` via `make sqlc`. Kept `ListAdminUsers` because `cmd/ringi/qa_seed.go` and `cmd/ringi/qa_seed_postgres_test.go` actively call it.
+  - **Split `UserForm.vue`**: extracted `web/src/components/admin/users/UserCredentialsSection.vue` and `web/src/components/admin/users/UserOrgRolesSection.vue`, keeping `UserForm.vue` as the thin form wrapper with identical props, emits, validation, dirty tracking, and `data-testid` values.
+  - **`PaginationBar.vue` unit tests**: added `web/src/__tests__/pagination-bar.spec.ts` (4 tests: first page, last page, empty total, page-size change, `aria-current`, prev/next disabled).
+  - **Bilingual README parity**: updated `README.md` and `README.ja.md` roadmap checkbox (`U2` + `U2.1` complete) and status section.
+  - **CI Vitest deduplication**: updated `.github/workflows/ci.yml` `test` job to drop `setup-node` / `npm ci` and run `make test-endpoint` only so Vitest runs once in the `frontend` job (local `make lint` and `make test-unit` unchanged).
+  - **Security headers middleware**: added `internal/httpapi/security_headers.go` (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`; CSP deferral to Unit 9 documented) registered right after `requestIDMiddleware()` in `internal/httpapi/server.go`, plus `internal/httpapi/security_headers_test.go`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `go test -race -count=1 -v ./...` → **`364` PASS** (`360` + `4`), **`0` FAIL**, **`0` SKIP**.
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (7.4s)`**.
+- **Retried Commands**:
+  - `make lint`: first run failed `go vet` on `stubMetaStore` in `security_headers_test.go` (changed to `package httpapi_test` using `fakeMetaStore{}`); second run failed `vue-tsc` on `createAppI18n` import in `pagination-bar.spec.ts` (used `createI18n` from `vue-i18n`) and `canManageRBAC` prop casing in `UserOrgRolesSection.vue` (renamed to `canManageRbac`); third run passed cleanly.
+  - `make test-e2e`: first run after `make qa-up` (without reset) failed 2 tests (`admin-roles`, `admin-users`) because the persisted QA DB still had `admin@qa.local` toggled to `en` locale from the earlier screenshot run, showing English names instead of JA; re-ran with `make qa-reset && make test-e2e` → `10 passed (7.4s)`.
+
+## 2026-12-22T23:26+09:00 — `H6`: Dev-Only System Admin Seeder (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Ringi — pre-merge hardening from read-only audit (gated sequence, STOP after each commit)"* (`2026-12-22T23:00:14+09:00`, resumed *"continue"* `2026-12-22T23:23:31+09:00`).
+- **Action**:
+  - Added `cmd/ringi/dev_admin.go` implementing `ringi app:seed-dev-admin`:
+    - Strictly guards `cfg.AppEnv == "development"` (refuses `qa`, `production`, and any other value). Never auto-runs on startup.
+    - Reads `DEV_ADMIN_EMAIL` and `DEV_ADMIN_PASSWORD` from env only (no hardcoded passwords); enforces `auth.MinPasswordRunes` (`12`).
+    - Idempotent by email (`already_exists`, zero mutations); refuses with conflict error naming the existing user if another active user holds the `admin` role.
+    - Creates/finds `HQ` (`本社` / `Head Office`), provisions active `department_head` user with `admin` role via `org.Service.ProvisionUser` (same `auth.HashPassword` hasher), leaving `ActorID: ""` so `insertAuditEntry` records `actor_kind = "system"` in the same transaction.
+  - Wired `app:seed-dev-admin` in `cmd/ringi/main.go`, added `make dev-seed-admin` in `Makefile`, documented placeholder env var names in `.env.example`, and added the optional dev-seeder step (env names only) to `README.md` and `README.ja.md`.
+  - Added real-Postgres test `cmd/ringi/dev_admin_postgres_test.go` (`TestSeedDevAdmin_GuardsAndLifecycle`: `qa`/`production` refusal, missing/short env refusal, first run creates `HQ` + 1 admin + `actor_kind = "system"` audit row, auth + role/permission check, second run `already_exists`, conflicting second email refused).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `go test -race -count=1 -v ./...` → **`370` PASS** (`364` + `6`), **`0` FAIL**, **`0` SKIP**.
+- **Retried Commands**:
+  - `make lint`: fixed `cfg.Environment` → `cfg.AppEnv` in `cmd/ringi/dev_admin.go`, `store.MigrateUp(ctx, pool)` signature (removed unused `migrations` import), and `store.NewAuthStore(st, time.Now)` in `cmd/ringi/dev_admin_postgres_test.go`; re-ran `make lint` → green.
+
+## 2026-12-22T23:28+09:00 — Reject Placeholder `SESSION_SECRET` in QA (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"One small commit, then STOP... Reject placeholder in qa too; QA compose sets its own explicit non-placeholder SESSION_SECRET so qa-up/E2E keep working; development default unchanged."* (`2026-12-22T23:26:34+09:00`).
+- **Action**:
+  - `internal/config/config.go`: extended placeholder `SESSION_SECRET` rejection in `Config.Validate()` from `production` only to both `production` and `qa`; `development` default unchanged.
+  - `compose.qa.yaml`: updated `SESSION_SECRET` default fallback to an explicit non-placeholder QA value (`ringi-qa-compose-only-static-session-key-2026-0001`).
+  - `internal/config/config_test.go`: updated existing QA test with a non-placeholder secret and added `placeholder session secret rejected in qa` and `real 64-char hex session secret accepted in qa` alongside `placeholder session secret rejected in production`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`internal/config` `1.229s`, `cmd/ringi` `15.124s`, `internal/endpoint` `23.868s`).
+  - `make qa-up && make qa-reset && make test-e2e` → **`10 passed (9.5s)`**.
+
+## 2026-12-24T12:27+09:00 — `A1`: Atomic OTP Attempt Reservation & Lockout (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A1"* (`2026-12-24T12:22:50+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Pre-fix proof**:
+  - `TestEmailOTP_ConcurrentWrongCodesBoundAttempts` (50 parallel wrong codes): FAILED on iteration 1 (`attempts = 48 exceeds max_attempts = 5`).
+  - `TestEmailOTP_ExpiredAndLockedChallengeCannotConsume`: FAILED (`ConsumeChallengeAndCreateSession succeeded on expired challenge, want error`).
+- **Action**:
+  - `internal/store/queries/auth.sql` + regenerated `internal/store/dbgen/auth.sql.go` via `make sqlc`: added `AND expires_at > now() AND attempts < max_attempts` predicates to both `IncrementAuthChallengeAttempts` and `ConsumeAuthChallenge`.
+  - `internal/auth/service_ports.go`, `internal/store/store_otp.go`: replaced `RecordFailedOTPAttempt` with `ReserveOTPAttempt(ctx, challengeID) (int, int, error)` executing the bounded atomic `UPDATE` without emitting a bogus `auth.2fa_failed` event on successful logins.
+  - `internal/auth/service_otp.go`: validated `Kind`, `ConsumedAt`, and `ExpiresAt`, then reserved an attempt slot atomically **before** comparing the OTP code; any DB/store error fails closed (removed discarded error); used fresh atomic counts for `VerifyEmailOTP` and `auth.2fa_failed` audit metadata.
+  - Updated test doubles (`internal/auth/service_stubs_test.go`, `internal/httpapi/characterize_memstore_test.go`, `internal/store/store_fake_db_auth_test.go`) to enforce the same predicates.
+  - Added tests: `internal/endpoint/otp_lockout_postgres_test.go` (3 iterations × 50 parallel wrong codes + valid code after lockout `429` + expired/locked SQL consume guards) and `TestService_VerifyEmailOTP_ReserveErrorFailsClosed` in `internal/auth/service_otp_test.go`.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `17.910s`, `internal/auth` `4.397s`, `internal/endpoint` `54.717s`, `internal/httpapi` `2.419s`, `internal/store` `1.435s`).
+
+## 2026-12-24T12:30+09:00 — `A1.1`: Allow Correct OTP on Final Reserved Attempt (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A1.1 — fix(auth): allow correct OTP on final reserved attempt"* (`2026-12-24T12:29:08+09:00`).
+- **Action**:
+  - `internal/store/queries/auth.sql` + regenerated `internal/store/dbgen/auth.sql.go`: relaxed `ConsumeAuthChallenge` predicate from `attempts < max_attempts` to `attempts <= max_attempts` while keeping `IncrementAuthChallengeAttempts` strictly `attempts < max_attempts` so a 6th guess still cannot reserve.
+  - `internal/store/store_fake_db_auth_test.go`: mirrored `ch.Attempts > ch.MaxAttempts` in `ConsumeAuthChallenge`.
+  - `internal/endpoint/otp_lockout_postgres_test.go`: updated direct store-level over-limit check to `max_attempts + 1` and added `TestEmailOTP_FifthReservedAttemptAllowedSixthRejected` (`4 wrong + correct on 5th -> 200`; `5 wrong + correct on 6th -> 429`). Concurrency test unchanged.
+- **Verification**:
+  - `make sqlc` → exit `0`.
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `37` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.214s`, `internal/endpoint` `57.961s`, `internal/store` `1.514s`).
+
+## 2026-12-24T12:39+09:00 — `A2`: Tiered Rate Limiting, Argon2 Cap & Password Max Length (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A2"* (`2026-12-24T12:33:35+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Dependency**: Promoted existing indirect dependency `golang.org/x/time@v0.15.0` to direct in `go.mod` (only approved dependency in the sequence).
+- **Action**:
+  - **Config** (`internal/config/config.go`, `config_test.go`, `compose.qa.yaml`): added `RATE_LIMIT_ENABLED` (default `true`; `false` allowed in `development`/`qa` only, refused in `production`), `RATE_LIMIT_AUTH_PER_MINUTE=10`, `RATE_LIMIT_AUTH_BURST=20`, `ARGON2_MAX_CONCURRENT` (default `runtime.NumCPU()`), and `TRUSTED_PROXIES` (CIDR/IP parser failing fast on invalid entries). Set high QA compose defaults (`600`/`600`) so E2E never trips.
+  - **Password max length & Argon2 semaphore** (`internal/auth/password.go`, `service.go`, `service_login.go`, `service_account.go`, `password_limits_test.go`): added `MaxPasswordRunes = 256` in `ValidateNewPassword` and `loginReq.Validate()`; added context-aware `Argon2Limiter` (`DefaultArgon2WaitTimeout = 2s`, returning `ErrPasswordHashBusy` → `503 service_busy`) wrapping **every** `VerifyPassword` (including unknown-email dummy hash) and `hashPassword` call.
+  - **Tiered rate limiter** (`internal/httpapi/ratelimit.go`, `ratelimit_test.go`, `routes.go`, `server.go`, `cmd/ringi/serve.go`): own token-bucket middleware (`auth` 10/min burst 20 by IP; `mutation` 60/min burst 30 by user ID; `read` 300/min burst 100 by user ID or IP; `/healthz`, `/readyz`, `/api/openapi.yaml` exempt). Bounded map (`100k` entries with shared overflow limiter), idle eviction (`>30m`, cleanup every `10m` bounded by `ctx`), `Retry-After` header, standard `429` `ErrorResponse` identical for known/unknown emails, trusted-proxy-only `X-Forwarded-For` walking (never trusts raw XFF).
+  - **OpenAPI & Frontend** (`api/openapi.yaml`, `web/src/api/schema.d.ts`, `LoginView.vue`, `AccountSecurityView.vue`, `UserCredentialsSection.vue`, `web/src/i18n/{en,ja}.json`, `auth-flow.spec.ts`): added `maxLength: 256` / `maxlength="256"` on password fields, `429` responses on `/api/v1/auth/login` and `/api/v1/auth/me/password`, localized `login.rateLimited` message + disabled submit button on `429`, and Vitest `429` test.
+- **Trade-off**: in-process limiter is per-instance; `A3`'s PostgreSQL throttle provides the multi-instance backstop for authentication endpoints.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.405s`, `internal/auth` `4.129s`, `internal/config` `1.144s`, `internal/endpoint` `60.359s`, `internal/httpapi` `2.223s`, `internal/store` `1.353s`).
+  - `npm --prefix web run build` → succeeded (`2.22s`).
+- **Retried Commands**:
+  - `make lint`: (1) `gofmt -w cmd/ringi/serve.go internal/auth/service.go`; (2) fixed `PrincipalFromContext` → `principalFromContext(c.Request().Context())` in `internal/httpapi/ratelimit.go`; (3) fixed CSRF header in `TestRateLimiter_PerUserIsolationAndExemptRoutes` and attached dev-tools rate limiters per-route (giving `generate` & `DELETE batches` the `mutation` tier and preserving Echo's route table snapshot in `TestCharacterize_RouteDumpAndMiddlewareProbes`).
+
+## 2026-12-24T12:51+09:00 — `A3`: Per-Account Throttle & Password-Change CAS (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3"* (`2026-12-24T12:41:01+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Action**:
+  - **Migration & SQL**: added `migrations/00005_auth_throttles.sql` (`auth_throttles(scope, key_hash, failures, window_start, locked_until)` with `login_email` / `password_change_user` CHECK and 32-byte digest CHECK). Added `GetAuthThrottle`, atomic upsert `RecordAuthThrottleFailure`, and `ResetAuthThrottle` in `internal/store/queries/auth.sql`. Updated `UpdateUserPasswordHash` in `internal/store/queries/users.sql` to CAS (`AND password_hash = $3`). Regenerated `dbgen` via `make sqlc`.
+  - **Config** (`internal/config/config.go`, `config_test.go`): added `AUTH_THROTTLE_MAX_FAILURES=10`, `AUTH_THROTTLE_WINDOW=15m`, `AUTH_THROTTLE_LOCK_DURATION=15m` with positive-value validation.
+  - **Domain & Store** (`internal/auth/throttle.go`, `service_ports.go`, `service.go`, `service_login.go`, `service_account.go`, `internal/store/store_throttle.go`, `store_account.go`, `store_queries.go`): checked lock **before** password verify returning `ErrAccountThrottled` (`429 rate_limited`, identical for known/unknown emails); counted wrong password and inactive account; reset on success; audited `auth.login_throttled` with **no email or secrets**; CAS mismatch returns `ErrPasswordConflict` (`409`) without revoking sessions.
+  - **HTTP, OpenAPI & Docs**: mapped `ErrAccountThrottled` (`429`) and `ErrPasswordConflict` (`409`) in `internal/httpapi/server.go`; added `409` on `PUT /api/v1/auth/me/password` in `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts`; documented throttling and the **lock-DoS trade-off** (bounded by `A2`'s per-IP limiter + 15m auto-expiry) in `docs/{en,jp}/architecture/api.md`.
+  - **Tests**: added `internal/endpoint/auth_throttle_postgres_test.go` (locked correct password still `429`, unknown email parity, zero PII/secret in `auth.login_throttled`, reset on success + expiry, concurrent password-change CAS → 1× `204` + 1× `409`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `16.301s`, `internal/endpoint` `88.960s`).
+- **Retried Commands**:
+  - `make lint`: fixed `loadOpenAPI` → `loadOpenAPIDoc` in `internal/endpoint/auth_throttle_postgres_test.go`.
+  - `make test-endpoint`: removed duplicate `Throttles`/`ThrottlePolicy` struct fields in `cmd/ringi/serve.go`, ran `gofmt`, and re-ran cleanly.
+
+## 2026-12-26T22:06+09:00 — `A4`: Last-Admin Advisory Lock & Recovery CLI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A4"* (`2026-12-24T12:56:22+09:00`, resumed *"continue"* `2026-12-24T13:09:11+09:00` and `2026-12-26T22:05:49+09:00`) under the full pre-merge sequence plan (`2026-12-24T12:21:54+09:00`).
+- **Pre-fix proof**:
+  - `TestLastAdminGuard_ConcurrentDeactivationNeverLeavesZeroAdmins`: **FAILED** on round 1 — `ZERO active admins left after concurrent deactivation (succeeded=2, errs=[<nil> <nil>])`.
+- **Action**:
+  - **Advisory lock & SQL**: added `AcquireLastAdminLock` (`pg_advisory_xact_lock(bigint)`) to `internal/store/queries/rbac.sql` and regenerated `internal/store/dbgen/rbac.sql.go` via `make sqlc`; added shared helper `acquireLastAdminLockTx` with fixed key `0x52494e4749_000001` in `internal/store/store_admin_lock.go`, called at the start of `UpdateUser`, `DeactivateUser`, `ReplaceUserRoles`, `UpdateRole`, `DeleteRole`, and `RecoverAdmin`.
+  - **Recovery CLI**: added `cmd/ringi/admin_recover.go` wired in `cmd/ringi/main.go` as `ringi admin:recover --email <address>` (all environments; requires `RECOVER_ADMIN_CONFIRM=yes`; reactivates + grants `admin` role; never sets/prints passwords; idempotent; writes `admin.recovered` with `actor_kind = "system"`).
+  - **Runbook docs**: added bilingual `docs/en/operations/admin-recovery.md` and `docs/jp/operations/admin-recovery.md`.
+  - **Tests**: added `internal/endpoint/last_admin_concurrency_postgres_test.go` (`20` rounds concurrent deactivation of last 2 admins → exactly 1 succeeds, 1 remains every round) and `cmd/ringi/admin_recover_postgres_test.go` (`RECOVER_ADMIN_CONFIRM=yes` required, reactivates + grants `admin`, password hash untouched, `admin.recovered` system audit event, idempotent rerun).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`6` files / `38` tests passed**, `docs/en` ↔ `docs/jp` parity clean).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `19.545s`, `internal/endpoint` `141.206s`, `internal/store` `1.585s`).
+
+## 2026-12-26T22:18+09:00 — `A3.1`: Hardening of `A1`–`A4` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3.1 — fix(auth): fail-closed wiring, audit once per lock, IPv6 /64 keys, limiter coverage, Retry-After UI, A4 follow-ups"* (`2026-12-26T22:09:00+09:00`).
+- **Action**:
+  1. `internal/auth/service.go` `NewService` now returns `(*Service, error)` failing closed when `OTPAttempts` or `Throttles` is nil; removed all `!= nil` guards in `service_otp.go`, `service_login.go`, and `service_account.go`; updated all 9 callers and added `TestNewService_RequiresOTPAttemptsAndThrottles`.
+  2. `auth.login_throttled` is audited **once** when a lock begins (`RecordThrottleFailure` with `lockedUntil != nil`), never on rejected locked attempts; updated `TestLoginThrottle_LockoutUnknownEmailParityAndReset` (20 attempts on locked email → exactly 1 event).
+  3. `internal/httpapi/ratelimit.go` `clientIP` normalizes IPv6 addresses (direct and XFF) to their `/64` prefix while leaving IPv4 and IPv4-mapped addresses unchanged; added `TestRateLimiter_IPv6NormalizedTo64AndIPv4MappedUnchanged`.
+  4. Recorded route tiers at registration (`recordRouteTier` / `RouteTier`) and added `TestRateLimiter_RouteCoverage` checking every registered `/api/v1/*` route.
+  5. Frontend `Retry-After` UI: exposed `retryAfterSeconds` on `ApiClientError` (`web/src/api/client.ts`); added `web/src/composables/useRetryCooldown.ts`; wired countdown + disabled submit into `LoginView.vue`, `TwoFactorView.vue` (verify & resend), and `useAccountSecurity.ts` / `AccountSecurityView.vue` with identical EN/JA keys; added `web/src/__tests__/retry-after.spec.ts`.
+  6. `go.mod`: promoted `golang.org/x/time v0.15.0` to direct (only changed dependency line); replaced literal `256` in `internal/httpapi/auth_login.go` with `auth.MaxPasswordRunes`; updated `ReserveOTPAttempt` (`internal/store/store_otp.go` + `GetAuthChallengeStateByID` SQL) to distinguish consumed, expired, and locked-out challenges.
+  7. `A4` follow-ups: added `internal/endpoint/last_admin_variants_concurrency_postgres_test.go` (`ReplaceUserRoles`, `UpdateRole`+`DeactivateUser`, `DeleteRole`+`DeactivateUser`, 20 rounds each); `RecoverAdmin` now resets the `login_email` throttle row inside the same transaction (tested in `admin_recover_postgres_test.go`); removed `var _ = org.PermRBACManage` and unused `org` import in `internal/store/store_admin_lock.go`.
+- **Temporary lock-disable proofs (7a)**:
+  - `ReplaceUserRoles` without lock: **FAILED** round 1 — `ZERO active admins left after concurrent ReplaceUserRoles (errs=[<nil> <nil>])`.
+  - `UpdateRole` without lock: **FAILED** round 1 — `ZERO active admins left after concurrent UpdateRole+DeactivateUser (errs=[<nil> <nil>])`.
+  - `DeleteRole` rejects assigned roles via `ErrRoleInUse`, so disabling its lock alone does not allow zero admins from an unassigned custom role; lock retained for full serialization against concurrent assignments.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `15.485s`, `internal/auth` `3.407s`, `internal/endpoint` `155.407s`, `internal/httpapi` `1.916s`, `internal/store` `1.230s`).
+  - `npm --prefix web run build` → succeeded (`729ms`).
+- **Retried Commands**:
+  - `make lint`: (1) simplified `TestRateLimiter_RouteCoverage` to populate 1 non-nil handler per route group; (2) added `resendAvailableAt: null` in `retry-after.spec.ts`; (3) set `auth.initialized = true` and targeted `form.stack-form` in `retry-after.spec.ts`.
+
+## 2026-12-26T22:26+09:00 — `A3.2`: Register Routes & Rate-Limit Tiers in One Call (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A3.2 — refactor(httpapi): register routes and rate-limit tiers in one call"* (`2026-12-26T22:22:30+09:00`).
+- **Action**:
+  1. Added `(*RateLimiter).route(group, groupPrefix, method, path, tier, handler, middleware...)` in `internal/httpapi/ratelimit.go` that atomically records the tier and registers the route with the tier's middleware appended after any guards.
+  2. Converted all 42 `/api/v1` routes in `internal/httpapi/routes.go` (37) and `internal/httpapi/server.go` (5) to `rl.route(...)`, removing all separate `recordRouteTier` calls (`RouteTier` retained for tests). No route changed tier, path, method, guard order, or handler.
+  3. Extended `TestRateLimiter_RouteCoverage` in `internal/httpapi/ratelimit_test.go` to parse `api/openapi.yaml` via existing `go.yaml.in/yaml/v3`, convert `{param}` to `:param`, and assert exact count and set equality with registered `/api/v1` Echo routes.
+  4. Added `TestRateLimiter_TierBurstsEnforcedThroughHelper` verifying burst-to-429 enforcement for one real route per tier (`auth`, `mutation`, `read`).
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0`, all packages green (`cmd/ringi` `12.256s`, `internal/endpoint` `141.917s`, `internal/httpapi` `1.505s`).
+- **Retried Commands**:
+  - `make lint`: fixed `group.Add` single return value (`_ = group.Add(...)`) in `internal/httpapi/ratelimit.go`.
+
+## 2026-12-26T22:35+09:00 — `P1`: Move Remaining Environment Reads & Runtime Literals into `internal/config` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P1"* (`2026-12-26T22:30:14+09:00`), with P1 amendments (`2026-12-26T22:29:55+09:00`) keeping `APP_ENV`/`SESSION_SECRET` defaults and existing `RATE_LIMIT_*`/`ARGON2_MAX_CONCURRENT`/`TRUSTED_PROXIES`/`AUTH_THROTTLE_*` unchanged, and classifying `cmd/ringi/dev_admin.go:35-36` (`DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`) and `cmd/ringi/admin_recover.go:24` (`RECOVER_ADMIN_CONFIRM`) as rule C CLI inputs/guard alongside `cmd/ringi/mailer.go` (`P3`).
+- **Action**:
+  1. Added typed config structs `WebAuthnConfig` (`WEBAUTHN_RP_ID`, `WEBAUTHN_RP_DISPLAY_NAME`, `WEBAUTHN_RP_ORIGINS`), `HTTPServerConfig` (`HTTP_READ_HEADER_TIMEOUT`, `HTTP_READ_TIMEOUT`, `HTTP_WRITE_TIMEOUT`, `HTTP_IDLE_TIMEOUT`), `DBPoolConfig` (`DB_MAX_CONN_LIFETIME`, `DB_MAX_CONN_IDLE_TIME`), and `ProductName` (`PRODUCT_NAME`, default `"Ringi"`) in `internal/config/config.go` with `parseDurationEnv` and `Validate()` invariants.
+  2. Production requires `WEBAUTHN_RP_ID` and `https://` `WEBAUTHN_RP_ORIGINS`; dev/qa keep `localhost` defaults. `WEBAUTHN_RP_DISPLAY_NAME` defaults to `ProductName`. `DATABASE_URL` credentialed localhost default applies to `development` only (`qa`/`production` must set it explicitly). Exported `config.DefaultRequestTimeout` and `config.DefaultProductName`.
+  3. Removed `os.Getenv` and `"Ringi"`/localhost fallbacks from `cmd/ringi/serve.go`; wired `cfg.HTTPServer`, `cfg.WebAuthn`, and `cfg.DBPool` (`cmd/ringi/pool.go`).
+  4. Extracted named constants `metaQueryTimeout = 2 * time.Second` (`internal/store/store.go`) and `readyzPingTimeout = 1 * time.Second` (`internal/httpapi/server.go`), and replaced the repeated `15 * time.Second` fallback in `httpapi.NewServer` with `config.DefaultRequestTimeout`.
+  5. Updated `.env.example` and `.env.qa.example` to document all `internal/config` variables. Verified `GET /api/v1/meta` already requires and returns `product_name` in `api/openapi.yaml` (`MetaResponse`) and `internal/httpapi/server.go`.
+  6. Added table-driven tests in `internal/config/config_test.go` covering defaults, `qa`/`production` fallbacks, `PRODUCT_NAME` propagation, malformed durations, and `Validate()` invariants.
+- **Verification**:
+  - `make lint` → `0 issues.` (`0` token violations, `vue-tsc` clean, Vitest **`7` files / `42` tests passed**).
+  - `make test-endpoint` (`go test -race ./...`) → exit `0` (`cmd/ringi` `12.009s`, `internal/config` `1.143s`, `internal/endpoint` `145.765s`, `internal/httpapi` `1.511s`, `internal/store` `1.242s`).
+- **Retried Commands**:
+  - `make lint`: initial sandboxed run returned `403 Forbidden` on `proxy.golang.org` for `golangci-lint@v2.15.0`; re-ran with sandbox bypass (`exit 0`).
+
+## 2026-12-27T09:46+09:00 — `P2`: Shared Locale Package, Role Code Constant, Display-Name Helper & Decoupled Passkey TTL (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P2"* (`2026-12-27T09:43:17+09:00`).
+- **Action**:
+  1. Added stdlib-only leaf package `internal/locale` (`Locale`, `JA`, `EN`, `Default = JA`, `Supported()` defensive copy, `ValidationMessage()`, `Parse()`, `String()`, `Valid()`, `Pick(l, ja, en)`) with table-driven unit tests (`internal/locale/locale_test.go`).
+  2. Added `locale_boundary` `depguard` rule to `.golangci.yml` enforcing `internal/locale` as a leaf package.
+  3. Replaced all non-test `"ja"`/`"en"` literals (except JSON struct tags in `internal/httpapi/org_tier_labels.go`) across `internal/org/service.go`, `internal/httpapi/{server,auth_me,org_users}.go`, `internal/store/{store,store_account,store_users}.go`, and `cmd/ringi/{dev_admin,qa_seed}.go`; validation messages (`"must be ja or en"`) are built from `locale.Supported()` via `locale.ValidationMessage()`. Removed redundant `store.LocaleJA` / `store.LocaleEN`.
+  4. Added `localizedDisplayName` helper in `internal/auth/service_helpers.go` using `locale.Parse` + `locale.Pick` and replaced duplicated display-name logic in `internal/auth/service_login.go` and `internal/auth/service_otp.go`.
+  5. Added `org.RoleCodeAdmin = "admin"` in `internal/org/rbac.go` and replaced all non-test `"admin"` literals in `internal/httpapi/server.go`, `internal/store/{store_rbac_seed,store_admin_lock}.go`, and `cmd/ringi/{dev_admin,qa_seed}.go`.
+  6. Added `auth.DefaultPasskeyChallengeTTL = 5 * time.Minute` in `internal/auth/passkey.go` and decoupled `internal/auth/passkey.go` and `cmd/ringi/serve.go` from `auth.DefaultOTPPolicy().TTL`.
+- **Verification**:
+  - `go build ./... && make lint` → `0 issues.`; `make test-endpoint` (`go test -race ./...`) → exit `0` (`cmd/ringi` `20.892s`, `internal/auth` `4.523s`, `internal/endpoint` `287.571s`, `internal/httpapi` `2.255s`, `internal/locale` `1.247s`, `internal/org` `1.247s`, `internal/store` `1.436s`).
+
+## 2026-12-27T10:02+09:00 — `P3`: Extract `internal/mail` & Move Mail Config into `internal/config` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P3"* (`2026-12-27T09:57:53+09:00`), with strict `depguard` allow-list refinement (`list-mode: strict`, `allow: ["$gostd"]`).
+- **Action**:
+  1. Extracted stdlib-only `internal/mail` (`Message`, `Validate()`, `Sender`, `SMTPSender`, `NewSMTPSender`, plain SMTP `Send` moved as-is; TLS/auth deferred to `A7`) with `internal/mail/mail_test.go` (validation + in-process fake SMTP server covering envelope/DATA, 550 error, and context cancellation).
+  2. Added `mail_boundary` strict allow-list `depguard` rule (`list-mode: strict`, `allow: ["$gostd"]`, excluding `*_test.go`) and denied `internal/mail` inside `domain_boundary` (`internal/auth`, `internal/org`). Proved `mail_boundary` rejects `internal/locale` via `golangci-lint` (`1 issues: depguard: 1`), then removed the temporary import.
+  3. Added typed `MailConfig` (`SMTP_ADDR`, `MAIL_FROM`, `MAIL_FROM_NAME`) in `internal/config/config.go` (`MAIL_FROM_NAME` defaults to `ProductName`; `dev`/`qa` keep `localhost:1025` / `noreply@ringi.local` defaults; `production` requires `SMTP_ADDR` and `MAIL_FROM`; validates `host:port`, `net/mail.ParseAddress`, and no CR/LF). Added table-driven tests in `internal/config/config_test.go`.
+  4. Added `ValidFor time.Duration` to `auth.EmailOTPMessage` (`internal/auth/mailer.go`) and populated it from `s.otpPolicy.TTL` in both `internal/auth/service_login.go` and `internal/auth/service_otp.go`.
+  5. Slimmed `cmd/ringi/mailer.go` to an `auth.OTPMailer` adapter delegating to `mail.Sender` with identical subject/body and zero `os.Getenv` or `DATABASE_URL` `@postgres:` guess; added `cmd/ringi/mailer_test.go`.
+  6. Set explicit `SMTP_ADDR` and `MAIL_FROM` in `compose.yaml` and `compose.qa.yaml` (replacing unused `SMTP_HOST`/`SMTP_PORT`), and documented `SMTP_ADDR`, `MAIL_FROM`, `MAIL_FROM_NAME` in `.env.example` and `.env.qa.example`.
+
+## 2026-12-27T10:15+09:00 — `P4`: HTML & Plain-Text Email Layout, Login OTP Templates & Full MIME Serialization (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P4"* (`2026-12-27T10:08:09+09:00`), with MIME ownership amendment (`2026-12-27T10:07:57+09:00`) moving all MIME work into `P4` so `A7` covers TLS and auth only.
+- **Action**:
+  1. Added `internal/mail/palette.go` mirroring `web/src/styles/tokens.css` light palette with `TestPaletteMatchesTokensCSS` drift test and `TestEmailTextContrast` (`>= 4.5:1` WCAG check; body/footer text uses `ColorInk`/`ColorPine` because `ColorMoss` on white is `4.12:1`).
+  2. Implemented full RFC 5322 MIME serialization in `internal/mail/mail.go` (`SMTPSender`): `multipart/alternative` (`text/plain` first, `text/html` last) via `mime/multipart`, Q-encoded UTF-8 `Subject` (`mime.QEncoding.Encode`), `Date`, `Message-ID` (`<uuid-v4@domain-of-From>`), `MIME-Version: 1.0`, `quoted-printable` bodies via `mime/quotedprintable`, keeping `net/mail.Address.String()` for `From`. Added `net/mail.ParseAddress` recipient validation to `Message.Validate()`.
+  3. Added `internal/mail/renderer.go` (`embed.FS` parsed at startup so bad templates fail boot) with shared `layout.{html,txt}.tmpl` (`{{block "content"}}`), per-locale header/footer chrome in Go, and `login_otp/{ja,en}.{subject,txt,html}.tmpl` (no links, no images, no `http(s):`/`data:` URLs, `>= 14px`, `< 100KB`, hidden preheader, clock time in `JST` without RFC3339, `[QA]` subject prefix in `qa`, locale fallback to `ja`, static subjects with no untrusted input).
+  4. Wired `mail.Renderer` into `cmd/ringi/mailer.go` and `cmd/ringi/serve.go`; added dev/qa-only preview CLI `ringi dev:send-sample-mail --to <addr> [--locale ja|en]` (`cmd/ringi/sample_mail.go`, `cmd/ringi/main.go`).
+  5. Added golden tests (`internal/mail/testdata/*.golden`, `-update` flag), escaping/fallback tests, and updated fake-SMTP tests (`mr.NextRawPart()`) asserting MIME order, headers, quoted-printable decoding, and Japanese subject round-trip decoding.
+  6. Added bilingual docs `docs/{en,jp}/operations/adding-an-email.md`.
+
+## 2026-12-27T10:15+09:00 — `P4.1`: Fix Dark-Mode Email Body Text Contrast (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P4.1"* (`2026-12-27T10:12:51+09:00`, review finding on `P4` `d9c6acc` Mailpit `ja` dark-mode sample).
+- **Action**:
+  1. In `internal/mail/templates/layout.html.tmpl` dark `@media` block, replaced non-token card hex shades (`#242C2A`, `#3A4743`) with `tokens.css` primitives (`ColorInk`, `ColorMoss`), expanded `.email-text` override to `.email-text, .email-text p, .email-text strong { color: {{.Palette.Paper}} !important; }`, and added `.email-muted { color: {{.Palette.Sand}} !important; }`.
+  2. Added `class="email-text"` (and `email-muted` on expiry) to every body `<p>` in `internal/mail/templates/login_otp/{ja,en}.html.tmpl` so inline `color:{{.Palette.Ink}}` no longer hides text in dark mode. Light-mode rendering, subjects, text parts, MIME, and template structure are unchanged.
+  3. Extended `internal/mail/palette_test.go` with dark-mode contrast checks (`ColorPaper` on `ColorInk` `14.34:1`, `ColorSand` on `ColorInk` `11.70:1`, both `>= 4.5:1`) and `internal/mail/renderer_test.go` asserting dark-mode CSS rules and `email-text` classes on body paragraphs.
+  4. Updated only the two HTML golden files (`internal/mail/testdata/login_otp.{ja,en}.html.golden`).
+
+## 2026-12-27T10:39+09:00 — `P5`: Bilingual Configuration Reference & Env-Variable Drift Check (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P5"* (`2026-12-27T10:35:19+09:00`).
+- **Action**:
+  1. Added bilingual configuration reference `docs/en/operations/configuration.md` and `docs/jp/operations/configuration.md` documenting every environment variable grouped by Core, Database, HTTP Server & Security, WebAuthn, Mail/SMTP, Dev Tools & QA, CLI Inputs (`DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`, `RECOVER_ADMIN_CONFIRM`), Compose-Only Host Variables (including `POSTGRES_*`, `SWAGGER_JSON`, `WITH_CREDENTIALS`), and Test Fixtures (`TESTCONTAINERS_SKIP`, `PATH`), with secrets marked.
+  2. Added stdlib-only `scripts/check_config_docs.py` verifying sync between Go code (`internal/config` reads + allowlisted CLI inputs; fails on any unexpected `os.Getenv`/`os.LookupEnv` outside `internal/config`), `.env*.example`, `compose*.yaml`, and both `docs/{en,jp}/operations/configuration.md` (fails on undocumented or unused variables).
+  3. Added unit tests in `scripts/test_check_config_docs.py` covering clean repo, undocumented code var, documented-but-unused var, unexpected `os.Getenv` outside `internal/config`, and allowlisted CLI input.
+  4. Wired both scripts into `Makefile` (`lint` target) and `.github/workflows/ci.yml` (`lint` job).
+
+## 2026-12-27T10:44+09:00 — `P6`: Machine-Readable Error Reasons (Backend & Contract) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"run only p6"* (`2026-12-27T10:38:33+09:00`).
+- **Action**:
+  1. Added stdlib-only leaf package `internal/reason` (`Reason`, `Params`, `All()`, `Valid()`, `String()`) with `reason_boundary` strict `depguard` rule (`list-mode: strict`, `allow: ["$gostd"]`) and `internal/reason/reason_test.go`.
+  2. Added `ErrorReason` enum to `api/openapi.yaml`, added required `reason` to `ErrorResponse.error` and `ErrorDetail` (plus optional `params` on `ErrorDetail`), documented `message` as English diagnostic text for logs (not display), and regenerated `web/src/api/schema.d.ts` via `npm run gen:api`.
+  3. Added `Reason`, `Params`, and `EffectiveReason()` (defaulting to `reason.InvalidValue`) to all four `ValidationError` structs (`internal/auth`, `internal/org`, `internal/testgen`, `internal/httpapi`). Populated exact `Reason` and `Params` (`{min}`, `{max}`) across `internal/auth/`, `internal/org/`, and `internal/httpapi/` validation sites.
+  4. Replaced the long `switch` in `internal/httpapi/server.go` (`mapDomainError`) with table-driven `sentinelMappings` preserving all existing HTTP statuses and `code` strings, keeping login/OTP internal failures generic (`unauthenticated`), and adding `reason` to `apiErrorBody`, `apiErrorDetail`, and `TierLabelsConflictError` (`reason.Conflict`).
+  5. Added `internal/httpapi/error_reasons_test.go`: table test over all `sentinelMappings`, generic-auth security assertions, `go/parser` AST completeness check over all exported `Err*` sentinels in `internal/auth` and `internal/org` (allowlisting only `auth.ErrMalformedPasswordHash`), and `ValidationError` `reason`/`params` assertions.
+
+## 2026-12-27T11:32+09:00 — `P6.1`: Document OpenAPI `429` & `Retry-After` on All Rate-Limited Operations (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P6.1"* (`2026-12-27T11:28:57+09:00`, review finding on `P6` `32ff446`).
+- **Action**:
+  1. Verified `api/openapi.yaml` lines 225, 251, 269, and 396 already contain straight ASCII `"429":` keys (0 curly quotes found on disk) and added a regression check rejecting non-ASCII curly quotes (`\u201c`/`\u201d`/`\u2018`/`\u2019`).
+  2. Added `Retry-After` response header documentation (`integer`, `minimum: 1`) to the shared `components.responses.TooManyRequests` response.
+  3. Added `"429": $ref: "#/components/responses/TooManyRequests"` to all 38 missing rate-limited `/api/v1/*` operations (`42/42` rate-limited operations now document `429`; `/healthz`, `/readyz`, and `/api/openapi.yaml` are exempt because they are registered outside `cfg.RateLimiter` in `server.go`).
+  4. Regenerated `web/src/api/schema.d.ts` via `npm run gen:api`.
+  5. Added `TestOpenAPI_RateLimit429Coverage` in `internal/httpapi/ratelimit_test.go` enforcing zero curly quotes, `Retry-After` on `TooManyRequests`, and `429` coverage across all 42 rate-limited operations.
+
+## 2026-12-27T11:40+09:00 — `P6.2`: Fix E2E Mailpit OTP Extraction After `P4` Layout (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P6.2"* (`2026-12-27T11:37:09+09:00`).
+- **Root Cause (Category 3 — fixture parsing, verified live against Mailpit)**:
+  - `P4` added a preheader, header wordmark, greeting, and instructions ahead of the 6-digit OTP code. Mailpit's `/api/v1/search` `Snippet` truncates before the code in Japanese emails (`"Ringi のログイン確認コード（有効期限 5 分）です。 Ringi DEVELOPMENT 山田 太郎 様 Ringi へのログイン確認コードをお送りします。以下の 6 桁のコードを..."`). `web/e2e/fixtures.ts` only searched `msg.Snippet`, so every login test timed out.
+- **Action**:
+  1. Extracted `web/e2e/otp-parser.ts` (`extractOTP`, `extractOTPFromText`, `extractOTPFromHTML`) preferring decoded plain-text body, then stripped HTML (ignoring `<style>` blocks), then legacy `Snippet`.
+  2. Updated `web/e2e/fixtures.ts` to fetch `GET /api/v1/message/<ID>` for each new Mailpit message and pass `detail.Text`, `detail.HTML`, and `msg.Snippet` to `extractOTP`.
+  3. Added Vitest unit tests in `web/src/__tests__/e2e-otp-parser.spec.ts` covering the truncated `ja` snippet failure mode, full `ja`/`en` `P4` text bodies, HTML fallback ignoring `<style>` hex colors, and legacy snippet fallback.
+
+## 2026-12-27T11:59+09:00 — `P7`: Localized Error Messages in the UI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"run commit p7"* (`2026-12-27T11:55:53+09:00`).
+- **Action**:
+  1. Exported `ErrorReason` and added `readonly reason: ErrorReason | null` to `ApiClientError` (`web/src/api/client.ts`), parsed from `raw.error.reason`.
+  2. Added `web/src/i18n/errors.ts` with exhaustive `ERROR_REASON_KEYS: Record<ErrorReason, string>` (compile-time error if any backend reason is missing) and `localizeApiError(error, t)` returning `{ banner, fields }`. Handles `422` field interpolation (`{field}`, `{min}`, `{max}`), status fallbacks (`400`/`401`/`403`/`404`/`409`/`422`/`429`/`5xx`), network (`TypeError`), timeout (`AbortError`/`TimeoutError`), and unknown errors. Raw server `error.message` is never returned.
+  3. Added identical `fields.*` and `errors.*` key sets (all 38 reasons + statuses + network/timeout/unknown) to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  4. Replaced raw `err.message` in `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` with `localizeApiError(err, t).banner`, and replaced raw DOM/English fallback strings in `useWebAuthn.ts` with typed error kind codes.
+  5. Added `web/src/__tests__/error-localization.spec.ts` verifying every reason in `en` and `ja`, interpolation, unknown-reason status fallback (never leaking server text), and network/timeout mapping.
+
+## 2026-12-27T12:14+09:00 — `P8`: Locale Resolution, `html lang`, Page Titles, Localized Labels & Shared Constants (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P8."* (`2026-12-27T12:10:18+09:00`).
+- **Action**:
+  1. Added `web/src/i18n/locale.ts` implementing strict locale resolution (`user > localStorage["ringi.locale"] > /meta.default_locale > browser ja/en > "ja"`), with `ringi.locale` as the sole `localStorage` key. Updated `web/src/i18n/index.ts` and `web/src/App.vue` (persists toggle to `ringi.locale`, re-resolves on `/meta` arrival, syncs `document.documentElement.lang`, and builds `<page> | <product>` document titles from `route.meta.titleKey` + `/meta.product_name` keeping `(QA)` suffix).
+  2. Added `meta.titleKey` on every route in `web/src/router/index.ts` and symmetric `common.breadcrumb` + `titles.*` keys in `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  3. Replaced hardcoded `aria-label="Breadcrumb"` with `:aria-label="t('common.breadcrumb')"` in `DepartmentEditView.vue`, `TierLabelsView.vue`, `UserEditView.vue`, and `RoleEditView.vue`.
+  4. Added `web/src/composables/useLocalized.ts` (`pick` / `pickLocalized`) and `web/src/composables/useFormatters.ts` (`dateTime`), wired into `AccountSecurityView.vue`.
+  5. Added `web/src/constants/limits.ts` (`PAGE_SIZE_OPTIONS`, `DEFAULT_PAGE_SIZE`, `TIER_LABEL_MAX_LENGTH`, `OTP_CODE_LENGTH`, `PASSKEY_LABEL_MAX_LENGTH`, `SEARCH_DEBOUNCE_MS`) and wired `PAGE_SIZE_OPTIONS` into `PaginationBar.vue`.
+  6. Added `web/src/__tests__/locale-and-docs.spec.ts` covering resolution order, `ringi.locale` storage, `pickLocalized` empty-English fallback, and OpenAPI `maxLength`/limit drift.
+
+## 2026-12-27T12:30+09:00 — `P9`: Preserve Deep Links, Explain Denied Access & Role-Aware Landing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"continue"* (`2026-12-27T12:27:42+09:00`).
+- **Action**:
+  1. Added `web/src/router/navigation.ts` exporting `sanitizeRedirect` (rejecting `//`, `\`, schemes, control chars, `/login`, `/login/2fa`), `landingRoute` (first allowed admin section `departments` → `users` → `roles`, else `account-security`), `loginRedirectLocation` (exported for `B4`), and `postLoginLocation`.
+  2. Updated `web/src/router/index.ts` guards: anonymous users preserve deep links via `loginRedirectLocation(to)`; pre-auth preserves `redirect`; authenticated users on `/login`/`/login/2fa` resolve via `postLoginLocation`; `/` uses `landingRoute`; missing permission emits localized `errors.accessDenied` toast and redirects to `landingRoute`.
+  3. Updated `web/src/views/LoginView.vue` and `web/src/views/TwoFactorView.vue` to preserve `redirect` across login/2FA and back-to-login, and navigate via `postLoginLocation` on OTP/passkey success.
+  4. Added identical `errors.accessDenied` keys to `web/src/i18n/en.json` and `web/src/i18n/ja.json`.
+  5. Added `web/src/__tests__/navigation-flow.spec.ts` covering open-redirect rejection, role-aware landing, deep-link round-trip across auth phases, and denied-access toast.
+
+## 2026-12-27T12:34+09:00 — `A7`: SMTP TLS 1.2+, Auth, Total Deadline & Concurrency Semaphore (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT A7."* (`2026-12-27T12:31:05+09:00`). MIME serialization was already completed in `P4` (`d9c6acc`).
+- **Action**:
+  1. Extended `config.MailConfig` (`internal/config/config.go`) with `SMTP_USERNAME`, `SMTP_PASSWORD` (`Secret`, redacted in logs), and `SMTP_TLS_MODE` (`none` default in `dev`/`qa` for Mailpit, `starttls` default in `production`; production rejects `none` and requires credentials). Updated `internal/config/config_test.go`.
+  2. Extended `mail.SMTPSender` (`internal/mail/mail.go`) with `TLSMode` (`none`/`starttls`/`implicit`), `SMTPOptions`, `NewSMTPSenderWithOptions`, TLS 1.2+ `ServerName` enforcement (`starttls` refuses servers without `STARTTLS`; `implicit` dials over TLS), `PlainAuth` strictly over TLS, `10s` default total deadline (`context.WithTimeout` + `conn.SetDeadline`), and bounded concurrency semaphore (default `8`).
+  3. Wired `cfg.Mail.Username`, `cfg.Mail.Password`, and `cfg.Mail.TLSMode` into `cmd/ringi/mailer.go`.
+  4. Documented `SMTP_TLS_MODE`, `SMTP_USERNAME`, and `SMTP_PASSWORD` in `.env.example`, `.env.qa.example`, and `docs/{en,jp}/operations/configuration.md`.
+  5. Added `internal/mail/tls_test.go` covering `STARTTLS` refusal, `STARTTLS` upgrade + `AUTH PLAIN`, implicit TLS + `AUTH PLAIN`, plaintext `none` never sending `AUTH`, and semaphore wait timeout.
+
+## 2026-12-27T12:41+09:00 — `P9.1`: Fix CI E2E Post-Login Expectation for Role-Aware Landing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT P9.1"* (`2026-12-27T12:39:51+09:00`).
+- **Action**:
+  1. Updated `loginWithEmailOTP` in `web/e2e/fixtures.ts` to wait for the stable `authenticated-shell` testid (from `AuthenticatedShell.vue`) instead of `account-security-view`, since `P9` `landingRoute` sends admins to their first allowed admin section (`/admin/departments`).
+  2. Updated the admin login assertion in `web/e2e/auth.spec.ts` to expect `admin-departments-view` on post-OTP landing; non-admin `applicant` assertions in `auth.spec.ts` and `unauthorized.spec.ts` remain `account-security-view`.
+  3. Confirmed `admin-departments.spec.ts`, `admin-users.spec.ts`, and `admin-roles.spec.ts` already navigate via `nav-admin-*` after `loginWithEmailOTP` and need no change.
+
+## 2026-12-27T12:55+09:00 — `B1`: Actor-vs-Target Privileged Permission Subset Enforcement & `manageable` Field (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B1"* (`2026-12-27T12:45:24+09:00`); *"Option A, with exhaustive partition test."* (`2026-12-27T12:54:05+09:00`).
+- **Action**:
+  1. Partitioned the 16 closed RBAC permissions in `internal/org/rbac.go` into 10 `privilegedPermissions` (administrative capabilities enforced by subset rules) and 6 `workflowPermissions` (end-user capabilities excluded so `admin` can manage `applicant`/`approver`/`auditor` without weakening separation of duties). Added `PrivilegedPermissions`, `WorkflowPermissions`, `IsPrivileged`, `MissingPermissions`, `IsPermissionSubset`, `MissingPrivilegedPermissions`, `IsPrivilegedPermissionSubset`, and `org.ErrForbidden`.
+  2. Added `Permissions []Permission` on `org.AdminUser`; added `PermissionReader`, `DeniedActionAuditor`, `WithAuthorization`, `AuthorizeTargetUser`, `AuthorizeRoleAssignment`, and `AuthorizeRolePermissions` on `org.Service` (emitting `admin.action_denied` on deny without swallowing audit errors).
+  3. Extended `internal/store/store_users.go` to populate `AdminUser.Permissions` in `ListAdminUsersPage` (via `ListRoles` + `ListAllRolePermissions`, zero N+1) and `loadAdminUserTx` (via `ListPermissionCodesByUser`), and added `GetUserPermissions`, `GetRolePermissions`, and `RecordActionDenied` (routing through `insertAuditEntry`).
+  4. Added required `manageable: boolean` to `AdminUserDetail` in `api/openapi.yaml` and regenerated `web/src/api/schema.d.ts`.
+  5. Added `org.ErrForbidden` to `sentinelMappings` in `internal/httpapi/server.go`, wired `AdminAuthorizer` through `Handler`/`HandlerDeps`/`Validate`/`NewHandler`/`serve.go`, enforced subset checks on user create/update/deactivate/assign_roles/revoke_sessions/reset_passkeys and role create/update/delete, and computed `manageable` in `toAdminUserResp`.
+  6. Updated `web/src/components/admin/users/UserTable.vue` to hide destructive overflow actions when `!user.manageable`.
+  7. Added exhaustive partition & unit tests (`internal/org/authorization_test.go`), real-Postgres endpoint matrix tests (`internal/endpoint/admin_authz_postgres_test.go`), updated `error_reasons_test.go`/`handler_test.go`/`characterize_test.go`, and added a Vitest test asserting `manageable: false` hides overflow actions (`web/src/__tests__/tier-labels-and-confirms.spec.ts`).
+
+## 2026-12-27T13:00+09:00 — `B2`: Error Discipline, Session Touch Throttling & Worker Retry (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B2."* (`2026-12-27T12:58:45+09:00`).
+- **Action**:
+  1. Throttled `TouchSession` in `internal/auth/service_session.go` to `sessionTouchInterval = 1m` (`sess.LastSeenAt.IsZero() || now.Sub(sess.LastSeenAt) >= 1m`) and logged failures structurally via `slog.WarnContext` while keeping valid sessions fail-open.
+  2. Eliminated discarded errors in `internal/store/testdata_store.go`: propagated `MarkTestdataBatchRunning`, `failJobAndBatch`, `json.Marshal` (`progress`/`counts`), and `json.Unmarshal` (`GetJob`/`ListBatches`) errors instead of discarding them.
+  3. Added bounded exponential retry backoff (capped at `5s`) and structured `consecutive_errors` / `retry_backoff` logging in `internal/testgen/worker.go`, resetting consecutive failure count on success.
+  4. Added unit tests in `internal/auth/service_session_test.go` (throttle skip, touch after 1m, structured warning on failure) and `internal/testgen/worker_test.go` (error log with `consecutive_errors` and retry).
+
+## 2026-12-27T13:10+09:00 — `B3`: Fail-Closed `APP_ENV` and `SESSION_SECRET` Config (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B3"* (`2026-12-27T13:09:01+09:00`).
+- **Action**:
+  1. Removed defaults for `APP_ENV` and `SESSION_SECRET` in `internal/config/config.go` (`Load` reads them verbatim; `Validate` rejects empty values fail-fast).
+  2. Added `validateSessionSecret` enforcing `>= 32` chars in all environments, length-only in `development`, and `>= 12` distinct characters plus placeholder marker rejection (`placeholder`, `changeme`, `change-me`, `example`, `replace`, `dev-only`, `dev-local`, `todo`, `secret-key`, `your-secret`) in `qa` and `production`.
+  3. Updated `Makefile` `env-init` to generate a random 256-bit `SESSION_SECRET` when the line is empty or contains `placeholder-secret`.
+  4. Updated `docs/en/operations/configuration.md` and `docs/jp/operations/configuration.md` for required `APP_ENV`/`SESSION_SECRET` semantics.
+  5. Added `TestConfig_ValidateSessionSecretPolicy` and empty-default check in `internal/config/config_test.go`.
+
+## 2026-12-27T13:14+09:00 — `B4`: Central Frontend 401 Hook, Request Timeout & Guarded JSON Parsing (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B4."* (`2026-12-27T13:13:00+09:00`).
+- **Action**:
+  1. Extended `web/src/api/client.ts` with `DEFAULT_REQUEST_TIMEOUT_MS = 20_000`, `ApiTimeoutError` (`name: 'TimeoutError'`, mapped to `errors.timeout` in `web/src/i18n/errors.ts`), `onUnauthorized` option + `bindDefaultUnauthorizedHandler`, `AbortController` timeout per request, and guarded `res.json()` throwing typed `ApiClientError(status, 'invalid_json', ...)`.
+  2. Opted out credential/bootstrap/logout endpoints (`getMeta`, `login`, `verifyEmailOTP`, `finishPasskeyLogin`, `getMe`, `logout`) from `onUnauthorized`.
+  3. Wired `bindDefaultUnauthorizedHandler` in `web/src/main.ts` to call `auth.clearSession()` and redirect via `loginRedirectLocation(current)` (`P9` helper) when not already on `/login` or `/login/2fa`.
+  4. Removed duplicated `err.status === 401` checks from `web/src/composables/useAccountSecurity.ts` (4) and `web/src/stores/auth.ts` (2 pre-auth handlers), keeping `clearSession` exported on the auth store.
+  5. Added `web/src/__tests__/api-client-session.spec.ts` (4 tests covering central 401, opt-outs, timeout → `errors.timeout`, and guarded `res.json()`).
+
+## 2026-12-27T13:15+09:00 — `B3.1`: Use Non-Placeholder `SESSION_SECRET` in Entrypoint Smoke Test (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"also fix this"* (`2026-12-27T13:13:51+09:00`).
+- **Action**:
+  1. Replaced `"smoke-test-local-ephemeral-secret-key-at-least-32-bytes"` (which contained the `B3`-rejected `"secret-key"` marker) with a 64-hex test secret generated at runtime via `crypto/rand` in `cmd/ringi/smoke_postgres_test.go`.
+
+## 2026-12-27T13:22+09:00 — `B5`: Enable `gosec` in `golangci-lint` and Triage All 22 Findings (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT B5."* (`2026-12-27T13:20:22+09:00`).
+- **Action**:
+  1. Enabled `gosec` in `.golangci.yml` with zero blanket excludes.
+  2. Fixed real hardening items: added `clampUint32` for `c.SignCount` in `internal/auth/passkey.go` (G115); added `math.MaxUint32` bounds check before `uint32(len(expected))` in `internal/auth/password.go` (G115); tightened `testdata` permissions to `0o750`/`0o600` in `internal/mail/renderer_test.go` (G301/G306).
+  3. Added concise, justified line-level `//nolint:gosec` annotations for the remaining verified false positives/test fixtures (`cmd/ringi/smoke_postgres_test.go`, `internal/auth/passkey_test.go`, `internal/config/config.go`, `internal/endpoint/auth_passkey_postgres_test.go`, `internal/endpoint/harness_postgres_test.go`, `internal/httpapi/characterize_webauthn_test.go`, `internal/httpapi/csrf.go`, `internal/mail/renderer_test.go`, `internal/org/service_test.go`, `internal/reason/reason.go`, `internal/store/store_departments.go`, `internal/store/store_otp.go`, `internal/testgen/engine.go`).
+
+## 2026-12-27T13:26+09:00 — `B8`: Remove Dead `RememberMe` & Extract Shared Admin List Composable (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"skip to B8, do B6/B7 after docs"* (`2026-12-27T13:25:43+09:00`).
+- **Action**:
+  1. Removed dead `SessionIssued.RememberMe` field and its unused assignments/discard across `internal/auth/{service_session,service_otp,service_passkey,service_otp_test}.go` and `internal/httpapi/csrf.go`.
+  2. Extracted shared `web/src/composables/useAdminList.ts` (`useAdminListState` + `useAdminErrorMessage`) and refactored `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` to reuse it (preserving identical return shapes and zero behavior change).
+  3. Removed now-unused `ApiClientError` imports from `useAdminRoles.ts` and `useAdminUsers.ts`.
+
+## 2026-12-27T13:30+09:00 — `D0`: Screen Design Docs Conventions, Template & Index (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D0"* (`2026-12-27T13:28:57+09:00`).
+- **Action**:
+  1. Added bilingual screen design docs index at `docs/{jp,en}/screens/README.md` cataloging all 12 screens + shared shells (`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `ACCT-01`, `ADM-DEP-01`..`03`, `ADM-USR-01`..`02`, `ADM-ROL-01`..`02`).
+  2. Added `docs/{jp,en}/screens/CONVENTIONS.md` defining JA-first parity, YAML front-matter schema, shared create/edit `mode` column, `scripts/check_screen_docs.py` contract (enforced from `D1`), and `make docs-screens` screenshot rules.
+  3. Added `docs/{jp,en}/screens/TEMPLATE.md` with the required YAML front matter and all 12 standard numbered sections.
+
+## 2026-12-27T13:32+09:00 — `D1`: `AUTH-01` Exemplar Screen Design Doc & `check_screen_docs.py` (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D1"* (`2026-12-27T13:30:41+09:00`).
+- **Action**:
+  1. Authored `docs/jp/screens/auth/AUTH-01-login.md` (Japanese source of truth) and mirrored `docs/en/screens/auth/AUTH-01-login.md` with identical front matter and heading structure.
+  2. Added stdlib-only `scripts/check_screen_docs.py` validating required front-matter keys, unique routes, component paths, router `meta.permissions`, OpenAPI `operationId`s, `web/src/` `data-testid`s, JA/EN `i18n_prefix`, backend `audit_events`, and JP/EN front-matter + heading parity.
+  3. Wired `python3 scripts/check_screen_docs.py .` into `Makefile` (`lint`) and `.github/workflows/ci.yml` (`lint` job), and updated `docs/{jp,en}/screens/README.md`.
+
+## 2026-12-27T13:37+09:00 — `D2`: Auth, Account & Shared Shell Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `AUTH-02`, `ACCT-01`, `SYS-01`, and `SYS-02` under `docs/{jp,en}/screens/` and updated both `README.md` indexes.
+
+## 2026-12-27T13:38+09:00 — `D3`: Department Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `ADM-DEP-01`, `ADM-DEP-02`, and `ADM-DEP-03` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes.
+
+## 2026-12-27T13:39+09:00 — `D4`: User Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `ADM-USR-01` and `ADM-USR-02` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes.
+
+## 2026-12-27T13:40+09:00 — `D5`: Role Admin Screen Design Docs (JA/EN) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added bilingual docs for `ADM-ROL-01` and `ADM-ROL-02` under `docs/{jp,en}/screens/admin/` and updated both `README.md` indexes (all 12/12 screens complete).
+
+## 2026-12-27T13:41+09:00 — `D6`: Playwright Screenshot Automation (`make docs-screens`) (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Added `web/scripts/capture-docs-screens.mjs` (fixed `1280×800`, QA `:8090` guard, default + validation-error states in `ja`/`en`) and wired `make docs-screens` in `Makefile`.
+
+## 2026-12-27T13:42+09:00 — `D7`: Retire Legacy Screen READMEs (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"Run all docs commit and push according"* (`2026-12-27T13:35:14+09:00`).
+- **Action**: Replaced legacy `docs/{jp,en}/screens/{user,admin}/README.md` with deprecation pointers to the per-screen design docs (`D0`–`D7` complete).
+
+## 2026-12-27T13:44+09:00 — `B6`: ESLint & Prettier Flat Config Tooling + CI (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"B6/B7 now"* (`2026-12-27T13:41:47+09:00`).
+- **Action**: Installed exact mature dev dependencies (`eslint@9.20.1`, `prettier@3.5.2`, `eslint-plugin-vue@9.32.0`, `typescript-eslint@8.25.0`, `eslint-config-prettier@10.0.1`, `globals@15.15.0`), added `web/eslint.config.js`, `web/.prettierrc.json`, `web/.prettierignore`, npm scripts (`lint`, `format`, `format:check`), and CI steps in `.github/workflows/ci.yml` (`frontend` job). No reformat applied in `B6`.
+
+## 2026-12-27T13:45+09:00 — `B7`: Prettier Write & ESLint Fixes (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"B6/B7 now"* (`2026-12-27T13:41:47+09:00`).
+- **Action**: Ran `npm run format` across `web/` and resolved the 2 ESLint errors (`no-empty-pattern` on Playwright fixture signature in `web/e2e/fixtures.ts`, redundant `false ? ... : ...` ternary in `web/src/__tests__/tokens-i18n.spec.ts`). Zero behavior change.
+
+## 2026-12-27T14:02+09:00 — `D6.1`: Capture and Embed JA/EN 1280×800 Screenshots (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"RUN ONLY: COMMIT D6.1"* (`2026-12-27T13:58:32+09:00`).
+- **Action**: Updated `web/scripts/capture-docs-screens.mjs` to explicitly toggle/verify `document.documentElement.lang` (`ja`/`en`) after login, wait for loading indicators and `networkidle`, and restore `admin@qa.local` locale to `ja`; ran `make docs-screens` against rebuilt & seeded QA (`:8090`) to capture 22 PNG screenshots (11 per locale, all `1280×800`, 39–135 KB, QA seed accounts only); embedded screenshots into all 12 JP/EN screen design docs under `docs/{jp,en}/screens/` (including `login-error.png` on `AUTH-01`); extended `scripts/check_screen_docs.py` to assert every referenced markdown image file exists on disk.

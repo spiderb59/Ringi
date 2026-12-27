@@ -1,12 +1,19 @@
 # データベーススキーマ — Ringi
 
-## マイグレーション `00001` 〜 `00002`
+## マイグレーション `00001` – `00003`
 
-- `00001_init_system_meta.sql`: `system_meta` システムメタデータテーブル。
+- `00001_init_system_meta.sql`: キーバリュー形式の `system_meta` テーブル（任意の `org.tier_labels` JSON 上書きも保持）。
 - `00002_qa_foundation.sql`:
-  - `audit_events`: 厳格な追記専用監査テーブル（`BEFORE UPDATE OR DELETE` トリガー `forbid_audit_events_mutation()` により更新・削除を禁止）。`ADR-015` に基づき、実行者・対象エンティティ等の参照列（`actor_id`, `on_behalf_of_id`, `department_id`, `request_id`, `entity_id`）を **外部キー制約なしの UUID スナップショット列** とすることで、バッチ削除時も監査履歴を破壊せずトリガー競合を起こさない。
-  - `jobs`: DB バックエンドの非同期ジョブテーブル（`testdata.generate` 等）。
-  - `testdata_batches` & `testdata_records`: ドメインテーブルを汚染しない独立テストデータ台帳。
+  - `audit_events`: 厳格な追記専用監査ログ（`BEFORE UPDATE OR DELETE` トリガー `forbid_audit_events_mutation()`）。**外部キーを持たない UUID スナップショット列**（`actor_id`, `on_behalf_of_id`, `department_id`, `request_id`, `entity_id`）を使用し、テストデータ削除と衝突しません（`ADR-015`）。
+  - `jobs`: DB バックエンドの非同期ジョブキュー（`testdata.generate`）。
+  - `testdata_batches` / `testdata_records`: 業務テーブルにテスト列を一切持たせない独立バッチ台帳。
+- `00003_auth_org_rbac.sql`:
+  - `departments`: 複数部署テーブル（循環 FK となる `primary_section_chief_id` / `primary_department_head_id` は `ALTER TABLE` で付与）。
+  - `users`: 大文字小文字非依存ユニークメール（`uq_users_email_lower`）、`argon2id` PHC パスワードハッシュ、`department_tier`（`employee` < `manager` < `department_head`）、同一部署内の任意 `reports_to_id`、`is_finance_approver`、`locale`（`ja`/`en`）。
+  - `roles`, `permissions`, `role_permissions`, `user_roles`: DB 管理 RBAC（`is_system` で組込ロールを保護）。
+  - `webauthn_credentials`: パスキー資格情報（`BIGINT sign_count`、`backup_eligible`、`backup_state`、所有者スコープ）。
+  - `auth_challenges`: ハッシュ化メール OTP（`otp_hash`）および WebAuthn セレモニーチャレンジ。
+  - `sessions`: SHA-256 `token_hash` ベースのセッション管理（`csrf_token`、`auth_method`、`revoked_at`）。
 
 ```mermaid
 erDiagram
@@ -17,37 +24,86 @@ erDiagram
     }
     JOBS ||--o{ TESTDATA_BATCHES : "executes"
     TESTDATA_BATCHES ||--o{ TESTDATA_RECORDS : "tracks generated entities"
-    JOBS {
+    DEPARTMENTS ||--o{ USERS : "contains"
+    USERS ||--o{ USER_ROLES : "assigned"
+    ROLES ||--o{ USER_ROLES : "granted to"
+    ROLES ||--o{ ROLE_PERMISSIONS : "includes"
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "belongs to"
+    USERS ||--o{ WEBAUTHN_CREDENTIALS : "registers"
+    USERS ||--o{ AUTH_CHALLENGES : "completes 2FA"
+    USERS ||--o{ SESSIONS : "holds"
+
+    DEPARTMENTS {
         uuid id PK
-        text type
-        jsonb payload
-        text status
-        jsonb progress
-        text error
-        uuid created_by
-        timestamptz started_at
-        timestamptz completed_at
-        timestamptz created_at
-        timestamptz updated_at
+        text code UK
+        text name_ja
+        text name_en
+        uuid primary_section_chief_id FK
+        uuid primary_department_head_id FK
+        boolean is_active
     }
-    TESTDATA_BATCHES {
+    USERS {
         uuid id PK
-        uuid job_id FK
-        text pattern
-        bigint seed
-        int requested_count
-        jsonb counts
-        text status
-        uuid created_by
-        timestamptz created_at
-        timestamptz completed_at
+        text email UK
+        text password_hash
+        text display_name_ja
+        text display_name_en
+        uuid department_id FK
+        text department_tier
+        uuid reports_to_id FK
+        boolean is_finance_approver
+        boolean is_active
+        text locale
     }
-    TESTDATA_RECORDS {
-        uuid batch_id FK
-        text pattern
-        text entity_type PK
-        uuid entity_id PK
-        timestamptz created_at
+    ROLES {
+        uuid id PK
+        text code UK
+        text name_ja
+        text name_en
+        boolean is_system
+    }
+    PERMISSIONS {
+        text code PK
+        text description_ja
+        text description_en
+    }
+    ROLE_PERMISSIONS {
+        uuid role_id FK
+        text permission_code FK
+    }
+    USER_ROLES {
+        uuid user_id FK
+        uuid role_id FK
+    }
+    WEBAUTHN_CREDENTIALS {
+        uuid id PK
+        uuid user_id FK
+        bytea credential_id UK
+        bytea public_key
+        bigint sign_count
+        boolean backup_eligible
+        boolean backup_state
+        text label
+        timestamptz last_used_at
+    }
+    AUTH_CHALLENGES {
+        uuid id PK
+        uuid user_id FK
+        text kind
+        bytea token_hash UK
+        bytea otp_hash
+        int attempts
+        timestamptz expires_at
+        timestamptz consumed_at
+    }
+    SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        bytea token_hash UK
+        text csrf_token
+        text auth_method
+        timestamptz expires_at
+        timestamptz revoked_at
     }
     AUDIT_EVENTS {
         bigserial id PK

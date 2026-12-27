@@ -29,6 +29,33 @@ func (q *Queries) CompleteTestdataBatch(ctx context.Context, arg CompleteTestdat
 	return err
 }
 
+const deleteCustomRolesByIDs = `-- name: DeleteCustomRolesByIDs :execrows
+DELETE FROM roles
+WHERE id = ANY($1::uuid[])
+  AND is_system = false
+`
+
+func (q *Queries) DeleteCustomRolesByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCustomRolesByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteDepartmentsByIDs = `-- name: DeleteDepartmentsByIDs :execrows
+DELETE FROM departments
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteDepartmentsByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDepartmentsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTestdataBatchRow = `-- name: DeleteTestdataBatchRow :execrows
 DELETE FROM testdata_batches
 WHERE id = $1
@@ -36,6 +63,19 @@ WHERE id = $1
 
 func (q *Queries) DeleteTestdataBatchRow(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteTestdataBatchRow, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUsersByIDs = `-- name: DeleteUsersByIDs :execrows
+DELETE FROM users
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteUsersByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUsersByIDs, ids)
 	if err != nil {
 		return 0, err
 	}

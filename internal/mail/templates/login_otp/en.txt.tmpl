@@ -1,0 +1,7 @@
+{{define "content"}}Hello {{if .DisplayName}}{{.DisplayName}}{{else}}there{{end}},
+
+Use the 6-digit verification code below to finish signing in to {{.ProductName}}.
+
+Verification code: {{.Code}}
+
+Valid for {{.ValidMins}} minutes (until {{.ExpiresAt}}).{{end}}
