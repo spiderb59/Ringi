@@ -122,7 +122,6 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, in VerifyEmailOTPInput) (S
 		Token:      rawSessTok,
 		ExpiresAt:  sess.ExpiresAt,
 		IssuedAt:   now,
-		RememberMe: false,
 		AuthMethod: MethodEmailOTP,
 	}, nil
 }

@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  ApiClientError,
   getActiveApiClient,
   type AdminDepartmentDetail,
   type AdminUserDetail,
@@ -12,7 +11,7 @@ import {
 } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from './useToast'
-import { localizeApiError } from '../i18n/errors'
+import { useAdminErrorMessage, useAdminListState } from './useAdminList'
 
 export type UserSort = 'email' | '-email' | 'name' | '-name'
 
@@ -47,12 +46,10 @@ export function useAdminUsers() {
   const users = ref<AdminUserDetail[]>([])
   const departments = ref<AdminDepartmentDetail[]>([])
   const roles = ref<RoleDetail[]>([])
-  const total = ref(0)
-  const limit = ref(20)
-  const offset = ref(0)
-  const sort = ref<UserSort>('email')
-  const loading = ref(true)
-  const loadError = ref<string | null>(null)
+  const { total, limit, offset, sort, loading, loadError } = useAdminListState<UserSort>({
+    defaultSort: 'email',
+    isValidSort: isUserSort,
+  })
   const saving = ref(false)
   const formError = ref<string | null>(null)
   const busyUserId = ref<string | null>(null)
@@ -66,13 +63,7 @@ export function useAdminUsers() {
   const canManageUsers = computed(() => auth.user?.permissions.includes('users:manage') ?? false)
   const canManageRBAC = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
   const canManage2FA = computed(() => auth.user?.permissions.includes('users:manage_2fa') ?? false)
-
-  function errorMessage(err: unknown, fallbackKey: string): string {
-    if (err instanceof ApiClientError) {
-      return localizeApiError(err, t).banner
-    }
-    return t(fallbackKey)
-  }
+  const { errorMessage } = useAdminErrorMessage(t)
 
   async function loadOptions(): Promise<void> {
     const client = getActiveApiClient()

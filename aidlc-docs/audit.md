@@ -783,3 +783,10 @@
   1. Enabled `gosec` in `.golangci.yml` with zero blanket excludes.
   2. Fixed real hardening items: added `clampUint32` for `c.SignCount` in `internal/auth/passkey.go` (G115); added `math.MaxUint32` bounds check before `uint32(len(expected))` in `internal/auth/password.go` (G115); tightened `testdata` permissions to `0o750`/`0o600` in `internal/mail/renderer_test.go` (G301/G306).
   3. Added concise, justified line-level `//nolint:gosec` annotations for the remaining verified false positives/test fixtures (`cmd/ringi/smoke_postgres_test.go`, `internal/auth/passkey_test.go`, `internal/config/config.go`, `internal/endpoint/auth_passkey_postgres_test.go`, `internal/endpoint/harness_postgres_test.go`, `internal/httpapi/characterize_webauthn_test.go`, `internal/httpapi/csrf.go`, `internal/mail/renderer_test.go`, `internal/org/service_test.go`, `internal/reason/reason.go`, `internal/store/store_departments.go`, `internal/store/store_otp.go`, `internal/testgen/engine.go`).
+
+## 2026-12-27T13:26+09:00 — `B8`: Remove Dead `RememberMe` & Extract Shared Admin List Composable (`unit/2-auth-2fa-users-rbac`)
+- **User Approval**: *"skip to B8, do B6/B7 after docs"* (`2026-12-27T13:25:43+09:00`).
+- **Action**:
+  1. Removed dead `SessionIssued.RememberMe` field and its unused assignments/discard across `internal/auth/{service_session,service_otp,service_passkey,service_otp_test}.go` and `internal/httpapi/csrf.go`.
+  2. Extracted shared `web/src/composables/useAdminList.ts` (`useAdminListState` + `useAdminErrorMessage`) and refactored `useAdminDepartments.ts`, `useAdminRoles.ts`, and `useAdminUsers.ts` to reuse it (preserving identical return shapes and zero behavior change).
+  3. Removed now-unused `ApiClientError` imports from `useAdminRoles.ts` and `useAdminUsers.ts`.

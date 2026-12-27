@@ -99,7 +99,7 @@ func TestService_VerifyAndResendEmailOTP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyEmailOTP(rotated) error = %v", err)
 	}
-	if issued.Token == "" || issued.AuthMethod != auth.MethodEmailOTP || issued.RememberMe || !issued.ExpiresAt.Equal(now.Add(auth.DefaultSessionTTL)) {
+	if issued.Token == "" || issued.AuthMethod != auth.MethodEmailOTP || !issued.ExpiresAt.Equal(now.Add(auth.DefaultSessionTTL)) {
 		t.Fatalf("unexpected SessionIssued: %+v", issued)
 	}
 }

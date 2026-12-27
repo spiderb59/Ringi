@@ -144,7 +144,6 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, in FinishPasskeyLoginI
 		Token:      rawSessTok,
 		ExpiresAt:  sess.ExpiresAt,
 		IssuedAt:   now,
-		RememberMe: false,
 		AuthMethod: MethodPasskey,
 	}, nil
 }

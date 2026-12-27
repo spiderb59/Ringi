@@ -1,7 +1,6 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  ApiClientError,
   getActiveApiClient,
   type CreateRoleRequest,
   type PermissionItem,
@@ -9,7 +8,7 @@ import {
   type UpdateRoleRequest,
 } from '../api/client'
 import { useToast } from './useToast'
-import { localizeApiError } from '../i18n/errors'
+import { useAdminErrorMessage, useAdminListState } from './useAdminList'
 
 export type RoleSort = '' | 'code' | '-code' | 'name' | '-name'
 
@@ -36,23 +35,15 @@ export function useAdminRoles() {
 
   const roles = ref<RoleDetail[]>([])
   const permissions = ref<PermissionItem[]>([])
-  const total = ref(0)
-  const limit = ref(20)
-  const offset = ref(0)
-  const sort = ref<RoleSort>('')
-  const search = ref('')
-  const loading = ref(true)
-  const loadError = ref<string | null>(null)
+  const { total, limit, offset, sort, search, loading, loadError, applyQuery } =
+    useAdminListState<RoleSort>({
+      defaultSort: '',
+      isValidSort: isRoleSort,
+    })
   const formError = ref<string | null>(null)
   const saving = ref(false)
   const deletingId = ref<string | null>(null)
-
-  function errorMessage(err: unknown, fallbackKey: string): string {
-    if (err instanceof ApiClientError) {
-      return localizeApiError(err, t).banner
-    }
-    return t(fallbackKey)
-  }
+  const { errorMessage } = useAdminErrorMessage(t)
 
   async function fetchRoles(): Promise<void> {
     const res = await getActiveApiClient().listRoles({
@@ -68,12 +59,7 @@ export function useAdminRoles() {
   }
 
   async function loadPage(query?: Partial<RoleListQuery>): Promise<void> {
-    if (query) {
-      if (query.search !== undefined) search.value = query.search
-      if (query.sort !== undefined && isRoleSort(query.sort)) sort.value = query.sort
-      if (query.limit !== undefined && query.limit > 0) limit.value = query.limit
-      if (query.offset !== undefined && query.offset >= 0) offset.value = query.offset
-    }
+    applyQuery(query)
     loading.value = true
     loadError.value = null
     try {

@@ -11,7 +11,7 @@ import {
   type UserDirectoryItem,
 } from '../api/client'
 import { useToast } from './useToast'
-import { localizeApiError } from '../i18n/errors'
+import { useAdminErrorMessage, useAdminListState } from './useAdminList'
 
 export type DepartmentSort = 'code' | '-code' | 'name' | '-name'
 
@@ -39,26 +39,18 @@ export function useAdminDepartments() {
   const departments = ref<AdminDepartmentDetail[]>([])
   const directory = ref<UserDirectoryItem[]>([])
   const tierLabels = ref<TierLabelsResponse | null>(null)
-  const total = ref(0)
-  const limit = ref(20)
-  const offset = ref(0)
-  const sort = ref<DepartmentSort>('code')
-  const search = ref('')
-  const loading = ref(true)
-  const loadError = ref<string | null>(null)
+  const { total, limit, offset, sort, search, loading, loadError, applyQuery } =
+    useAdminListState<DepartmentSort>({
+      defaultSort: 'code',
+      isValidSort: isDepartmentSort,
+    })
   const formError = ref<string | null>(null)
   const saving = ref(false)
   const deletingId = ref<string | null>(null)
   const savingTierLabels = ref(false)
   const tierLabelsError = ref<string | null>(null)
   const tierLabelsNotice = ref<string | null>(null)
-
-  function errorMessage(err: unknown, fallbackKey: string): string {
-    if (err instanceof ApiClientError) {
-      return localizeApiError(err, t).banner
-    }
-    return t(fallbackKey)
-  }
+  const { errorMessage } = useAdminErrorMessage(t)
 
   async function fetchDepartments(): Promise<void> {
     const res = await getActiveApiClient().listAdminDepartments({
@@ -74,12 +66,7 @@ export function useAdminDepartments() {
   }
 
   async function loadPage(query?: Partial<DepartmentListQuery>): Promise<void> {
-    if (query) {
-      if (query.search !== undefined) search.value = query.search
-      if (query.sort && isDepartmentSort(query.sort)) sort.value = query.sort
-      if (query.limit !== undefined && query.limit > 0) limit.value = query.limit
-      if (query.offset !== undefined && query.offset >= 0) offset.value = query.offset
-    }
+    applyQuery(query)
     loading.value = true
     loadError.value = null
     try {

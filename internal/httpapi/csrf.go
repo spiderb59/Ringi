@@ -175,8 +175,6 @@ func writeCookie(c *echo.Context, env, name, value, path string, expiresAt, now 
 }
 
 func writeSessionCookie(c *echo.Context, env string, issued auth.SessionIssued) {
-	// issued.ExpiresAt and issued.RememberMe come from the domain service; transport owns HTTP cookie attributes.
-	_ = issued.RememberMe
 	writeCookie(c, env, SessionCookieName, string(issued.Token), sessionCookiePath, issued.ExpiresAt, issued.IssuedAt)
 }
 

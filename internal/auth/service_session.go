@@ -10,12 +10,11 @@ import (
 // sessionTouchInterval throttles best-effort last_seen_at updates to reduce write contention.
 const sessionTouchInterval = time.Minute
 
-// SessionIssued carries a newly issued session token, expiry, remember-me policy, and completed 2FA method.
+// SessionIssued carries a newly issued session token, expiry, and completed 2FA method.
 type SessionIssued struct {
 	Token      SessionToken
 	ExpiresAt  time.Time
 	IssuedAt   time.Time
-	RememberMe bool
 	AuthMethod Method
 }
 
