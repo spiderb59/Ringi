@@ -22,6 +22,11 @@ import RoleEditView from '../views/admin/RoleEditView.vue'
 import RequestTypesView from '../views/admin/RequestTypesView.vue'
 import RequestTypeEditView from '../views/admin/RequestTypeEditView.vue'
 import ChainBuilderView from '../views/admin/ChainBuilderView.vue'
+import PendingDashboardView from '../views/PendingDashboardView.vue'
+import RequestsListView from '../views/RequestsListView.vue'
+import RequestComposeView from '../views/RequestComposeView.vue'
+import RequestDetailView from '../views/RequestDetailView.vue'
+import RequestPrintView from '../views/RequestPrintView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 function hasAnyPermission(
@@ -52,6 +57,60 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         name: 'two-factor',
         component: TwoFactorView,
         meta: { layout: 'auth', titleKey: 'titles.twoFactor' },
+      },
+      {
+        path: '/pending',
+        name: 'pending-dashboard',
+        component: PendingDashboardView,
+        meta: { permissions: ['steps:act_assigned'], titleKey: 'titles.pending' },
+      },
+      {
+        path: '/requests',
+        name: 'requests-my',
+        component: RequestsListView,
+        props: { scope: 'my' },
+        meta: { permissions: ['requests:read_own'], titleKey: 'titles.myRequests' },
+      },
+      {
+        path: '/requests/watched',
+        name: 'requests-watched',
+        component: RequestsListView,
+        props: { scope: 'watched' },
+        meta: { titleKey: 'titles.watchedRequests' },
+      },
+      {
+        path: '/requests/department',
+        name: 'requests-department',
+        component: RequestsListView,
+        props: { scope: 'department' },
+        meta: {
+          permissions: ['requests:read_dept_subordinates'],
+          titleKey: 'titles.deptRequests',
+        },
+      },
+      {
+        path: '/requests/new',
+        name: 'requests-new',
+        component: RequestComposeView,
+        meta: { permissions: ['requests:create'], titleKey: 'titles.requestCompose' },
+      },
+      {
+        path: '/requests/:id/edit',
+        name: 'requests-edit',
+        component: RequestComposeView,
+        meta: { permissions: ['requests:create'], titleKey: 'titles.requestCompose' },
+      },
+      {
+        path: '/requests/:id/print',
+        name: 'requests-print',
+        component: RequestPrintView,
+        meta: { titleKey: 'titles.requestPrint' },
+      },
+      {
+        path: '/requests/:id',
+        name: 'requests-detail',
+        component: RequestDetailView,
+        meta: { titleKey: 'titles.requestDetail' },
       },
       {
         path: '/account/security',

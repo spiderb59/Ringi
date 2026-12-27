@@ -9,6 +9,7 @@ export type WorkflowStatus =
   | 'approved'
   | 'rejected'
   | 'withdrawn'
+  | 'pending'
   | 'waiting'
   | 'active'
   | 'cancelled'
@@ -26,6 +27,7 @@ const GLYPHS: Record<WorkflowStatus, string> = {
   approved: '✓',
   rejected: '✕',
   withdrawn: '⊘',
+  pending: '·',
   waiting: '·',
   active: '▶',
   cancelled: '—',

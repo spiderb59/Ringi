@@ -62,6 +62,41 @@ export type WorkflowStep = components['schemas']['WorkflowStep']
 export type WorkflowStepInput = components['schemas']['WorkflowStepInput']
 export type WorkflowStepListResponse = components['schemas']['WorkflowStepListResponse']
 export type ReplaceWorkflowStepsRequest = components['schemas']['ReplaceWorkflowStepsRequest']
+export type RequestTypeListResponse = components['schemas']['RequestTypeListResponse']
+export type PreviewChainResponse = components['schemas']['PreviewChainResponse']
+export type RequestStatus = components['schemas']['RequestStatus']
+export type StepInstance = components['schemas']['StepInstance']
+export type WatcherItem = components['schemas']['WatcherItem']
+export type WatcherListResponse = components['schemas']['WatcherListResponse']
+export type CommentItem = components['schemas']['CommentItem']
+export type CommentListResponse = components['schemas']['CommentListResponse']
+export type RequestSummary = components['schemas']['RequestSummary']
+export type PendingRequestItem = components['schemas']['PendingRequestItem']
+export type RequestDetail = components['schemas']['RequestDetail']
+export type RequestListResponse = components['schemas']['RequestListResponse']
+export type PendingRequestListResponse = components['schemas']['PendingRequestListResponse']
+
+export interface WorkflowListFilter {
+  status?: RequestStatus
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+export interface CreateDraftPayload {
+  request_type_id: string
+  title: string
+  amount_yen?: number | null
+  details?: string
+  field_values?: Record<string, unknown>
+}
+
+export interface UpdateDraftPayload {
+  title: string
+  amount_yen?: number | null
+  details?: string
+  field_values?: Record<string, unknown>
+}
 
 export interface ListAdminUsersFilter {
   department_id?: string
@@ -533,6 +568,164 @@ export function createApiClient(options: ApiClientOptions = {}) {
         'PUT',
         `/api/v1/admin/request-types/${encodeURIComponent(typeId)}/steps`,
         payload,
+      )
+    },
+    listRequestTypes(
+      filter: { search?: string; limit?: number; offset?: number } = {},
+    ): Promise<RequestTypeListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.search) qs.set('search', filter.search)
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<RequestTypeListResponse>('GET', `/api/v1/request-types${suffix}`)
+    },
+    previewRequestTypeChain(
+      typeId: string,
+      payload: { amount_yen?: number | null },
+    ): Promise<PreviewChainResponse> {
+      return requestJson<PreviewChainResponse>(
+        'POST',
+        `/api/v1/request-types/${encodeURIComponent(typeId)}/preview-chain`,
+        payload,
+      )
+    },
+    listPendingDashboard(
+      filter: { limit?: number; offset?: number } = {},
+    ): Promise<PendingRequestListResponse> {
+      const qs = new URLSearchParams()
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<PendingRequestListResponse>('GET', `/api/v1/dashboard/pending${suffix}`)
+    },
+    listMyRequests(filter: WorkflowListFilter = {}): Promise<RequestListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.status) qs.set('status', filter.status)
+      if (filter.search) qs.set('search', filter.search)
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<RequestListResponse>('GET', `/api/v1/requests${suffix}`)
+    },
+    listWatchedRequests(filter: WorkflowListFilter = {}): Promise<RequestListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.status) qs.set('status', filter.status)
+      if (filter.search) qs.set('search', filter.search)
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<RequestListResponse>('GET', `/api/v1/requests/watched${suffix}`)
+    },
+    listDepartmentRequests(filter: WorkflowListFilter = {}): Promise<RequestListResponse> {
+      const qs = new URLSearchParams()
+      if (filter.status) qs.set('status', filter.status)
+      if (filter.search) qs.set('search', filter.search)
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<RequestListResponse>('GET', `/api/v1/requests/department${suffix}`)
+    },
+    getRequestDetail(requestId: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>('GET', `/api/v1/requests/${encodeURIComponent(requestId)}`)
+    },
+    getRequestPrint(requestId: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'GET',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/print`,
+      )
+    },
+    createRequestDraft(payload: CreateDraftPayload): Promise<RequestDetail> {
+      return requestJson<RequestDetail>('POST', '/api/v1/requests', payload)
+    },
+    updateRequestDraft(requestId: string, payload: UpdateDraftPayload): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'PUT',
+        `/api/v1/requests/${encodeURIComponent(requestId)}`,
+        payload,
+      )
+    },
+    deleteRequestDraft(requestId: string): Promise<void> {
+      return requestJson<void>('DELETE', `/api/v1/requests/${encodeURIComponent(requestId)}`)
+    },
+    submitRequest(requestId: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/submit`,
+      )
+    },
+    resubmitRequest(requestId: string, payload: UpdateDraftPayload): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/resubmit`,
+        payload,
+      )
+    },
+    withdrawRequest(requestId: string, reason: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/withdraw`,
+        { reason },
+      )
+    },
+    approveRequestStep(requestId: string, stepId: string, comment = ''): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/steps/${encodeURIComponent(stepId)}/approve`,
+        { comment },
+      )
+    },
+    returnRequestStep(requestId: string, stepId: string, comment: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/steps/${encodeURIComponent(stepId)}/return`,
+        { comment },
+      )
+    },
+    rejectRequestStep(requestId: string, stepId: string, comment: string): Promise<RequestDetail> {
+      return requestJson<RequestDetail>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/steps/${encodeURIComponent(stepId)}/reject`,
+        { comment },
+      )
+    },
+    listRequestWatchers(requestId: string): Promise<WatcherListResponse> {
+      return requestJson<WatcherListResponse>(
+        'GET',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/watchers`,
+      )
+    },
+    addRequestWatcher(requestId: string, userId: string): Promise<WatcherListResponse> {
+      return requestJson<WatcherListResponse>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/watchers`,
+        { user_id: userId },
+      )
+    },
+    removeRequestWatcher(requestId: string, userId: string): Promise<void> {
+      return requestJson<void>(
+        'DELETE',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/watchers/${encodeURIComponent(userId)}`,
+      )
+    },
+    listRequestComments(
+      requestId: string,
+      filter: { limit?: number; offset?: number } = {},
+    ): Promise<CommentListResponse> {
+      const qs = new URLSearchParams()
+      if (typeof filter.limit === 'number') qs.set('limit', String(filter.limit))
+      if (typeof filter.offset === 'number') qs.set('offset', String(filter.offset))
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return requestJson<CommentListResponse>(
+        'GET',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/comments${suffix}`,
+      )
+    },
+    createRequestComment(requestId: string, body: string): Promise<CommentItem> {
+      return requestJson<CommentItem>(
+        'POST',
+        `/api/v1/requests/${encodeURIComponent(requestId)}/comments`,
+        { body },
       )
     },
   }

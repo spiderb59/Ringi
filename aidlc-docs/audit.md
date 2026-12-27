@@ -923,3 +923,7 @@
 ## 2026-12-27T23:18+09:00 — `U5-C2`: DecisionModal & Wait-Time/Glyph/10-Rune Vitest Specs (`unit/5-core-screens`)
 - **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
 - **Action**: Added `web/src/components/ui/DecisionModal.vue` enforcing trimmed UTF-8 rune count (`>= 10`) on return/reject/withdraw with optional approve comments, symmetric `decisionModal` JA/EN i18n keys, and TDD Vitest specs in `web/src/__tests__/{wait-time,decision-modal}.spec.ts`.
+
+## 2026-12-27T23:26+09:00 — `U5-C3`–`U5-C5`: Pending Dashboard, Scoped Lists, Compose/Preview, Detail Timeline & Print View (`unit/5-core-screens`)
+- **User Approval**: *"lets work on unit 5"* (`2026-12-27T23:13:52+09:00`).
+- **Action**: Extended `web/src/api/client.ts` with typed Unit 4 workflow endpoints; added `web/src/composables/useWorkflow.ts`; built `PendingDashboardView.vue` (oldest-waiting first + quick approve/return/reject modals), `RequestsListView.vue` (`my`/`watched`/`department` scopes with Rule #9 server pagination & uniform search bar), `RequestComposeView.vue` (draft/edit/resubmit with live amount-threshold chain preview), `RequestDetailView.vue` (multi-cycle timeline, withdrawal, watchers, comments), and `RequestPrintView.vue` (A4 `@media print` sheet + undecided `409` guard); wired routes in `web/src/router/index.ts`, permission-gated workflow nav in `AuthenticatedShell.vue`, symmetric JA/EN `workflow` keys, and `web/src/__tests__/print-guard.spec.ts`. `lint:tokens` 0 violations, `vue-tsc` clean, Prettier clean, Vitest `16/16` (`75/75`), `vite build` clean.

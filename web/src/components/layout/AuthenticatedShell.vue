@@ -39,6 +39,62 @@ const canManageUsers = computed(() => {
 })
 const canManageRoles = computed(() => auth.user?.permissions.includes('rbac:manage') ?? false)
 const canManageCatalog = computed(() => auth.user?.permissions.includes('catalog:manage') ?? false)
+const canActSteps = computed(() => auth.user?.permissions.includes('steps:act_assigned') ?? false)
+const canReadOwn = computed(() => auth.user?.permissions.includes('requests:read_own') ?? false)
+const canCreateReq = computed(() => auth.user?.permissions.includes('requests:create') ?? false)
+const canReadDept = computed(
+  () => auth.user?.permissions.includes('requests:read_dept_subordinates') ?? false,
+)
+
+const workflowItems = computed<SidebarNavItem[]>(() => {
+  const items: SidebarNavItem[] = []
+  if (canActSteps.value) {
+    items.push({
+      id: 'pending-dashboard',
+      label: t('app.navPending'),
+      href: '/pending',
+      testId: 'nav-pending',
+      active: route.path.startsWith('/pending'),
+    })
+  }
+  if (canReadOwn.value) {
+    items.push({
+      id: 'requests-my',
+      label: t('app.navMyRequests'),
+      href: '/requests',
+      testId: 'nav-requests-my',
+      active: route.path === '/requests',
+    })
+  }
+  if (auth.user) {
+    items.push({
+      id: 'requests-watched',
+      label: t('app.navWatchedRequests'),
+      href: '/requests/watched',
+      testId: 'nav-requests-watched',
+      active: route.path.startsWith('/requests/watched'),
+    })
+  }
+  if (canReadDept.value) {
+    items.push({
+      id: 'requests-department',
+      label: t('app.navDeptRequests'),
+      href: '/requests/department',
+      testId: 'nav-requests-department',
+      active: route.path.startsWith('/requests/department'),
+    })
+  }
+  if (canCreateReq.value) {
+    items.push({
+      id: 'requests-new',
+      label: t('app.navNewRequest'),
+      href: '/requests/new',
+      testId: 'nav-requests-new',
+      active: route.path.startsWith('/requests/new'),
+    })
+  }
+  return items
+})
 
 const accountItems = computed<SidebarNavItem[]>(() => [
   {
@@ -194,6 +250,7 @@ onBeforeUnmount(() => {
 
     <div class="sidebar-slot" :class="{ 'sidebar-slot-open': menuOpen }">
       <AppSidebar
+        :workflow-items="workflowItems"
         :account-items="accountItems"
         :admin-items="adminItems"
         :user-email="auth.user?.email ?? ''"
