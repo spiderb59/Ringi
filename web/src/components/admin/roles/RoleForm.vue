@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PermissionItem, RoleDetail } from '../../../api/client'
 import type { RoleSavePayload } from '../../../composables/useAdminRoles'
+import { useLocalized } from '../../../composables/useLocalized'
 
 const props = defineProps<{
   editingRole: RoleDetail | null
@@ -16,7 +17,8 @@ const emit = defineEmits<{
   dirtyChange: [dirty: boolean]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 const permSearch = ref('')
 const fieldErrors = reactive<Record<string, string>>({})
 let initialSnapshot = ''
@@ -67,7 +69,7 @@ const groupedPermissions = computed<PermissionGroup[]>(() => {
   const q = permSearch.value.trim().toLowerCase()
   const map = new Map<string, PermissionItem[]>()
   for (const perm of props.permissions) {
-    const desc = (locale.value === 'ja' ? perm.description_ja : perm.description_en).toLowerCase()
+    const desc = pick(perm, 'description').toLowerCase()
     if (q && !perm.code.toLowerCase().includes(q) && !desc.includes(q)) continue
     const prefix = perm.code.split(':')[0] || 'other'
     const bucket = map.get(prefix)
@@ -247,9 +249,7 @@ function handleSubmit(): void {
                 :data-testid="`role-perm-${perm.code}`"
               />
               <span class="mono perm-code">{{ perm.code }}</span>
-              <span class="muted">
-                {{ locale === 'ja' ? perm.description_ja : perm.description_en }}
-              </span>
+              <span class="muted">{{ pick(perm, 'description') }}</span>
             </label>
           </div>
         </fieldset>
@@ -272,7 +272,7 @@ function handleSubmit(): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -283,8 +283,8 @@ function handleSubmit(): void {
 }
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: var(--size-sr-clip);
+  height: var(--size-sr-clip);
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
 }
@@ -308,7 +308,7 @@ function handleSubmit(): void {
 .field input,
 .perm-search input {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -322,7 +322,7 @@ function handleSubmit(): void {
 .matrix-section {
   display: grid;
   gap: var(--space-3);
-  border-top: 1px solid var(--card-border);
+  border-top: var(--card-border-line);
   padding-top: var(--space-4);
 }
 .matrix-header {
@@ -348,7 +348,7 @@ function handleSubmit(): void {
   gap: var(--space-3);
 }
 .group-box {
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--radius-md);
   padding: var(--space-3);
   margin: 0;
@@ -396,13 +396,13 @@ function handleSubmit(): void {
   gap: var(--space-2);
   padding-top: var(--space-4);
   background: var(--card-bg);
-  border-top: 1px solid var(--card-border);
+  border-top: var(--card-border-line);
 }
 .btn {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

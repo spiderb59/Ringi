@@ -31,6 +31,24 @@ function update<K extends keyof UserCredentialsValue>(
 ): void {
   emit('update:modelValue', { ...props.modelValue, [key]: value })
 }
+
+function onTextInput(
+  key: 'email' | 'password' | 'display_name_ja' | 'display_name_en',
+  event: Event,
+): void {
+  if (event.target instanceof HTMLInputElement) {
+    update(key, event.target.value)
+  }
+}
+
+function onLocaleChange(event: Event): void {
+  if (event.target instanceof HTMLSelectElement) {
+    const val = event.target.value
+    if (val === 'ja' || val === 'en') {
+      update('locale', val)
+    }
+  }
+}
 </script>
 
 <template>
@@ -46,7 +64,7 @@ function update<K extends keyof UserCredentialsValue>(
       :disabled="isEditing"
       :aria-invalid="Boolean(fieldErrors.email)"
       data-testid="user-input-email"
-      @input="update('email', ($event.target as HTMLInputElement).value)"
+      @input="onTextInput('email', $event)"
     />
     <span v-if="fieldErrors.email" class="field-error" role="alert">{{ fieldErrors.email }}</span>
   </label>
@@ -63,7 +81,7 @@ function update<K extends keyof UserCredentialsValue>(
         autocomplete="new-password"
         :aria-invalid="Boolean(fieldErrors.password)"
         data-testid="user-input-password"
-        @input="update('password', ($event.target as HTMLInputElement).value)"
+        @input="onTextInput('password', $event)"
       />
       <button
         type="button"
@@ -90,7 +108,7 @@ function update<K extends keyof UserCredentialsValue>(
       :disabled="!canManageUsers"
       :aria-invalid="Boolean(fieldErrors.display_name_ja)"
       data-testid="user-input-name-ja"
-      @input="update('display_name_ja', ($event.target as HTMLInputElement).value)"
+      @input="onTextInput('display_name_ja', $event)"
     />
     <span v-if="fieldErrors.display_name_ja" class="field-error" role="alert">
       {{ fieldErrors.display_name_ja }}
@@ -107,7 +125,7 @@ function update<K extends keyof UserCredentialsValue>(
       :disabled="!canManageUsers"
       :aria-invalid="Boolean(fieldErrors.display_name_en)"
       data-testid="user-input-name-en"
-      @input="update('display_name_en', ($event.target as HTMLInputElement).value)"
+      @input="onTextInput('display_name_en', $event)"
     />
     <span v-if="fieldErrors.display_name_en" class="field-error" role="alert">
       {{ fieldErrors.display_name_en }}
@@ -116,10 +134,7 @@ function update<K extends keyof UserCredentialsValue>(
 
   <label v-if="!isEditing" class="field">
     <span>{{ t('admin.users.localeLabel') }}</span>
-    <select
-      :value="modelValue.locale"
-      @change="update('locale', ($event.target as HTMLSelectElement).value as Locale)"
-    >
+    <select :value="modelValue.locale" @change="onLocaleChange">
       <option value="ja">JA</option>
       <option value="en">EN</option>
     </select>
@@ -136,7 +151,7 @@ function update<K extends keyof UserCredentialsValue>(
 .field select {
   width: 100%;
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -158,7 +173,7 @@ function update<K extends keyof UserCredentialsValue>(
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

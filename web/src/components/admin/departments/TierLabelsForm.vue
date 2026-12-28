@@ -171,7 +171,7 @@ function handleSubmit(): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -185,20 +185,20 @@ function handleSubmit(): void {
 .view-description,
 .helper-text {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 .notice-banner {
   background: var(--badge-bg);
   color: var(--badge-fg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--button-radius);
   padding: var(--space-3);
 }
 .error-banner {
   background: var(--badge-bg);
   color: var(--badge-alert-fg);
-  border: 1px solid var(--badge-alert-fg);
+  border: var(--border-width-thin) solid var(--badge-alert-fg);
   border-radius: var(--button-radius);
   padding: var(--space-3);
 }
@@ -206,7 +206,7 @@ function handleSubmit(): void {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--button-radius);
 }
 .tier-header {
@@ -235,7 +235,7 @@ function handleSubmit(): void {
 }
 .field input {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -249,7 +249,7 @@ function handleSubmit(): void {
 .btn {
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;

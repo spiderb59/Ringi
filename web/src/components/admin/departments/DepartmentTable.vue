@@ -32,8 +32,13 @@ function sortGlyph(column: 'code' | 'name'): string {
   return '⇅'
 }
 
+const DESCENDING_SORT: Record<'code' | 'name', DepartmentSort> = {
+  code: '-code',
+  name: '-name',
+}
+
 function toggleSort(column: 'code' | 'name'): void {
-  emit('sort', props.sort === column ? (`-${column}` as DepartmentSort) : column)
+  emit('sort', props.sort === column ? DESCENDING_SORT[column] : column)
 }
 </script>
 
@@ -91,7 +96,10 @@ function toggleSort(column: 'code' | 'name'): void {
             <td class="mono nowrap">{{ dept.department_heads?.length ?? 0 }}</td>
             <td class="nowrap">
               <span class="status-pill" :class="{ 'status-pill-inactive': !dept.is_active }">
-                {{ dept.is_active ? t('admin.active') : t('admin.inactive') }}
+                <span class="status-glyph" aria-hidden="true">{{
+                  dept.is_active ? '●' : '○'
+                }}</span>
+                <span>{{ dept.is_active ? t('admin.active') : t('admin.inactive') }}</span>
               </span>
             </td>
             <td class="row-actions">
@@ -123,7 +131,7 @@ function toggleSort(column: 'code' | 'name'): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   overflow: hidden;
 }
@@ -153,7 +161,7 @@ function toggleSort(column: 'code' | 'name'): void {
   z-index: 1;
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -161,7 +169,7 @@ function toggleSort(column: 'code' | 'name'): void {
 .data-table td {
   text-align: left;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: var(--card-border-line);
   vertical-align: middle;
 }
 .data-table tbody tr:last-child td {
@@ -193,7 +201,9 @@ function toggleSort(column: 'code' | 'name'): void {
   white-space: nowrap;
 }
 .status-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: var(--badge-padding-y) var(--badge-padding-x);
   border-radius: var(--badge-radius);
   background: var(--badge-bg);
@@ -201,13 +211,17 @@ function toggleSort(column: 'code' | 'name'): void {
   font-size: var(--font-size-xs);
   font-weight: 600;
 }
+.status-glyph {
+  font-family: var(--font-mono);
+  line-height: 1;
+}
 .status-pill-inactive {
   color: var(--badge-alert-fg);
 }
 .btn {
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;

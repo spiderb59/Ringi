@@ -45,10 +45,15 @@ onMounted(async () => {
       {{ isEdit ? t('admin.requestTypes.editHeading') : t('admin.requestTypes.createHeading') }}
     </h1>
 
-    <div v-if="isEdit && loading" class="state-box" aria-busy="true">
+    <div v-if="isEdit && loading" class="state-box" aria-busy="true" aria-live="polite">
       {{ t('admin.requestTypes.loading') }}
     </div>
-    <div v-else-if="isEdit && loadError" class="state-box" data-testid="request-type-not-found">
+    <div
+      v-else-if="isEdit && loadError"
+      class="state-box"
+      role="alert"
+      data-testid="request-type-not-found"
+    >
       <p>{{ loadError }}</p>
       <router-link to="/admin/request-types">{{ t('admin.requestTypes.backToList') }}</router-link>
     </div>
@@ -92,7 +97,7 @@ onMounted(async () => {
 }
 .state-box {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }

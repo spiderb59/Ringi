@@ -67,11 +67,13 @@ export function useAdminUsers() {
 
   async function loadOptions(): Promise<void> {
     const client = getActiveApiClient()
+    const emptyDepts: AdminDepartmentDetail[] = []
+    const emptyRoles: RoleDetail[] = []
     const [deptRes, roleRes] = await Promise.all([
       canManageUsers.value
         ? client.listAdminDepartments({ limit: OPTION_FETCH_LIMIT })
         : Promise.resolve({
-            departments: [] as AdminDepartmentDetail[],
+            departments: emptyDepts,
             total: 0,
             limit: OPTION_FETCH_LIMIT,
             offset: 0,
@@ -79,7 +81,7 @@ export function useAdminUsers() {
       canManageRBAC.value
         ? client.listRoles({ limit: OPTION_FETCH_LIMIT })
         : Promise.resolve({
-            roles: [] as RoleDetail[],
+            roles: emptyRoles,
             total: 0,
             limit: OPTION_FETCH_LIMIT,
             offset: 0,

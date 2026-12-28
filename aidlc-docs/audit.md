@@ -961,3 +961,43 @@
 ## 2026-12-28T08:46+09:00 — `U7-C2` & `U7-C4`–`U7-C8`: OpenAPI, Store, Handlers, `89/89` Suite, Admin UI, E2E & Docs (`unit/7-audit-and-ops-dashboard`)
 - **User Approval**: *"continue"* (`2026-12-28T08:42:08+09:00`).
 - **Action**: Added 6 `Audit`/`Ops` endpoints to `api/openapi.yaml` + regenerated `web/src/api/schema.d.ts`; added `internal/store/store_ops_audit.go`, `internal/httpapi/ops_audit_handlers.go`, and `internal/endpoint/ops_audit_postgres_test.go` (**`89/89` OpenAPI operations**, `-race`, `45.27s`); added `OpsDashboardView.vue`, `AuditExplorerView.vue`, `DesignDocsView.vue`, `admin-ops.spec.ts`, `admin-ops-audit.spec.ts`, JA/EN i18n keys, `docs/{en,jp}/database/schema.md`, `README.md`, `README.ja.md`, and `aidlc-docs/aidlc-state.md`.
+
+## 2026-12-28T09:23+09:00 — `U8-C1`: Strict 3-Layer CSS Token, `tabular-nums`, A4 Print & DRY Composable/Component Sweep (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue — start Unit 8 (`unit/8-design-and-i18n-polish`) and enforce a strict, Principal-level frontend engineering bar across every chunk (`U8-C1`–`U8-C5`)."* (`2026-12-28T08:59:13+09:00`).
+- **Skills Audit**: Verified all Unit 8 governing skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`, `vue-components`) present in `.agents/skills/` (no manufactured `chore(skills)` commit per Hard Rule #5). Branched `unit/8-design-and-i18n-polish` from merged `main` (`eeb35dc`, PR #9).
+- **Action**:
+  1. Upgraded `web/src/styles/tokens.css` across all 3 layers (preserving the 7 brand primitives mirrored in `internal/mail/palette.go`, adding WCAG 2.1 AA companion primitives `--primitive-moss-deep: #4a5a3a` and `--primitive-vermillion-deep: #9e2d0d` so every text/surface pair achieves `>= 5.42:1`, adding border/tracking/sizing/table/dialog/toast/print Layer 3 tokens, global `tabular-nums` on `table td`, `input[type='number']`, `.mono`, `[data-tabular]`, global `:focus-visible` outlines across `button`, `input`, `select`, `textarea`, `a`, and `@page { size: A4 portrait; margin: 12mm }`).
+  2. Extracted composables `useDelegations.ts`, `useAdminOps.ts`, `useAuditExplorer.ts`, and `useDesignDocs.ts` eliminating direct `getActiveApiClient()` calls from all 4 Unit 6/7 views (`vue-components` Rule 2).
+  3. Deduplicated `currencyYen` into `useFormatters.ts` (replacing 4 copy-pasted `formatYen` helpers) and replaced raw `locale ===` ternaries across views/components with `useLocalized().pick(...)` (ensuring empty English strings fall back to Japanese).
+  4. Decomposed oversized views into focused presentational child components (`ChainPreviewPanel.vue`, `RequestTimelinePanel.vue`, `RequestWatchersPanel.vue`, `RequestCommentsPanel.vue`, `SecurityProfileCard.vue`, `PasskeyManagerCard.vue`, `PasswordChangeCard.vue`) preserving every `data-testid`.
+  5. Fixed real defects discovered in audit: `@update:offset` → `@update:page` pagination bindings in `PendingDashboardView.vue`, `RequestsListView.vue`, and `AuditExplorerView.vue`; non-existent `--color-text-secondary` in `TierLabelsForm.vue`; direct prop mutation in `ChainStepList.vue`; mobile single-column responsive rules on 2-column form grids; `@media print` chrome hiding on `App.vue`, `AuthenticatedShell.vue`, `ToastRegion.vue`, and `NotificationDrawer.vue`; and removed avoidable `as` casts and raw CSS unit literals across SFCs.
+  6. Added unit tests in `admin-ops.spec.ts` (audit pagination `update:page`) and `locale-and-docs.spec.ts` (`useFormatters.currencyYen`).
+
+## 2026-12-28T09:28+09:00 — `U8-C2`: Complete JA/EN Copy, Uniform States & `{placeholder}` Parity Spec (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue — start Unit 8 (`unit/8-design-and-i18n-polish`) and enforce a strict, Principal-level frontend engineering bar across every chunk (`U8-C1`–`U8-C5`)."* (`2026-12-28T08:59:13+09:00`).
+- **Action**:
+  1. Audited all 620 leaf keys in `web/src/i18n/ja.json` and `web/src/i18n/en.json`: unified corporate Japanese department terminology (`部署` replacing 8 drifted `部門` occurrences across `fields`, `ops`, `titles`, and `errors.reason`), unified filter/retry action verbs (`絞り込む`, `再読み込み`), replaced ASCII `...` with typographic `…` (`admin.requestTypes.loading`, `savingButton`), and refined executive dashboard & modal titles (`Stale steps (≥ 72h)` / `滞留ステップ（72時間以上）`, `Departments missing leaders`, `Delete request type?` / `申請種別を削除しますか？`).
+  2. Standardized ARIA `aria-live="polite"` loading and `role="alert"` error states on `RequestTypeEditView.vue` and `ChainBuilderView.vue` to match all other admin edit views.
+  3. Added `web/src/__tests__/i18n-placeholder-parity.spec.ts` verifying 100% recursive key parity, non-empty leaves, zero ASCII `...`, exact `{placeholder}` interpolation variable sets, corporate Japanese terminology guard (`部署`), and static `t('...')` call-site resolution across every production `.vue` and `.ts` file.
+
+## 2026-12-28T13:40+09:00 — `U8-C3`: WCAG AA Contrast, Keyboard Focus Traps & Non-Colour Status Audit (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
+- **Action**:
+  1. Extracted shared `getFocusableElements` and `trapDialogTabKey` helpers in `web/src/composables/useFocusManagement.ts` and refactored `ConfirmDialog.vue` to reuse them.
+  2. Added `Tab`/`Shift+Tab` focus trapping, trigger focus restoration on close, and `aria-describedby` binding to `DecisionModal.vue`; added `Escape` dismiss and focus management/restoration with `onBeforeUnmount` cleanup to `NotificationDrawer.vue`.
+  3. Added non-colour glyphs (`aria-hidden="true"`) alongside text on every remaining status/alert indicator: `.status-pill` (`●`/`○`) in `DepartmentTable.vue`, `RequestTypeTable.vue`, and `UserTable.vue`; stale wait chip (`▲`) in `PendingDashboardView.vue`; alert metric cards (`▲`) in `OpsDashboardView.vue`; and accessible `:aria-label` on icon-only reorder buttons in `ChainStepList.vue` with symmetric `ja.json`/`en.json` keys.
+  4. Added `web/src/__tests__/a11y-status.spec.ts` proving non-colour glyph + text rendering across all 10 `StatusBadge` statuses, `ToastRegion`, and admin tables; automated WCAG 2.1 AA contrast (`>= 4.5:1`) across all 16 semantic foreground/background pairs in `tokens.css`; and keyboard focus trapping + focus restoration in `DecisionModal` and `NotificationDrawer`.
+
+## 2026-12-28T13:42+09:00 — `U8-C4`: Playwright Locale Persistence, Keyboard Focus & Responsive Viewport Spec (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
+- **Action**:
+  1. Added `web/e2e/i18n-a11y.spec.ts` (zero `waitForTimeout`, deterministic `getByTestId` / ARIA assertions) testing live `JA` ↔ `EN` toggle persistence across `page.reload()` + `<html lang>` sync, keyboard `Escape` modal dismiss + trigger focus restoration on `ConfirmDialog`, desktop (`1280×800`) persistent sidebar vs mobile (`375×812`) collapsible drawer (`nav-toggle` `aria-expanded` + `Escape` focus return), and zero horizontal page overflow on mobile.
+  2. Updated `web/e2e/smoke.spec.ts` QA banner colour assertion from `#D9481C` (`4.29:1`) to WCAG AA deep vermillion `#9E2D0D` (`rgb(158, 45, 13)`, `7.41:1`).
+  3. Rebuilt `ringi-qa` (`make qa-up && make qa-seed`) and verified the full Playwright E2E suite (`make test-e2e`: `18 passed (14.0s)`).
+
+## 2026-12-28T13:42+09:00 — `U8-C5`: Bilingual Screen Conventions, READMEs & Unit 8 Close-Out (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
+- **Action**:
+  1. Documented the locked Unit 8 design-token, i18n parity, WCAG 2.1 AA contrast, non-colour status glyph, and modal focus-management standards in both `docs/jp/screens/CONVENTIONS.md` and `docs/en/screens/CONVENTIONS.md` with identical structure and file parity.
+  2. Updated `README.md` and `README.ja.md` roadmap (`U8` marked complete) and Status sections to reflect Unit 7 merged (`eeb35dc`, PR #9) and Unit 8 complete on `unit/8-design-and-i18n-polish`.
+  3. Finalized `aidlc-docs/aidlc-state.md` and `aidlc-docs/audit.md` for Unit 8 close-out; verified `python3 scripts/check_screen_docs.py .` (`20/20`), `docs/en` ↔ `docs/jp` file parity, `make lint` (`0 issues.`), and full frontend gates before pushing `unit/8-design-and-i18n-polish`.

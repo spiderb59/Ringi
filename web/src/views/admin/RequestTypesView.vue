@@ -277,7 +277,7 @@ onMounted(() => {
 }
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--space-4);
 }
@@ -288,7 +288,7 @@ onMounted(() => {
   align-items: end;
 }
 .search-field {
-  flex: 1 1 16rem;
+  flex: 1 1 var(--size-search-wide);
   display: grid;
   gap: var(--space-1);
   font-size: var(--font-size-xs);
@@ -296,7 +296,7 @@ onMounted(() => {
 }
 .search-field input {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -316,7 +316,7 @@ onMounted(() => {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

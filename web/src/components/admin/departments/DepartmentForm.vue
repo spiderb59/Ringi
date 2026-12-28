@@ -3,6 +3,7 @@ import { reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AdminDepartmentDetail, DepartmentTier, UserDirectoryItem } from '../../../api/client'
 import type { DepartmentSavePayload } from '../../../composables/useAdminDepartments'
+import { useLocalized } from '../../../composables/useLocalized'
 
 const props = defineProps<{
   editingDepartment: AdminDepartmentDetail | null
@@ -16,7 +17,8 @@ const emit = defineEmits<{
   dirtyChange: [dirty: boolean]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 const fieldErrors = reactive<Record<string, string>>({})
 let initialSnapshot = ''
 
@@ -62,7 +64,7 @@ function candidatesFor(deptId: string, tier: DepartmentTier): UserDirectoryItem[
 }
 
 function userDisplayName(u: UserDirectoryItem): string {
-  return locale.value === 'ja' ? u.display_name_ja : u.display_name_en
+  return pick(u, 'display_name')
 }
 
 function validate(): boolean {
@@ -209,7 +211,7 @@ function handleSubmit(): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -232,7 +234,7 @@ function handleSubmit(): void {
 .field select {
   width: 100%;
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -257,13 +259,13 @@ function handleSubmit(): void {
   gap: var(--space-2);
   padding-top: var(--space-3);
   background: var(--card-bg);
-  border-top: 1px solid var(--card-border);
+  border-top: var(--card-border-line);
 }
 .btn {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

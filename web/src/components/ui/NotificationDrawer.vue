@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NotificationItem } from '../../api/client'
 import { useFormatters } from '../../composables/useFormatters'
+import { useLocalized } from '../../composables/useLocalized'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   items: readonly NotificationItem[]
   unreadCount: number
@@ -16,8 +18,41 @@ const emit = defineEmits<{
   markAllRead: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const fmt = useFormatters()
+const { pick } = useLocalized()
+const closeBtnRef = ref<HTMLButtonElement | null>(null)
+let previouslyFocused: HTMLElement | null = null
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && props.open) {
+    event.preventDefault()
+    emit('close')
+  }
+}
+
+watch(
+  () => props.open,
+  async (isOpen) => {
+    if (isOpen) {
+      previouslyFocused =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      document.addEventListener('keydown', onKeydown)
+      await nextTick()
+      closeBtnRef.value?.focus()
+    } else {
+      document.removeEventListener('keydown', onKeydown)
+      await nextTick()
+      previouslyFocused?.focus()
+      previouslyFocused = null
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
@@ -31,7 +66,7 @@ const fmt = useFormatters()
     <header class="drawer-header">
       <div class="drawer-title-row">
         <h2 class="drawer-title">{{ t('notifications.title') }}</h2>
-        <span class="unread-badge" data-testid="notification-unread-badge">
+        <span class="unread-badge mono" data-testid="notification-unread-badge">
           {{ unreadCount }}
         </span>
       </div>
@@ -46,6 +81,7 @@ const fmt = useFormatters()
           {{ t('notifications.markAllRead') }}
         </button>
         <button
+          ref="closeBtnRef"
           type="button"
           class="btn-link"
           data-testid="notification-close-btn"
@@ -56,7 +92,7 @@ const fmt = useFormatters()
       </div>
     </header>
 
-    <div v-if="loading" class="drawer-empty">{{ t('workflow.loading') }}</div>
+    <div v-if="loading" class="drawer-empty" aria-live="polite">{{ t('workflow.loading') }}</div>
     <div v-else-if="items.length === 0" class="drawer-empty" data-testid="notification-empty">
       {{ t('notifications.empty') }}
     </div>
@@ -69,7 +105,7 @@ const fmt = useFormatters()
         :data-testid="`notification-item-${item.id}`"
       >
         <div class="notif-head">
-          <strong>{{ locale === 'en' ? item.title_en : item.title_ja }}</strong>
+          <strong>{{ pick(item, 'title') }}</strong>
           <button
             v-if="!item.read_at"
             type="button"
@@ -80,7 +116,7 @@ const fmt = useFormatters()
             {{ t('notifications.markRead') }}
           </button>
         </div>
-        <p class="notif-body">{{ locale === 'en' ? item.body_en : item.body_ja }}</p>
+        <p class="notif-body">{{ pick(item, 'body') }}</p>
         <span class="notif-time">{{ fmt.dateTime(item.created_at) }}</span>
       </li>
     </ul>
@@ -97,7 +133,7 @@ const fmt = useFormatters()
   max-width: var(--size-auth-card);
   z-index: var(--z-modal);
   background: var(--card-bg);
-  border-left: 1px solid var(--card-border);
+  border-left: var(--card-border-line);
   box-shadow: var(--shadow-elevated);
   display: flex;
   flex-direction: column;
@@ -111,7 +147,7 @@ const fmt = useFormatters()
   align-items: center;
   gap: var(--space-2);
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
 }
 
 .drawer-title-row {
@@ -140,6 +176,10 @@ const fmt = useFormatters()
   font-weight: 700;
 }
 
+.mono {
+  font-family: var(--font-mono);
+}
+
 .drawer-actions {
   display: flex;
   gap: var(--space-3);
@@ -153,6 +193,10 @@ const fmt = useFormatters()
   font-size: var(--font-size-xs);
   font-weight: 600;
   cursor: pointer;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
 }
 
 .drawer-empty {
@@ -173,13 +217,13 @@ const fmt = useFormatters()
 
 .notif-item {
   padding: var(--space-3);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
 }
 
 .notif-unread {
-  border-left: 3px solid var(--color-status-alert);
+  border-left: var(--border-width-accent) solid var(--color-status-alert);
   background: var(--color-bg-canvas);
 }
 
@@ -201,5 +245,11 @@ const fmt = useFormatters()
   font-size: var(--font-size-xs);
   font-family: var(--font-mono);
   color: var(--color-text-muted);
+}
+
+@media print {
+  .notif-drawer {
+    display: none;
+  }
 }
 </style>

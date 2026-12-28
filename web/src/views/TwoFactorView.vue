@@ -299,7 +299,7 @@ async function handleBackToLogin(): Promise<void> {
   max-width: var(--size-auth-card);
   margin: 0 auto var(--space-6);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -332,7 +332,7 @@ async function handleBackToLogin(): Promise<void> {
   font-weight: 500;
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;
@@ -357,7 +357,7 @@ async function handleBackToLogin(): Promise<void> {
 .alert-error {
   margin: 0 0 var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-alert);
+  border: var(--border-width-thin) solid var(--color-border-alert);
   border-radius: var(--radius-sm);
   background: var(--color-bg-subtle);
   color: var(--color-status-alert);
@@ -368,7 +368,7 @@ async function handleBackToLogin(): Promise<void> {
 .alert-notice {
   margin: 0 0 var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   border-radius: var(--radius-sm);
   background: var(--badge-bg);
   color: var(--badge-fg);
@@ -403,7 +403,7 @@ async function handleBackToLogin(): Promise<void> {
   font-family: var(--font-ui);
   font-size: var(--font-size-base);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -412,7 +412,7 @@ async function handleBackToLogin(): Promise<void> {
 .otp-input {
   font-family: var(--font-mono);
   font-size: var(--font-size-lg);
-  letter-spacing: 0.25em;
+  letter-spacing: var(--tracking-otp);
 }
 
 .form-actions {
@@ -429,7 +429,7 @@ async function handleBackToLogin(): Promise<void> {
   font-weight: 600;
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
-  border: 1px solid var(--button-primary-bg);
+  border: var(--border-width-thin) solid var(--button-primary-bg);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);
   cursor: pointer;
@@ -442,7 +442,7 @@ async function handleBackToLogin(): Promise<void> {
   font-weight: 500;
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);
   cursor: pointer;
@@ -458,7 +458,7 @@ async function handleBackToLogin(): Promise<void> {
 .footer-actions {
   margin-top: var(--space-6);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-default);
+  border-top: var(--table-border-line);
 }
 
 .link-btn {

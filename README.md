@@ -86,13 +86,13 @@ make test-e2e
 - [x] **U5** — Main screens: pending-approvals dashboard, scoped request lists (My / Shared CC / Department), compose form with live chain preview, multi-cycle timeline & comments, decided A4 print view, Playwright E2E, and `USR-WF-01`..`05` docs & screenshots.
 - [x] **U6** — Delegation （代理承認）, persistent notification drawer, and `testing/synctest`-verified 72h stale-step reminder worker (`83/83` OpenAPI operations).
 - [x] **U7** — Audit trail: composite indexes, read-only Audit Explorer, streaming UTF-8 BOM CSV export with formula-injection sanitization, Ops Command Dashboard, manual reminder sweep, and traversal-protected `/admin/docs` viewer (`89/89` OpenAPI operations).
-- [ ] **U8** — Design + i18n polish pass: design-token audit, UI/UX & accessibility review, full JA/EN coverage, empty / loading / error states, and waiting-time displays.
+- [x] **U8** — Design + i18n polish pass: strict 3-layer CSS tokens (`lint:tokens` = `0`, `tabular-nums`, A4 `@media print`), WCAG 2.1 AA contrast (`>= 4.5:1`), modal keyboard focus traps, non-colour status glyphs, full JA/EN copy & `{placeholder}` parity, and Playwright locale/a11y/responsive E2E (`18/18` passed).
 - [ ] **U9** — Hardening: `go-security` authorisation audit across all handlers, `testcontainers` PostgreSQL integration tests, and end-to-end persona verification against demo seed data.
 - [ ] **U10** — Docs + close-out: evolve planning README into product `README.md` + `README.ja.md`, screenshots, architecture & skill attribution, `CHANGELOG.md`, and final AIDLC audit.
 
 ## Status
 
-Status: Unit 7 (Audit Explorer, CSV Export, Ops Dashboard & `/admin/docs`) complete on `unit/7-audit-and-ops-dashboard` — ready for PR review/merge (Unit 6 merged in PR #8 at `8d35670`). Next: Unit 8 (Design System & JA/EN i18n Polish Pass).
+Status: Unit 8 (Design System, Accessibility & JA/EN i18n Polish Pass) complete on `unit/8-design-and-i18n-polish` — ready for PR review/merge (Unit 7 merged in PR #9 at `eeb35dc`). Next: Unit 9 (Hardening & Demo Seed).
 
 ## Author
 

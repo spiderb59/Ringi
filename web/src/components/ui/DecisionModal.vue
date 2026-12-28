@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { trapDialogTabKey } from '../../composables/useFocusManagement'
 import { countTrimmedRunes } from '../../utils/waitTime'
 
 export type DecisionAction = 'approve' | 'return' | 'reject' | 'withdraw'
@@ -26,8 +27,10 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const comment = ref('')
+const dialogRef = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const error = ref('')
+let previouslyFocused: HTMLElement | null = null
 
 const requiresReason = computed(() => props.action !== 'approve')
 const runeCount = computed(() => countTrimmedRunes(comment.value))
@@ -44,13 +47,22 @@ function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && !props.busy) {
     event.preventDefault()
     emit('cancel')
+    return
   }
+  trapDialogTabKey(dialogRef.value, event)
+}
+
+function restoreFocus(): void {
+  previouslyFocused?.focus()
+  previouslyFocused = null
 }
 
 watch(
   () => props.open,
   async (isOpen) => {
     if (isOpen) {
+      previouslyFocused =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
       comment.value = ''
       error.value = ''
       document.addEventListener('keydown', handleKeydown)
@@ -58,6 +70,8 @@ watch(
       textareaRef.value?.focus()
     } else {
       document.removeEventListener('keydown', handleKeydown)
+      await nextTick()
+      restoreFocus()
     }
   },
   { immediate: true },
@@ -86,14 +100,16 @@ function submit(): void {
     @click.self="!busy && emit('cancel')"
   >
     <div
+      ref="dialogRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="decision-modal-title"
+      aria-describedby="decision-modal-subtitle"
       class="modal-card"
       data-testid="decision-modal"
     >
       <h2 id="decision-modal-title" class="modal-title">{{ heading }}</h2>
-      <p class="modal-subtitle">{{ title }}</p>
+      <p id="decision-modal-subtitle" class="modal-subtitle">{{ title }}</p>
 
       <form @submit.prevent="submit">
         <div class="field-group">
@@ -170,7 +186,7 @@ function submit(): void {
   max-width: var(--size-auth-card);
   padding: var(--card-padding);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   box-shadow: var(--shadow-elevated);
 }
@@ -209,7 +225,7 @@ function submit(): void {
   width: 100%;
   padding: var(--input-padding-y) var(--input-padding-x);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   font-family: var(--font-ui);
   font-size: var(--font-size-sm);
@@ -247,7 +263,7 @@ function submit(): void {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);

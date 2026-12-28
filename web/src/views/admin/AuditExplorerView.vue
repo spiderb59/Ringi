@@ -1,71 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getActiveApiClient, type AuditEventItem } from '../../api/client'
 import PaginationBar from '../../components/ui/PaginationBar.vue'
+import { useAuditExplorer } from '../../composables/useAuditExplorer'
 import { useFormatters } from '../../composables/useFormatters'
-import { useToast } from '../../composables/useToast'
-import { localizeApiError } from '../../i18n/errors'
 
 const { t } = useI18n()
 const fmt = useFormatters()
-const toast = useToast()
-
-const loading = ref(false)
-const events = ref<AuditEventItem[]>([])
-const total = ref(0)
-const limit = ref(20)
-const offset = ref(0)
-const eventTypeFilter = ref('')
-
-async function reload(): Promise<void> {
-  loading.value = true
-  try {
-    const res = await getActiveApiClient().listAuditEvents({
-      event_type: eventTypeFilter.value.trim() || undefined,
-      limit: limit.value,
-      offset: offset.value,
-    })
-    events.value = res.events
-    total.value = res.total
-  } catch (err) {
-    toast.showError(localizeApiError(err, t).banner)
-  } finally {
-    loading.value = false
-  }
-}
-
-function applyFilter(): void {
-  offset.value = 0
-  void reload()
-}
-
-function clearFilter(): void {
-  eventTypeFilter.value = ''
-  offset.value = 0
-  void reload()
-}
+const audit = useAuditExplorer()
 
 function exportCsv(): void {
-  const qs = eventTypeFilter.value.trim()
-    ? `?event_type=${encodeURIComponent(eventTypeFilter.value.trim())}`
-    : ''
-  window.location.href = `/api/v1/admin/audit-events/export.csv${qs}`
-}
-
-function onOffset(next: number): void {
-  offset.value = next
-  void reload()
-}
-
-function onLimit(next: number): void {
-  limit.value = next
-  offset.value = 0
-  void reload()
+  window.location.href = audit.buildExportUrl()
 }
 
 onMounted(() => {
-  void reload()
+  void audit.reload()
 })
 </script>
 
@@ -86,11 +35,11 @@ onMounted(() => {
       </button>
     </header>
 
-    <form class="panel search-bar" @submit.prevent="applyFilter">
+    <form class="panel search-bar" @submit.prevent="audit.applyFilter">
       <label class="search-field">
         <span class="search-label">{{ t('audit.eventTypeLabel') }}</span>
         <input
-          v-model="eventTypeFilter"
+          v-model="audit.eventTypeFilter.value"
           type="search"
           class="input"
           :placeholder="t('audit.eventTypePlaceholder')"
@@ -99,14 +48,27 @@ onMounted(() => {
       </label>
       <div class="search-actions">
         <button type="submit" class="btn">{{ t('workflow.applyFilters') }}</button>
-        <button type="button" class="btn btn-ghost" @click="clearFilter">
+        <button type="button" class="btn btn-ghost" @click="audit.clearFilter">
           {{ t('common.clearFilters') }}
         </button>
       </div>
     </form>
 
-    <div class="panel table-panel" :aria-busy="loading">
-      <div v-if="events.length === 0" class="empty-state">{{ t('audit.empty') }}</div>
+    <div v-if="audit.loadError.value" class="panel error-panel" role="alert">
+      <p>{{ audit.loadError.value }}</p>
+      <button type="button" class="btn" @click="audit.reload">{{ t('admin.retry') }}</button>
+    </div>
+
+    <div class="panel table-panel" :aria-busy="audit.loading.value">
+      <div v-if="audit.loading.value && audit.events.value.length === 0" class="empty-state">
+        {{ t('workflow.loading') }}
+      </div>
+      <div v-else-if="audit.events.value.length === 0" class="empty-state">
+        <p>{{ t('audit.empty') }}</p>
+        <button v-if="audit.hasFilter.value" type="button" class="btn" @click="audit.clearFilter">
+          {{ t('common.clearFilters') }}
+        </button>
+      </div>
       <div v-else class="table-wrap">
         <table class="data-table">
           <thead>
@@ -119,7 +81,7 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="ev in events" :key="ev.public_id">
+            <tr v-for="ev in audit.events.value" :key="ev.public_id">
               <td class="mono">{{ fmt.dateTime(ev.occurred_at) }}</td>
               <td class="mono">{{ ev.event_type }}</td>
               <td>{{ ev.actor_kind }}</td>
@@ -130,12 +92,12 @@ onMounted(() => {
         </table>
       </div>
       <PaginationBar
-        v-if="total > 0"
-        :total="total"
-        :limit="limit"
-        :offset="offset"
-        @update:offset="onOffset"
-        @update:limit="onLimit"
+        v-if="audit.total.value > 0"
+        :total="audit.total.value"
+        :limit="audit.limit.value"
+        :offset="audit.offset.value"
+        @update:page="audit.setPage"
+        @update:limit="audit.setLimit"
       />
     </div>
   </section>
@@ -167,9 +129,20 @@ onMounted(() => {
 }
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
+}
+.error-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  border-color: var(--color-border-alert);
+  color: var(--color-status-alert);
+}
+.error-panel p {
+  margin: 0;
 }
 .search-bar {
   display: flex;
@@ -197,8 +170,10 @@ onMounted(() => {
   min-height: var(--size-control-min-h);
   padding: var(--input-padding-y) var(--input-padding-x);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
 }
 .table-panel {
@@ -217,14 +192,17 @@ onMounted(() => {
 .data-table td {
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
 }
 .data-table th {
   font-size: var(--font-size-xs);
   font-weight: 700;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  background: var(--color-bg-canvas);
+  background: var(--table-header-bg);
+  position: sticky;
+  top: 0;
 }
 .mono {
   font-family: var(--font-mono);
@@ -234,13 +212,22 @@ onMounted(() => {
   padding: var(--space-8);
   text-align: center;
   color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.empty-state p {
+  margin: 0;
 }
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
+  color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;

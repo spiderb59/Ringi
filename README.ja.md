@@ -86,13 +86,13 @@ make test-e2e
 - [x] **U5** — 主要画面：承認待ちダッシュボード、申請一覧（自分／参考共有／部署）、リアルタイム承認経路プレビュー付き申請作成フォーム、マルチサイクルタイムライン・コメント、決裁済み A4 印刷ビュー、Playwright E2E、`USR-WF-01`..`05` 設計書＆スクリーンショット。
 - [x] **U6** — 代理承認、通知ドロワー、`testing/synctest` 検証済み 72 時間滞留リマインダーワーカー（OpenAPI `83/83` 操作）。
 - [x] **U7** — 監査ログ：複合インデックス、読み取り専用監査エクスプローラー、数式インジェクション対策付き UTF-8 BOM CSV 出力、運用コマンドダッシュボード、手動リマインダー実行、トラバーサル防御付き `/admin/docs` ビューア（OpenAPI `89/89` 操作）。
-- [ ] **U8** — デザイン＋ i18n 仕上げパス：デザイントークン監査、UI/UX レビュー、日英完全対応、空／読込中／エラー状態、待機時間表示の統一。
+- [x] **U8** — デザイン＋ i18n 仕上げパス：3層 CSS トークン厳守（`lint:tokens` = `0`、`tabular-nums`、A4 `@media print`）、WCAG 2.1 AA コントラスト（`4.5:1` 以上）、モーダルフォーカストラップ、色非依存ステータスグリフ、日英コピー・`{placeholder}` 完全一致、Playwright ロケール／a11y／レスポンシブ E2E（`18/18` 合格）。
 - [ ] **U9** — ハードニング：`go-security` に基づく全ハンドラ認可監査、`testcontainers` による PostgreSQL 結合テスト、デモシードを用いた全ペルソナフローの E2E 検証。
 - [ ] **U10** — ドキュメント＋クローズアウト：計画版 README を製品版 `README.md` + `README.ja.md` へ進化（概要、課題、スクリーンショット、アーキテクチャ、適用した `go-agent-skills` の解説）、`CHANGELOG.md`、最終 AIDLC 監査。
 
 ## ステータス
 
-Status: Unit 7 (Audit Explorer, CSV Export, Ops Dashboard & `/admin/docs`) complete on `unit/7-audit-and-ops-dashboard` — ready for PR review/merge (Unit 6 merged in PR #8 at `8d35670`). Next: Unit 8.（Unit 7 監査ログ・運用ダッシュボード・設計書ビューア完了 — PR レビュー待ち。次フェーズ：Unit 8 デザイン・i18n 仕上げ）
+Status: Unit 8 (Design System, Accessibility & JA/EN i18n Polish Pass) complete on `unit/8-design-and-i18n-polish` — ready for PR review/merge (Unit 7 merged in PR #9 at `eeb35dc`). Next: Unit 9.（Unit 8 デザイン・アクセシビリティ・i18n 仕上げ完了 — PR レビュー待ち。次フェーズ：Unit 9 ハードニング＆デモシード）
 
 ## 著者について
 

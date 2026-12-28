@@ -2,12 +2,14 @@
 
 /* === LAYER 1: PRIMITIVES (Raw Design Values) === */
 :root {
-  /* Named Brand Palette (Prompt Section 2) */
+  /* Named Brand Palette (mirrored in internal/mail/palette.go) */
   --primitive-paper: #f6f2ea;
   --primitive-ink: #1c2321;
   --primitive-pine: #2f4a3c;
   --primitive-moss: #71835c;
+  --primitive-moss-deep: #4a5a3a;
   --primitive-vermillion: #d9481c;
+  --primitive-vermillion-deep: #9e2d0d;
   --primitive-sand: #e4dcc6;
   --primitive-white: #ffffff;
 
@@ -18,13 +20,17 @@
     sans-serif;
   --primitive-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Typography Scale */
+  /* Typography Scale & Tracking */
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.375rem;
   --font-size-2xl: 2rem;
+  --tracking-tight: 0.03em;
+  --tracking-caps: 0.04em;
+  --tracking-wide: 0.05em;
+  --tracking-otp: 0.25em;
 
   /* Spacing Scale (4px base) */
   --space-1: 0.25rem;
@@ -35,13 +41,25 @@
   --space-8: 2rem;
   --space-12: 3rem;
 
-  /* Layout & Radius */
+  /* Borders, Layout & Radius */
+  --border-width-thin: 1px;
+  --border-width-thick: 2px;
+  --border-width-accent: 3px;
+  --border-width-toast: 4px;
+  --size-sr-clip: 1px;
+  --offset-offscreen: -9999px;
+  --size-stamp-min: 10rem;
+  --size-menu-min: 11rem;
+  --size-metric-min: 12rem;
+  --size-search-min: 14rem;
+  --size-sidebar: 15.5rem;
+  --size-search-wide: 16rem;
+  --size-toast-max: 24rem;
+  --size-dialog-max: 28rem;
+  --size-auth-card: 32rem;
+  --size-form-max: 44rem;
   --size-container: 60rem;
   --size-content-max: 80rem;
-  --size-sidebar: 15.5rem;
-  --size-menu-min: 11rem;
-  --size-form-max: 44rem;
-  --size-auth-card: 32rem;
   --size-control-min-h: 2.75rem;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -51,7 +69,7 @@
   --z-toast: 80;
 }
 
-/* === LAYER 2: SEMANTIC TOKENS (Purpose Aliases) === */
+/* === LAYER 2: SEMANTIC TOKENS (Purpose Aliases — WCAG 2.1 AA >= 4.5:1) === */
 :root {
   --color-bg-canvas: var(--primitive-paper);
   --color-bg-surface: var(--primitive-white);
@@ -60,11 +78,11 @@
 
   --color-text-primary: var(--primitive-ink);
   --color-text-accent: var(--primitive-pine);
-  --color-text-muted: var(--primitive-moss);
+  --color-text-muted: var(--primitive-moss-deep);
   --color-text-on-accent: var(--primitive-white);
   --color-status-ok: var(--primitive-pine);
-  --color-status-alert: var(--primitive-vermillion);
-  --color-border-alert: var(--primitive-vermillion);
+  --color-status-alert: var(--primitive-vermillion-deep);
+  --color-border-alert: var(--primitive-vermillion-deep);
 
   --color-border-default: var(--primitive-sand);
   --color-focus-ring: var(--primitive-pine);
@@ -74,6 +92,7 @@
   --font-display: var(--primitive-font-display);
   --font-ui: var(--primitive-font-ui);
   --font-mono: var(--primitive-font-mono);
+  --font-numeric-tabular: tabular-nums;
 }
 
 /* === LAYER 3: COMPONENT TOKENS (Component-Scoped Bindings) === */
@@ -84,12 +103,14 @@
 
   --card-bg: var(--color-bg-surface);
   --card-border: var(--color-border-default);
+  --card-border-line: var(--border-width-thin) solid var(--card-border);
   --card-padding: var(--space-6);
   --card-radius: var(--radius-md);
 
   --button-bg: var(--color-bg-surface);
   --button-fg: var(--color-text-primary);
   --button-border: var(--color-border-default);
+  --button-border-line: var(--border-width-thin) solid var(--button-border);
   --button-hover-border: var(--color-text-accent);
   --button-primary-bg: var(--color-text-accent);
   --button-primary-fg: var(--color-text-on-accent);
@@ -111,9 +132,22 @@
 
   --input-bg: var(--color-bg-surface);
   --input-border: var(--color-border-default);
+  --input-border-line: var(--border-width-thin) solid var(--input-border);
   --input-padding-y: var(--space-2);
   --input-padding-x: var(--space-3);
   --input-radius: var(--radius-sm);
+
+  --table-header-bg: var(--color-bg-canvas);
+  --table-border-line: var(--border-width-thin) solid var(--color-border-default);
+  --modal-max-width: var(--size-auth-card);
+  --dialog-max-width: var(--size-dialog-max);
+  --toast-max-width: var(--size-toast-max);
+
+  --print-sheet-bg: var(--primitive-white);
+  --print-sheet-fg: var(--primitive-ink);
+  --print-rule-strong: var(--border-width-thick) solid var(--primitive-ink);
+  --print-rule-cell: var(--border-width-thin) solid var(--primitive-ink);
+  --print-stamp-min: var(--size-stamp-min);
 }
 
 *,
@@ -131,8 +165,30 @@ body {
   line-height: 1.5;
 }
 
+table td,
+input[type='number'],
+.mono,
+[data-tabular] {
+  font-variant-numeric: var(--font-numeric-tabular);
+}
+
 button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-thick);
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background-color: var(--print-sheet-bg);
+    color: var(--print-sheet-fg);
+  }
 }

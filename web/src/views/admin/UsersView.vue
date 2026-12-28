@@ -23,25 +23,26 @@ const admin = useAdminUsers()
 
 const pendingConfirm = ref<{ user: AdminUserDetail; kind: ConfirmKind } | null>(null)
 
+function parseDepartmentTier(raw: string): '' | DepartmentTier {
+  if (raw === 'employee' || raw === 'manager' || raw === 'department_head') return raw
+  return ''
+}
+
+function parseUserStatus(raw: string): '' | 'active' | 'inactive' {
+  if (raw === 'active' || raw === 'inactive') return raw
+  return ''
+}
+
 function readQueryState() {
   const q = route.query
   const rawLimit = Number.parseInt(String(q.limit ?? '20'), 10)
   const rawOffset = Number.parseInt(String(q.offset ?? '0'), 10)
-  const rawTier = String(q.department_tier ?? '')
-  const rawStatus = String(q.status ?? '')
   const sort: UserSort = isUserSort(q.sort) ? q.sort : 'email'
   return {
     search: typeof q.search === 'string' ? q.search : '',
     department_id: typeof q.department_id === 'string' ? q.department_id : '',
-    department_tier: (rawTier === 'employee' ||
-    rawTier === 'manager' ||
-    rawTier === 'department_head'
-      ? rawTier
-      : '') as '' | DepartmentTier,
-    status: (rawStatus === 'active' || rawStatus === 'inactive' ? rawStatus : '') as
-      | ''
-      | 'active'
-      | 'inactive',
+    department_tier: parseDepartmentTier(String(q.department_tier ?? '')),
+    status: parseUserStatus(String(q.status ?? '')),
     sort,
     limit: Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20,
     offset: Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0,
@@ -308,7 +309,7 @@ onMounted(() => {
 }
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -325,7 +326,7 @@ onMounted(() => {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

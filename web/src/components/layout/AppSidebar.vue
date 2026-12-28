@@ -132,7 +132,7 @@ const { t } = useI18n()
   width: var(--size-sidebar);
   min-height: 100%;
   background: var(--color-bg-surface);
-  border-right: 1px solid var(--color-border-default);
+  border-right: var(--table-border-line);
   padding: var(--space-6) var(--space-4);
   gap: var(--space-6);
 }
@@ -142,7 +142,7 @@ const { t } = useI18n()
   flex-direction: column;
   gap: var(--space-1);
   padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
 }
 
 .brand-title {
@@ -175,7 +175,7 @@ const { t } = useI18n()
   padding: 0 var(--space-2);
   font-size: var(--font-size-xs);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -201,8 +201,8 @@ const { t } = useI18n()
 }
 
 .nav-link:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--border-width-thick);
 }
 
 .sidebar-footer {
@@ -210,7 +210,7 @@ const { t } = useI18n()
   flex-direction: column;
   gap: var(--space-3);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-default);
+  border-top: var(--table-border-line);
 }
 
 .user-email {
@@ -231,7 +231,7 @@ const { t } = useI18n()
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
   background: var(--button-bg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   color: var(--button-fg);
   font-family: var(--font-ui);

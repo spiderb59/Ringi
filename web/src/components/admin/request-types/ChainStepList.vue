@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { UserDirectoryItem, WorkflowTargetKind, WorkflowTargetRole } from '../../../api/client'
+import { useLocalized } from '../../../composables/useLocalized'
 
 export interface EditableChainStep {
   localId: string
@@ -20,15 +21,51 @@ defineProps<{
 
 const emit = defineEmits<{
   add: []
+  updateStep: [index: number, patch: Partial<EditableChainStep>]
   remove: [index: number]
   move: [index: number, delta: -1 | 1]
   save: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 
-function userLabel(u: UserDirectoryItem): string {
-  return locale.value === 'en' ? u.display_name_en : u.display_name_ja
+function onTextInput(
+  index: number,
+  key: 'name_ja' | 'name_en' | 'min_amount_yen',
+  event: Event,
+): void {
+  if (event.target instanceof HTMLInputElement) {
+    emit('updateStep', index, { [key]: event.target.value })
+  }
+}
+
+function onKindChange(index: number, event: Event): void {
+  if (event.target instanceof HTMLSelectElement) {
+    const val = event.target.value
+    if (val === 'role' || val === 'user') {
+      emit('updateStep', index, { target_kind: val })
+    }
+  }
+}
+
+function onRoleChange(index: number, event: Event): void {
+  if (event.target instanceof HTMLSelectElement) {
+    const val = event.target.value
+    if (
+      val === 'applicant_section_chief' ||
+      val === 'applicant_department_head' ||
+      val === 'finance_approver'
+    ) {
+      emit('updateStep', index, { target_role: val })
+    }
+  }
+}
+
+function onUserChange(index: number, event: Event): void {
+  if (event.target instanceof HTMLSelectElement) {
+    emit('updateStep', index, { target_user_id: event.target.value })
+  }
 }
 </script>
 
@@ -52,19 +89,21 @@ function userLabel(u: UserDirectoryItem): string {
               type="button"
               class="btn-sm"
               :disabled="idx === 0"
+              :aria-label="t('admin.requestTypes.moveStepUp', { position: idx + 1 })"
               :data-testid="`chain-step-up-${idx}`"
               @click="emit('move', idx, -1)"
             >
-              ↑
+              <span aria-hidden="true">↑</span>
             </button>
             <button
               type="button"
               class="btn-sm"
               :disabled="idx === steps.length - 1"
+              :aria-label="t('admin.requestTypes.moveStepDown', { position: idx + 1 })"
               :data-testid="`chain-step-down-${idx}`"
               @click="emit('move', idx, 1)"
             >
-              ↓
+              <span aria-hidden="true">↓</span>
             </button>
             <button
               type="button"
@@ -82,28 +121,31 @@ function userLabel(u: UserDirectoryItem): string {
             <label :for="`step-name-ja-${idx}`">{{ t('admin.requestTypes.stepNameJa') }}</label>
             <input
               :id="`step-name-ja-${idx}`"
-              v-model="step.name_ja"
+              :value="step.name_ja"
               type="text"
               required
               :data-testid="`chain-step-name-ja-${idx}`"
+              @input="onTextInput(idx, 'name_ja', $event)"
             />
           </div>
           <div class="field">
             <label :for="`step-name-en-${idx}`">{{ t('admin.requestTypes.stepNameEn') }}</label>
             <input
               :id="`step-name-en-${idx}`"
-              v-model="step.name_en"
+              :value="step.name_en"
               type="text"
               required
               :data-testid="`chain-step-name-en-${idx}`"
+              @input="onTextInput(idx, 'name_en', $event)"
             />
           </div>
           <div class="field">
             <label :for="`step-kind-${idx}`">{{ t('admin.requestTypes.targetKindLabel') }}</label>
             <select
               :id="`step-kind-${idx}`"
-              v-model="step.target_kind"
+              :value="step.target_kind"
               :data-testid="`chain-step-kind-${idx}`"
+              @change="onKindChange(idx, $event)"
             >
               <option value="role">{{ t('admin.requestTypes.targetKindRole') }}</option>
               <option value="user">{{ t('admin.requestTypes.targetKindUser') }}</option>
@@ -113,8 +155,9 @@ function userLabel(u: UserDirectoryItem): string {
             <label :for="`step-role-${idx}`">{{ t('admin.requestTypes.targetRoleLabel') }}</label>
             <select
               :id="`step-role-${idx}`"
-              v-model="step.target_role"
+              :value="step.target_role"
               :data-testid="`chain-step-role-${idx}`"
+              @change="onRoleChange(idx, $event)"
             >
               <option value="applicant_section_chief">
                 {{ t('admin.requestTypes.role.applicant_section_chief') }}
@@ -131,12 +174,13 @@ function userLabel(u: UserDirectoryItem): string {
             <label :for="`step-user-${idx}`">{{ t('admin.requestTypes.targetUserLabel') }}</label>
             <select
               :id="`step-user-${idx}`"
-              v-model="step.target_user_id"
+              :value="step.target_user_id"
               :data-testid="`chain-step-user-${idx}`"
+              @change="onUserChange(idx, $event)"
             >
               <option value="">{{ t('admin.requestTypes.selectUserPlaceholder') }}</option>
               <option v-for="u in directory" :key="u.id" :value="u.id">
-                {{ userLabel(u) }}
+                {{ pick(u, 'display_name') }}
               </option>
             </select>
           </div>
@@ -144,12 +188,13 @@ function userLabel(u: UserDirectoryItem): string {
             <label :for="`step-min-yen-${idx}`">{{ t('admin.requestTypes.minAmountLabel') }}</label>
             <input
               :id="`step-min-yen-${idx}`"
-              v-model="step.min_amount_yen"
+              :value="step.min_amount_yen"
               type="number"
               min="0"
               step="1"
               :placeholder="t('admin.requestTypes.minAmountPlaceholder')"
               :data-testid="`chain-step-min-yen-${idx}`"
+              @input="onTextInput(idx, 'min_amount_yen', $event)"
             />
           </div>
         </div>
@@ -177,7 +222,7 @@ function userLabel(u: UserDirectoryItem): string {
 .empty-state {
   padding: var(--space-6);
   text-align: center;
-  border: 1px dashed var(--card-border);
+  border: var(--border-width-thin) dashed var(--card-border);
   border-radius: var(--card-radius);
   color: var(--color-text-muted);
   background: var(--card-bg);
@@ -197,7 +242,7 @@ function userLabel(u: UserDirectoryItem): string {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   background: var(--card-bg);
 }
@@ -219,6 +264,12 @@ function userLabel(u: UserDirectoryItem): string {
   gap: var(--space-3);
 }
 
+@media (max-width: 56.25em) {
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -234,7 +285,7 @@ function userLabel(u: UserDirectoryItem): string {
 .field input,
 .field select {
   padding: var(--input-padding-y) var(--input-padding-x);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   background: var(--input-bg);
   color: var(--color-text-primary);
@@ -250,7 +301,7 @@ function userLabel(u: UserDirectoryItem): string {
 
 .btn-sm {
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
@@ -265,6 +316,7 @@ function userLabel(u: UserDirectoryItem): string {
 
 .btn-primary,
 .btn-secondary {
+  min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);
   font-size: var(--font-size-sm);
@@ -273,13 +325,13 @@ function userLabel(u: UserDirectoryItem): string {
 }
 
 .btn-primary {
-  border: 1px solid var(--button-primary-bg);
+  border: var(--border-width-thin) solid var(--button-primary-bg);
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
 }
 
 .btn-secondary {
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   background: var(--button-bg);
   color: var(--button-fg);
 }

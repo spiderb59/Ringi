@@ -32,18 +32,32 @@ const { t } = useI18n()
 const fieldErrors = reactive<Record<string, string>>({})
 let initialSnapshot = ''
 
-const form = reactive({
+interface UserFormState {
+  email: string
+  password: string
+  display_name_ja: string
+  display_name_en: string
+  department_id: string
+  department_tier: DepartmentTier
+  reports_to_id: string
+  is_finance_approver: boolean
+  is_active: boolean
+  locale: Locale
+  role_ids: string[]
+}
+
+const form = reactive<UserFormState>({
   email: '',
   password: '',
   display_name_ja: '',
   display_name_en: '',
   department_id: '',
-  department_tier: 'employee' as DepartmentTier,
+  department_tier: 'employee',
   reports_to_id: '',
   is_finance_approver: false,
   is_active: true,
-  locale: 'ja' as Locale,
-  role_ids: [] as string[],
+  locale: 'ja',
+  role_ids: [],
 })
 
 const credentialsModel = computed<UserCredentialsValue>({
@@ -233,7 +247,7 @@ function handleSubmit(): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -255,13 +269,13 @@ function handleSubmit(): void {
   gap: var(--space-2);
   padding: var(--space-3) 0 0;
   background: var(--card-bg);
-  border-top: 1px solid var(--card-border);
+  border-top: var(--card-border-line);
 }
 .btn {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

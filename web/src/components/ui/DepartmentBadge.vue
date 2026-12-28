@@ -14,7 +14,7 @@ defineProps<{
   align-items: center;
   padding: var(--badge-padding-y) var(--badge-padding-x);
   border-radius: var(--badge-radius);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   background: var(--color-bg-canvas);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);

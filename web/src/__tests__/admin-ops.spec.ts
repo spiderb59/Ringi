@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '../i18n'
 import { setActiveApiClient, type ApiClient } from '../api/client'
 import OpsDashboardView from '../views/admin/OpsDashboardView.vue'
+import AuditExplorerView from '../views/admin/AuditExplorerView.vue'
 import DesignDocsView from '../views/admin/DesignDocsView.vue'
 
 describe('Unit 7 admin ops & docs views', () => {
@@ -61,5 +62,39 @@ describe('Unit 7 admin ops & docs views', () => {
     await w.get('[data-testid="docs-lang-en"]').trigger('click')
     await flushPromises()
     expect(w.get('[data-testid="docs-content"]').text()).toContain('# English')
+  })
+
+  it('paginates audit explorer via PaginationBar update:page event', async () => {
+    const listAuditEvents = vi.fn().mockResolvedValue({
+      events: [
+        {
+          public_id: '00000000-0000-4000-8000-000000000099',
+          event_type: 'request.submitted',
+          actor_kind: 'user',
+          entity_type: 'request',
+          occurred_at: '2026-12-28T00:00:00Z',
+        },
+      ],
+      total: 45,
+      limit: 20,
+      offset: 0,
+    })
+    setActiveApiClient({ listAuditEvents } as unknown as ApiClient)
+
+    const w = mount(AuditExplorerView, { global: { plugins: [i18n] } })
+    await flushPromises()
+    expect(listAuditEvents).toHaveBeenLastCalledWith({
+      event_type: undefined,
+      limit: 20,
+      offset: 0,
+    })
+
+    await w.get('[data-testid="pagination-next"]').trigger('click')
+    await flushPromises()
+    expect(listAuditEvents).toHaveBeenLastCalledWith({
+      event_type: undefined,
+      limit: 20,
+      offset: 20,
+    })
   })
 })
