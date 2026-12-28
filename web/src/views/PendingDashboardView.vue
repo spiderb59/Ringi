@@ -145,7 +145,8 @@ onMounted(() => {
                   :class="{ 'wait-chip-stale': waitInfo(item).stale }"
                   :data-testid="`wait-time-${item.id}`"
                 >
-                  {{ waitInfo(item).label }}
+                  <span v-if="waitInfo(item).stale" class="stale-glyph" aria-hidden="true">▲</span>
+                  <span>{{ waitInfo(item).label }}</span>
                 </span>
               </td>
               <td><StatusBadge :status="item.status" /></td>
@@ -303,7 +304,9 @@ onMounted(() => {
 }
 
 .wait-chip {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: var(--badge-padding-y) var(--space-2);
   border-radius: var(--badge-radius);
   background: var(--badge-bg);
@@ -311,6 +314,10 @@ onMounted(() => {
   font-size: var(--font-size-xs);
   font-family: var(--font-mono);
   white-space: nowrap;
+}
+
+.stale-glyph {
+  line-height: 1;
 }
 
 .wait-chip-stale {

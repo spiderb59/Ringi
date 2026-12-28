@@ -384,6 +384,8 @@
       "minAmountPlaceholder": "空欄で常に適用",
       "addStep": "ステップを追加",
       "removeStep": "削除",
+      "moveStepUp": "ステップ {position} を上へ移動",
+      "moveStepDown": "ステップ {position} を下へ移動",
       "saveSteps": "承認経路を保存",
       "role": {
         "applicant_section_chief": "申請者の課長",

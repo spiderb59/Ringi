@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { trapDialogTabKey } from '../../composables/useFocusManagement'
 
 const props = withDefaults(
   defineProps<{
@@ -38,15 +39,6 @@ let previouslyFocused: HTMLElement | null = null
 const titleId = 'confirm-dialog-title'
 const descriptionId = 'confirm-dialog-description'
 
-function getFocusableElements(): HTMLElement[] {
-  if (!dialogRef.value) return []
-  return Array.from(
-    dialogRef.value.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  )
-}
-
 function handleKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   if (event.key === 'Escape') {
@@ -54,18 +46,7 @@ function handleKeydown(event: KeyboardEvent): void {
     if (!props.busy) emit('cancel')
     return
   }
-  if (event.key !== 'Tab') return
-  const focusable = getFocusableElements()
-  if (focusable.length === 0) return
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first.focus()
-  }
+  trapDialogTabKey(dialogRef.value, event)
 }
 
 function restoreFocus(): void {

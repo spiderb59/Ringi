@@ -96,7 +96,10 @@ function toggleSort(column: 'code' | 'name'): void {
             <td class="mono nowrap">{{ dept.department_heads?.length ?? 0 }}</td>
             <td class="nowrap">
               <span class="status-pill" :class="{ 'status-pill-inactive': !dept.is_active }">
-                {{ dept.is_active ? t('admin.active') : t('admin.inactive') }}
+                <span class="status-glyph" aria-hidden="true">{{
+                  dept.is_active ? '●' : '○'
+                }}</span>
+                <span>{{ dept.is_active ? t('admin.active') : t('admin.inactive') }}</span>
               </span>
             </td>
             <td class="row-actions">
@@ -198,13 +201,19 @@ function toggleSort(column: 'code' | 'name'): void {
   white-space: nowrap;
 }
 .status-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: var(--badge-padding-y) var(--badge-padding-x);
   border-radius: var(--badge-radius);
   background: var(--badge-bg);
   color: var(--badge-fg);
   font-size: var(--font-size-xs);
   font-weight: 600;
+}
+.status-glyph {
+  font-family: var(--font-mono);
+  line-height: 1;
 }
 .status-pill-inactive {
   color: var(--badge-alert-fg);

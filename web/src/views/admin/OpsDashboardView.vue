@@ -58,14 +58,27 @@ onMounted(() => {
         <strong class="metric-value mono">{{ ops.summary.value.in_review_requests }}</strong>
       </div>
       <div class="panel metric-card" :class="{ 'metric-alert': ops.summary.value.stale_steps > 0 }">
-        <span class="metric-label">{{ t('ops.staleSteps') }}</span>
+        <span class="metric-label">
+          <span v-if="ops.summary.value.stale_steps > 0" class="alert-glyph" aria-hidden="true"
+            >▲</span
+          >
+          {{ t('ops.staleSteps') }}
+        </span>
         <strong class="metric-value mono">{{ ops.summary.value.stale_steps }}</strong>
       </div>
       <div
         class="panel metric-card"
         :class="{ 'metric-alert': ops.summary.value.departments_missing_leaders > 0 }"
       >
-        <span class="metric-label">{{ t('ops.missingLeaders') }}</span>
+        <span class="metric-label">
+          <span
+            v-if="ops.summary.value.departments_missing_leaders > 0"
+            class="alert-glyph"
+            aria-hidden="true"
+            >▲</span
+          >
+          {{ t('ops.missingLeaders') }}
+        </span>
         <strong class="metric-value mono">{{
           ops.summary.value.departments_missing_leaders
         }}</strong>
@@ -142,9 +155,16 @@ onMounted(() => {
   border-color: var(--color-border-alert);
 }
 .metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   font-weight: 600;
+}
+.alert-glyph {
+  color: var(--color-status-alert);
+  line-height: 1;
 }
 .metric-value {
   font-size: var(--font-size-2xl);

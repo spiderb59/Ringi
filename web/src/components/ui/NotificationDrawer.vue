@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NotificationItem } from '../../api/client'
 import { useFormatters } from '../../composables/useFormatters'
 import { useLocalized } from '../../composables/useLocalized'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   items: readonly NotificationItem[]
   unreadCount: number
@@ -20,6 +21,38 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const fmt = useFormatters()
 const { pick } = useLocalized()
+const closeBtnRef = ref<HTMLButtonElement | null>(null)
+let previouslyFocused: HTMLElement | null = null
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && props.open) {
+    event.preventDefault()
+    emit('close')
+  }
+}
+
+watch(
+  () => props.open,
+  async (isOpen) => {
+    if (isOpen) {
+      previouslyFocused =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      document.addEventListener('keydown', onKeydown)
+      await nextTick()
+      closeBtnRef.value?.focus()
+    } else {
+      document.removeEventListener('keydown', onKeydown)
+      await nextTick()
+      previouslyFocused?.focus()
+      previouslyFocused = null
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
@@ -48,6 +81,7 @@ const { pick } = useLocalized()
           {{ t('notifications.markAllRead') }}
         </button>
         <button
+          ref="closeBtnRef"
           type="button"
           class="btn-link"
           data-testid="notification-close-btn"

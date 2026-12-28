@@ -89,19 +89,21 @@ function onUserChange(index: number, event: Event): void {
               type="button"
               class="btn-sm"
               :disabled="idx === 0"
+              :aria-label="t('admin.requestTypes.moveStepUp', { position: idx + 1 })"
               :data-testid="`chain-step-up-${idx}`"
               @click="emit('move', idx, -1)"
             >
-              ↑
+              <span aria-hidden="true">↑</span>
             </button>
             <button
               type="button"
               class="btn-sm"
               :disabled="idx === steps.length - 1"
+              :aria-label="t('admin.requestTypes.moveStepDown', { position: idx + 1 })"
               :data-testid="`chain-step-down-${idx}`"
               @click="emit('move', idx, 1)"
             >
-              ↓
+              <span aria-hidden="true">↓</span>
             </button>
             <button
               type="button"
