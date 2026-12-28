@@ -128,7 +128,7 @@ const typeDisplayName = computed(() => {
       {{ formError }}
     </div>
 
-    <div v-if="loading" class="state-box" aria-busy="true">
+    <div v-if="loading" class="state-box" aria-busy="true" aria-live="polite">
       {{ t('admin.requestTypes.loading') }}
     </div>
     <div v-else-if="loadError" class="state-box" role="alert">

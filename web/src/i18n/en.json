@@ -341,7 +341,7 @@
       "searchPlaceholder": "Search by code or name",
       "searchButton": "Search",
       "retryButton": "Retry",
-      "loading": "Loading...",
+      "loading": "Loading…",
       "empty": "No request types configured yet.",
       "colCode": "Code",
       "colName": "Name",
@@ -362,7 +362,7 @@
       "amountPolicyLabel": "Amount policy",
       "activeLabel": "Available for new requests",
       "saveButton": "Save",
-      "savingButton": "Saving...",
+      "savingButton": "Saving…",
       "cancelButton": "Cancel",
       "validationRequired": "Code, Japanese name, and English name are required.",
       "policy": {
@@ -390,7 +390,7 @@
         "applicant_department_head": "Applicant department head",
         "finance_approver": "Finance approver"
       },
-      "deleteConfirmTitle": "Delete request type",
+      "deleteConfirmTitle": "Delete request type?",
       "deleteConfirmBody": "Delete request type {code}?",
       "createdToast": "Request type created: {code}",
       "updatedToast": "Request type updated: {code}",
@@ -567,8 +567,8 @@
     "sweepDone": "Dispatched {count} stale-step reminder(s).",
     "openAudit": "Open audit explorer",
     "inReview": "In review",
-    "staleSteps": "Stale steps (>= 72h)",
-    "missingLeaders": "Depts missing leaders",
+    "staleSteps": "Stale steps (≥ 72h)",
+    "missingLeaders": "Departments missing leaders",
     "activeUsers": "Active users",
     "auditCount": "Audit events"
   },
