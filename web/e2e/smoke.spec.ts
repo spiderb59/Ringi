@@ -29,8 +29,8 @@ test.describe('QA Foundation Smoke', () => {
     await expect(banner).toContainText('QA ENVIRONMENT')
 
     const bgColor = await banner.evaluate((el) => getComputedStyle(el).backgroundColor)
-    // Vermillion #D9481C === rgb(217, 72, 28)
-    expect(bgColor).toBe('rgb(217, 72, 28)')
+    // Accessible deep vermillion #9E2D0D === rgb(158, 45, 13) (WCAG AA 7.41:1 with white text)
+    expect(bgColor).toBe('rgb(158, 45, 13)')
 
     await expect(page).toHaveTitle(/\(QA\)$/)
   })

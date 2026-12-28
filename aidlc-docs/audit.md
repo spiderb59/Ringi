@@ -987,3 +987,9 @@
   2. Added `Tab`/`Shift+Tab` focus trapping, trigger focus restoration on close, and `aria-describedby` binding to `DecisionModal.vue`; added `Escape` dismiss and focus management/restoration with `onBeforeUnmount` cleanup to `NotificationDrawer.vue`.
   3. Added non-colour glyphs (`aria-hidden="true"`) alongside text on every remaining status/alert indicator: `.status-pill` (`●`/`○`) in `DepartmentTable.vue`, `RequestTypeTable.vue`, and `UserTable.vue`; stale wait chip (`▲`) in `PendingDashboardView.vue`; alert metric cards (`▲`) in `OpsDashboardView.vue`; and accessible `:aria-label` on icon-only reorder buttons in `ChainStepList.vue` with symmetric `ja.json`/`en.json` keys.
   4. Added `web/src/__tests__/a11y-status.spec.ts` proving non-colour glyph + text rendering across all 10 `StatusBadge` statuses, `ToastRegion`, and admin tables; automated WCAG 2.1 AA contrast (`>= 4.5:1`) across all 16 semantic foreground/background pairs in `tokens.css`; and keyboard focus trapping + focus restoration in `DecisionModal` and `NotificationDrawer`.
+
+## 2026-12-28T13:42+09:00 — `U8-C4`: Playwright Locale Persistence, Keyboard Focus & Responsive Viewport Spec (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
+- **Action**:
+  1. Added `web/e2e/i18n-a11y.spec.ts` (zero `waitForTimeout`, deterministic `getByTestId` / ARIA assertions) testing live `JA` ↔ `EN` toggle persistence across `page.reload()` + `<html lang>` sync, keyboard `Escape` modal dismiss + trigger focus restoration on `ConfirmDialog`, desktop (`1280×800`) persistent sidebar vs mobile (`375×812`) collapsible drawer (`nav-toggle` `aria-expanded` + `Escape` focus return), and zero horizontal page overflow on mobile.
+  2. Rebuilt `ringi-qa` (`make qa-up && make qa-seed`) and verified the full Playwright E2E suite (`make test-e2e`).
