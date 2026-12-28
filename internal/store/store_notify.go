@@ -503,7 +503,11 @@ func (s *NotifyStore) insertNotificationTx(
 	}
 	var rUID pgtype.UUID
 	if requestID != "" {
-		rUID, _ = ntParseUUID(requestID)
+		var parseErr error
+		rUID, parseErr = ntParseUUID(requestID)
+		if parseErr != nil {
+			return fmt.Errorf("parse notification request_id %q: %w", requestID, parseErr)
+		}
 	}
 	_, err = q.InsertNotification(ctx, dbgen.InsertNotificationParams{
 		ID:        pgtype.UUID{Bytes: idBytes, Valid: true},

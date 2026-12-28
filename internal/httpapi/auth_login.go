@@ -55,8 +55,8 @@ func (h *Handler) login(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "login unavailable")
 	}
 	var req loginReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err

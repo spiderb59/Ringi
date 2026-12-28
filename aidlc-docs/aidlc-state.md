@@ -2,8 +2,8 @@
 
 - **Product**: Ringi （稟議システム）
 - **Repository**: `spiderb59/Ringi` (`https://github.com/spiderb59/ringi`)
-- **Current Phase**: **CONSTRUCTION — Unit 8 (`unit/8-design-and-i18n-polish`, `U8-C1`–`U8-C5` complete — ready for PR review/merge)**
-- **Active Branch**: `unit/8-design-and-i18n-polish`
+- **Current Phase**: **CONSTRUCTION — Unit 9 (`unit/9-hardening-and-demo-seed`, `U9-C1` complete, `U9-C2`–`U9-C6` in progress)**
+- **Active Branch**: `unit/9-hardening-and-demo-seed`
 - **Active Feeding Plan**: [aidlc-docs/inception/unit-of-work.md](inception/unit-of-work.md) — 66 single-concern installment chunks across `U2`–`U10` (plus post-`U4` bilingual docs pack `U4B`), preceded by per-unit `chore(skills)` audit and gated after every commit by `make lint`
 - **Governing Skills**: [`spiderb59/go-agent-skills`](https://github.com/spiderb59/go-agent-skills) `v1.2.1` (20 Go skills) + `spiderb59/kafal-kids` frontend design skills (`design-system`, `ui-ux-pro-max`, `design`, `brand`, `ui-styling`) + local `vue-components` skill (EN/JA)
 
@@ -42,6 +42,6 @@
 - [x] **U5 — Main Screens: Pending Dashboard, My/Dept Requests, Timeline & Print View** (`unit/5-core-screens` — merged in PR #7 at `0ef61f4`)
 - [x] **U6 — Delegation, Persistent Navbar Notification Bar & Stale-Step Reminder Job** (`unit/6-delegation-notifications-reminders` — merged in PR #8 at `8d35670`)
 - [x] **U7 — Append-Only Audit Coverage, Auditor Explorer, Ops Dashboard & `/admin/docs`** (`unit/7-audit-and-ops-dashboard` — merged in PR #9 at `eeb35dc`, `89/89` OpenAPI operations)
-- [x] **U8 — Design System & JA/EN i18n Polish Pass** (`unit/8-design-and-i18n-polish` — **COMPLETE**, `U8-C1`–`U8-C5` complete, ready for PR review/merge)
-- [ ] **U9 — Hardening (2FA/RBAC/Dept-Chain IDOR), Demo Seed Preset & Full E2E CI Gate** (`unit/9-hardening-and-demo-seed` — chunks `U9-C1`..`U9-C6`, `not fed`)
+- [x] **U8 — Design System & JA/EN i18n Polish Pass** (`unit/8-design-and-i18n-polish` — merged in PR #10 at `ddf9a2e`)
+- [ ] **U9 — Hardening (2FA/RBAC/Dept-Chain IDOR), Demo Seed Preset & Full E2E CI Gate** (`unit/9-hardening-and-demo-seed` — `U9-C1` complete; `U9-C2`..`U9-C6` in progress)
 - [ ] **U10 — Product Docs (`README.md` + `README.ja.md`), `CHANGELOG.md` & Final Audit** (`unit/10-docs-and-closeout` — chunks `U10-C1`..`U10-C4`, `not fed`)

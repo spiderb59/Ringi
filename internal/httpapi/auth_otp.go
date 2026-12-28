@@ -44,8 +44,8 @@ func (h *Handler) verifyEmailOTP(c *echo.Context) error {
 		return err
 	}
 	var req verifyEmailOTPReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err

@@ -26,12 +26,19 @@ func CanView(actor Actor, req Request, applicantTier org.Tier, steps []StepInsta
 	return false
 }
 
-// CanActOnStep validates that the actor is allowed to approve, return, or reject the given step.
-func CanActOnStep(actor Actor, req Request, step StepInstance) error {
+// CanActOnStep validates that actor is permitted to approve, return, or reject step
+// (either directly as AssigneeUserID or via a verified active delegation when proxyAllowed is true).
+func CanActOnStep(actor Actor, req Request, step StepInstance, proxyAllowed bool) error {
 	if req.Status != StatusInReview || step.Status != StepStatusActive {
 		return ErrConflict
 	}
-	if !actor.HasPermission(PermStepsActAssigned) || actor.UserID != step.AssigneeUserID {
+	if !actor.HasPermission(PermStepsActAssigned) {
+		return ErrForbidden
+	}
+	if actor.UserID == req.ApplicantID {
+		return ErrForbidden
+	}
+	if actor.UserID != step.AssigneeUserID && !proxyAllowed {
 		return ErrForbidden
 	}
 	return nil
@@ -69,6 +76,9 @@ func CanComment(actor Actor, req Request, applicantTier org.Tier, steps []StepIn
 func isStepAssignee(userID string, steps []StepInstance) bool {
 	for _, st := range steps {
 		if st.AssigneeUserID == userID {
+			return true
+		}
+		if st.ActedByUserID != nil && *st.ActedByUserID == userID {
 			return true
 		}
 	}

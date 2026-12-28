@@ -21,6 +21,7 @@ import (
 // CatalogStore implements catalog.Store over pgx/v5 and sqlc-generated queries.
 type CatalogStore struct {
 	pool *pgxpool.Pool
+	db   dbgen.DBTX
 	q    *dbgen.Queries
 }
 
@@ -28,7 +29,17 @@ var _ catalog.Store = (*CatalogStore)(nil)
 
 // NewCatalogStore constructs a CatalogStore backed by the shared pgxpool.Pool.
 func NewCatalogStore(pool *pgxpool.Pool) *CatalogStore {
-	return &CatalogStore{pool: pool, q: dbgen.New(pool)}
+	return &CatalogStore{pool: pool, db: pool, q: dbgen.New(pool)}
+}
+
+// WithTx returns a shallow copy of CatalogStore executing all read queries on tx
+// so callers already holding an open transaction never acquire a second pool connection.
+func (s *CatalogStore) WithTx(tx pgx.Tx) *CatalogStore {
+	return &CatalogStore{
+		pool: s.pool,
+		db:   tx,
+		q:    s.q.WithTx(tx),
+	}
 }
 
 func escapeILIKE(s string) string {
@@ -461,7 +472,7 @@ func (s *CatalogStore) GetDepartmentLeaders(ctx context.Context, departmentID st
 		leaders.PrimaryDepartmentHeadID = dept.PrimaryDepartmentHeadID.String()
 	}
 
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, display_name_ja, display_name_en, department_tier, is_active
 		FROM users
 		WHERE department_id = $1 AND is_active = true AND department_tier IN ('manager', 'department_head')
@@ -496,7 +507,7 @@ func (s *CatalogStore) GetDepartmentLeaders(ctx context.Context, departmentID st
 
 // ListActiveFinanceApprovers implements catalog.Store.
 func (s *CatalogStore) ListActiveFinanceApprovers(ctx context.Context) ([]catalog.Approver, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, display_name_ja, display_name_en, is_active
 		FROM users
 		WHERE is_active = true AND is_finance_approver = true
@@ -537,7 +548,7 @@ func (s *CatalogStore) GetApproversByIDs(ctx context.Context, ids []string) (map
 	if len(uuids) == 0 {
 		return map[string]catalog.Approver{}, nil
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, display_name_ja, display_name_en, is_active
 		FROM users
 		WHERE id = ANY($1::uuid[])

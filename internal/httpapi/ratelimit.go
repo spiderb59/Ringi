@@ -110,7 +110,7 @@ func (rl *RateLimiter) route(
 	mws := make([]echo.MiddlewareFunc, 0, len(middleware)+1)
 	mws = append(mws, middleware...)
 	mws = append(mws, rl.Middleware(tier))
-	_ = group.Add(method, path, handler, mws...)
+	group.Add(method, path, handler, mws...)
 }
 
 // RouteTier returns the rate-limit tier recorded for method+path at route registration time.

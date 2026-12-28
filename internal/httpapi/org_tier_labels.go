@@ -98,8 +98,8 @@ func (h *Handler) updateTierLabels(c *echo.Context) error {
 		return err
 	}
 	var req updateTierLabelsReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if req.Version < 1 {
 		return &ValidationError{Field: "version", Reason: reason.OutOfRange, Params: reason.Params{"min": 1}, Message: "must be >= 1"}

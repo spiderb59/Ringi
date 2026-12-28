@@ -117,13 +117,32 @@ const countPendingRequestsForUser = `-- name: CountPendingRequestsForUser :one
 SELECT count(*)
 FROM step_instances s
 INNER JOIN requests r ON r.id = s.request_id
-WHERE s.assignee_user_id = $1
-  AND s.status = 'active'
+WHERE s.status = 'active'
   AND r.status = 'in_review'
+  AND (
+    s.assignee_user_id = $1
+    OR (
+      r.applicant_id <> $1
+      AND EXISTS (
+        SELECT 1
+        FROM delegations d
+        WHERE d.principal_id = s.assignee_user_id
+          AND d.delegate_id = $1
+          AND d.revoked_at IS NULL
+          AND d.starts_at <= $2::timestamptz
+          AND d.ends_at > $2::timestamptz
+      )
+    )
+  )
 `
 
-func (q *Queries) CountPendingRequestsForUser(ctx context.Context, assigneeUserID pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countPendingRequestsForUser, assigneeUserID)
+type CountPendingRequestsForUserParams struct {
+	AssigneeUserID pgtype.UUID
+	AsOf           pgtype.Timestamptz
+}
+
+func (q *Queries) CountPendingRequestsForUser(ctx context.Context, arg CountPendingRequestsForUserParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingRequestsForUser, arg.AssigneeUserID, arg.AsOf)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -315,17 +334,19 @@ UPDATE step_instances
 SET status = $3,
     acted_by_user_id = $4,
     comment = $5,
+    acted_on_behalf_of_id = $6,
     decided_at = now(),
     updated_at = now()
 WHERE id = $1 AND request_id = $2 AND status = 'active'
 `
 
 type DecideStepInstanceParams struct {
-	ID            pgtype.UUID
-	RequestID     pgtype.UUID
-	Status        string
-	ActedByUserID pgtype.UUID
-	Comment       pgtype.Text
+	ID                pgtype.UUID
+	RequestID         pgtype.UUID
+	Status            string
+	ActedByUserID     pgtype.UUID
+	Comment           pgtype.Text
+	ActedOnBehalfOfID pgtype.UUID
 }
 
 func (q *Queries) DecideStepInstance(ctx context.Context, arg DecideStepInstanceParams) (int64, error) {
@@ -335,6 +356,7 @@ func (q *Queries) DecideStepInstance(ctx context.Context, arg DecideStepInstance
 		arg.Status,
 		arg.ActedByUserID,
 		arg.Comment,
+		arg.ActedOnBehalfOfID,
 	)
 	if err != nil {
 		return 0, err
@@ -631,15 +653,30 @@ const listPendingRequestsForUserPage = `-- name: ListPendingRequestsForUserPage 
 SELECT r.id, r.request_number, r.request_type_id, r.applicant_id, r.department_id, r.title, r.amount_yen, r.details, r.field_values, r.status, r.cycle, r.active_step_id, r.withdraw_reason, r.submitted_at, r.decided_at, r.withdrawn_at, r.created_at, r.updated_at, s.id AS pending_step_id, s.position AS pending_step_position, s.activated_at AS pending_activated_at
 FROM step_instances s
 INNER JOIN requests r ON r.id = s.request_id
-WHERE s.assignee_user_id = $1
-  AND s.status = 'active'
+WHERE s.status = 'active'
   AND r.status = 'in_review'
+  AND (
+    s.assignee_user_id = $1
+    OR (
+      r.applicant_id <> $1
+      AND EXISTS (
+        SELECT 1
+        FROM delegations d
+        WHERE d.principal_id = s.assignee_user_id
+          AND d.delegate_id = $1
+          AND d.revoked_at IS NULL
+          AND d.starts_at <= $2::timestamptz
+          AND d.ends_at > $2::timestamptz
+      )
+    )
+  )
 ORDER BY s.activated_at ASC, s.id ASC
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type ListPendingRequestsForUserPageParams struct {
 	AssigneeUserID pgtype.UUID
+	AsOf           pgtype.Timestamptz
 	PageOffset     int32
 	PageLimit      int32
 }
@@ -669,7 +706,12 @@ type ListPendingRequestsForUserPageRow struct {
 }
 
 func (q *Queries) ListPendingRequestsForUserPage(ctx context.Context, arg ListPendingRequestsForUserPageParams) ([]ListPendingRequestsForUserPageRow, error) {
-	rows, err := q.db.Query(ctx, listPendingRequestsForUserPage, arg.AssigneeUserID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listPendingRequestsForUserPage,
+		arg.AssigneeUserID,
+		arg.AsOf,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

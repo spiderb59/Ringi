@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/spiderb59/ringi/internal/catalog"
+	"github.com/spiderb59/ringi/internal/notify"
 	"github.com/spiderb59/ringi/internal/org"
 	"github.com/spiderb59/ringi/internal/store/dbgen"
 	"github.com/spiderb59/ringi/internal/workflow"
@@ -26,6 +27,7 @@ type WorkflowStore struct {
 	pool    *pgxpool.Pool
 	q       *dbgen.Queries
 	catalog *CatalogStore
+	clock   func() time.Time
 }
 
 // NewWorkflowStore constructs a WorkflowStore backed by the shared pgxpool.Pool.
@@ -34,7 +36,42 @@ func NewWorkflowStore(pool *pgxpool.Pool, cat *CatalogStore) *WorkflowStore {
 		pool:    pool,
 		q:       dbgen.New(pool),
 		catalog: cat,
+		clock:   time.Now,
 	}
+}
+
+// WithClock overrides the store clock (for deterministic delegation/stale testing).
+func (s *WorkflowStore) WithClock(clock func() time.Time) *WorkflowStore {
+	if clock != nil {
+		s.clock = clock
+	}
+	return s
+}
+
+func (s *WorkflowStore) now() time.Time {
+	if s.clock != nil {
+		return s.clock().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func loadActiveDelegationsForPrincipal(ctx context.Context, q *dbgen.Queries, principalID string, asOf time.Time) ([]notify.Delegation, error) {
+	pUID, err := ParseUUID(principalID)
+	if err != nil {
+		return nil, fmt.Errorf("parse principal uuid: %w", err)
+	}
+	rows, err := q.ListActiveDelegationsForPrincipal(ctx, dbgen.ListActiveDelegationsForPrincipalParams{
+		PrincipalID: pUID,
+		StartsAt:    pgtype.Timestamptz{Time: asOf, Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notify.Delegation, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, mapDelegationRow(r))
+	}
+	return out, nil
 }
 
 func wfInt32(n int) (int32, error) {
@@ -147,20 +184,24 @@ func mapCommentRow(r dbgen.ListCommentsByRequestRow) workflow.Comment {
 	}
 }
 
-func (s *WorkflowStore) loadUserContext(ctx context.Context, userID string) (deptID string, tier org.Tier, err error) {
+func loadUserContextWith(ctx context.Context, db dbgen.DBTX, userID string) (deptID string, tier org.Tier, err error) {
 	uid, err := ParseUUID(userID)
 	if err != nil {
 		return "", "", workflow.ErrNotFound
 	}
 	var d pgtype.UUID
 	var t string
-	if err := s.pool.QueryRow(ctx, `SELECT department_id, department_tier FROM users WHERE id = $1`, uid).Scan(&d, &t); err != nil {
+	if err := db.QueryRow(ctx, `SELECT department_id, department_tier FROM users WHERE id = $1`, uid).Scan(&d, &t); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", "", workflow.ErrNotFound
 		}
 		return "", "", err
 	}
 	return d.String(), org.Tier(t), nil
+}
+
+func (s *WorkflowStore) loadUserContext(ctx context.Context, userID string) (deptID string, tier org.Tier, err error) {
+	return loadUserContextWith(ctx, s.pool, userID)
 }
 
 func (s *WorkflowStore) loadDetailTx(ctx context.Context, q *dbgen.Queries, reqRow dbgen.Request) (workflow.RequestDetail, error) {
@@ -210,8 +251,8 @@ func (s *WorkflowStore) enrichActor(ctx context.Context, actor workflow.Actor) (
 	return actor, nil
 }
 
-func (s *WorkflowStore) resolveChainForRequest(ctx context.Context, applicantID, deptID, requestTypeID string, amountYen *int64) ([]catalog.ResolvedStep, error) {
-	rt, err := s.catalog.GetRequestTypeByID(ctx, requestTypeID)
+func resolveChainForRequestWithCatalog(ctx context.Context, cat *CatalogStore, applicantID, deptID, requestTypeID string, amountYen *int64) ([]catalog.ResolvedStep, error) {
+	rt, err := cat.GetRequestTypeByID(ctx, requestTypeID)
 	if err != nil {
 		if errors.Is(err, catalog.ErrNotFound) {
 			return nil, workflow.ErrNotFound
@@ -221,15 +262,15 @@ func (s *WorkflowStore) resolveChainForRequest(ctx context.Context, applicantID,
 	if !rt.IsActive {
 		return nil, workflow.ErrNotFound
 	}
-	steps, err := s.catalog.ListWorkflowSteps(ctx, requestTypeID)
+	steps, err := cat.ListWorkflowSteps(ctx, requestTypeID)
 	if err != nil {
 		return nil, err
 	}
-	leaders, err := s.catalog.GetDepartmentLeaders(ctx, deptID)
+	leaders, err := cat.GetDepartmentLeaders(ctx, deptID)
 	if err != nil {
 		return nil, err
 	}
-	finance, err := s.catalog.ListActiveFinanceApprovers(ctx)
+	finance, err := cat.ListActiveFinanceApprovers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +292,7 @@ func (s *WorkflowStore) resolveChainForRequest(ctx context.Context, applicantID,
 	}
 	usersByID := map[string]catalog.Approver{}
 	if len(ids) > 0 {
-		usersByID, err = s.catalog.GetApproversByIDs(ctx, ids)
+		usersByID, err = cat.GetApproversByIDs(ctx, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -391,9 +432,31 @@ func (s *WorkflowStore) GetDetail(ctx context.Context, actor workflow.Actor, req
 		return workflow.RequestDetail{}, err
 	}
 	if !workflow.CanView(actor, detail.Request, applicantTier, detail.Steps, detail.Watchers) {
-		return workflow.RequestDetail{}, workflow.ErrNotFound
+		if !s.hasActiveProxyView(ctx, actor.UserID, detail) {
+			return workflow.RequestDetail{}, workflow.ErrNotFound
+		}
 	}
 	return detail, nil
+}
+
+func (s *WorkflowStore) hasActiveProxyView(ctx context.Context, actorID string, detail workflow.RequestDetail) bool {
+	if detail.Status != workflow.StatusInReview || actorID == detail.ApplicantID {
+		return false
+	}
+	now := s.now()
+	for _, st := range detail.Steps {
+		if st.Cycle != detail.Cycle || st.Status != workflow.StepStatusActive {
+			continue
+		}
+		dels, err := loadActiveDelegationsForPrincipal(ctx, s.q, st.AssigneeUserID, now)
+		if err != nil {
+			return false
+		}
+		if _, err := notify.CanActAsDelegate(actorID, st.AssigneeUserID, detail.ApplicantID, dels, now); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // GetPrintPayload returns a formal print payload only for decided (approved/rejected) requests.
@@ -442,7 +505,7 @@ func (s *WorkflowStore) UpdateDraft(ctx context.Context, actor workflow.Actor, r
 	if existing.Status != string(workflow.StatusDraft) && existing.Status != string(workflow.StatusReturned) {
 		return workflow.RequestDetail{}, workflow.ErrInvalidTransition
 	}
-	rt, err := s.catalog.GetRequestTypeByID(ctx, existing.RequestTypeID.String())
+	rt, err := s.catalog.WithTx(tx).GetRequestTypeByID(ctx, existing.RequestTypeID.String())
 	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
@@ -567,12 +630,12 @@ func (s *WorkflowStore) Submit(ctx context.Context, actor workflow.Actor, reques
 	if existing.Status != string(workflow.StatusDraft) {
 		return workflow.RequestDetail{}, workflow.ErrInvalidTransition
 	}
-	resolved, err := s.resolveChainForRequest(ctx, actor.UserID, existing.DepartmentID.String(), existing.RequestTypeID.String(), pgInt8ToPtr(existing.AmountYen))
+	resolved, err := resolveChainForRequestWithCatalog(ctx, s.catalog.WithTx(tx), actor.UserID, existing.DepartmentID.String(), existing.RequestTypeID.String(), pgInt8ToPtr(existing.AmountYen))
 	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
 
-	now := time.Now().UTC()
+	now := s.now()
 	var activeStepID pgtype.UUID
 	for i, rs := range resolved {
 		stID, err := uuid.NewRandom()
@@ -676,7 +739,7 @@ func (s *WorkflowStore) Resubmit(ctx context.Context, actor workflow.Actor, requ
 	if existing.Status != string(workflow.StatusReturned) {
 		return workflow.RequestDetail{}, workflow.ErrInvalidTransition
 	}
-	resolved, err := s.resolveChainForRequest(ctx, actor.UserID, existing.DepartmentID.String(), existing.RequestTypeID.String(), pgInt8ToPtr(existing.AmountYen))
+	resolved, err := resolveChainForRequestWithCatalog(ctx, s.catalog.WithTx(tx), actor.UserID, existing.DepartmentID.String(), existing.RequestTypeID.String(), pgInt8ToPtr(existing.AmountYen))
 	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
@@ -694,7 +757,7 @@ func (s *WorkflowStore) Resubmit(ctx context.Context, actor workflow.Actor, requ
 
 	statuses, activeIdx := workflow.PlanResubmitStatuses(prevCycle, resolved)
 	nextCycle := existing.Cycle + 1
-	now := time.Now().UTC()
+	now := s.now()
 	var activeStepID pgtype.UUID
 	for i, rs := range resolved {
 		stID, err := uuid.NewRandom()
@@ -805,7 +868,7 @@ func (s *WorkflowStore) Withdraw(ctx context.Context, actor workflow.Actor, requ
 	}); err != nil {
 		return workflow.RequestDetail{}, err
 	}
-	now := time.Now().UTC()
+	now := s.now()
 	updated, err := q.UpdateRequestLifecycle(ctx, dbgen.UpdateRequestLifecycleParams{
 		ID:             reqUID,
 		Status:         string(workflow.StatusWithdrawn),
@@ -891,20 +954,55 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 		return workflow.RequestDetail{}, err
 	}
 
-	reqModel, err := mapRequestRow(existing)
+	detail, err := s.loadDetailTx(ctx, q, existing)
 	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
-	if err := workflow.CanActOnStep(actor, reqModel, mapStepInstanceRow(stepRow)); err != nil {
+	_, applicantTier, err := loadUserContextWith(ctx, tx, detail.ApplicantID)
+	if err != nil {
+		return workflow.RequestDetail{}, err
+	}
+
+	now := s.now()
+	stepModel := mapStepInstanceRow(stepRow)
+	activeDels, err := loadActiveDelegationsForPrincipal(ctx, q, stepModel.AssigneeUserID, now)
+	if err != nil {
+		return workflow.RequestDetail{}, err
+	}
+
+	hasActiveDelegation := false
+	if detail.Status == workflow.StatusInReview && stepModel.Status == workflow.StepStatusActive {
+		for _, d := range activeDels {
+			if d.PrincipalID == stepModel.AssigneeUserID && d.DelegateID == actor.UserID && d.IsActiveAt(now) {
+				hasActiveDelegation = true
+				break
+			}
+		}
+	}
+	// IDOR non-enumeration: callers with neither request visibility nor an active delegation on
+	// this active step receive 404 Not Found rather than a 403/409 status oracle.
+	if !workflow.CanView(actor, detail.Request, applicantTier, detail.Steps, detail.Watchers) && !hasActiveDelegation {
+		return workflow.RequestDetail{}, workflow.ErrNotFound
+	}
+	onBehalfOf, delErr := notify.CanActAsDelegate(actor.UserID, stepModel.AssigneeUserID, detail.ApplicantID, activeDels, now)
+	if err := workflow.CanActOnStep(actor, detail.Request, stepModel, delErr == nil && onBehalfOf != ""); err != nil {
+		return workflow.RequestDetail{}, err
+	}
+	if delErr != nil {
+		return workflow.RequestDetail{}, workflow.ErrForbidden
+	}
+	actedOnBehalfUUID, err := parseOptionalPGUUID(onBehalfOf)
+	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
 
 	affected, err := q.DecideStepInstance(ctx, dbgen.DecideStepInstanceParams{
-		ID:            stepUID,
-		RequestID:     reqUID,
-		Status:        string(decision),
-		ActedByUserID: actorUID,
-		Comment:       comment,
+		ID:                stepUID,
+		RequestID:         reqUID,
+		Status:            string(decision),
+		ActedByUserID:     actorUID,
+		Comment:           comment,
+		ActedOnBehalfOfID: actedOnBehalfUUID,
 	})
 	if err != nil {
 		return workflow.RequestDetail{}, err
@@ -913,7 +1011,6 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 		return workflow.RequestDetail{}, workflow.ErrConflict
 	}
 
-	now := time.Now().UTC()
 	nextStatus := string(workflow.StatusInReview)
 	var activeStepID pgtype.UUID
 	var decidedAt pgtype.Timestamptz
@@ -981,6 +1078,7 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 	}
 	if err := insertAuditEntry(ctx, q, AuditEntry{
 		ActorID:      actor.UserID,
+		OnBehalfOfID: onBehalfOf,
 		DepartmentID: actor.DepartmentID,
 		EventType:    eventType,
 		EntityType:   "request",
@@ -992,6 +1090,7 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 	if nextStatus == string(workflow.StatusApproved) {
 		if err := insertAuditEntry(ctx, q, AuditEntry{
 			ActorID:      actor.UserID,
+			OnBehalfOfID: onBehalfOf,
 			DepartmentID: actor.DepartmentID,
 			EventType:    workflow.EventTypeRequestApproved,
 			EntityType:   "request",
@@ -1003,6 +1102,7 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 	} else if nextStatus == string(workflow.StatusRejected) {
 		if err := insertAuditEntry(ctx, q, AuditEntry{
 			ActorID:      actor.UserID,
+			OnBehalfOfID: onBehalfOf,
 			DepartmentID: actor.DepartmentID,
 			EventType:    workflow.EventTypeRequestRejected,
 			EntityType:   "request",
@@ -1013,7 +1113,7 @@ func (s *WorkflowStore) DecideStep(ctx context.Context, actor workflow.Actor, re
 		}
 	}
 
-	detail, err := s.loadDetailTx(ctx, q, updated)
+	detail, err = s.loadDetailTx(ctx, q, updated)
 	if err != nil {
 		return workflow.RequestDetail{}, err
 	}
@@ -1033,7 +1133,11 @@ func (s *WorkflowStore) ListPendingDashboard(ctx context.Context, actor workflow
 	if err != nil {
 		return workflow.PendingPage{}, workflow.ErrNotFound
 	}
-	total, err := s.q.CountPendingRequestsForUser(ctx, uid)
+	asOf := pgtype.Timestamptz{Time: s.now(), Valid: true}
+	total, err := s.q.CountPendingRequestsForUser(ctx, dbgen.CountPendingRequestsForUserParams{
+		AssigneeUserID: uid,
+		AsOf:           asOf,
+	})
 	if err != nil {
 		return workflow.PendingPage{}, err
 	}
@@ -1047,6 +1151,7 @@ func (s *WorkflowStore) ListPendingDashboard(ctx context.Context, actor workflow
 	}
 	rows, err := s.q.ListPendingRequestsForUserPage(ctx, dbgen.ListPendingRequestsForUserPageParams{
 		AssigneeUserID: uid,
+		AsOf:           asOf,
 		PageLimit:      lim,
 		PageOffset:     off,
 	})

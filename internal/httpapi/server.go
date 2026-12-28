@@ -180,11 +180,11 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	// Strict middleware order per go-http-production: request-id -> recover -> logging -> timeout.
 	// Request ID and security headers sit before Recover so 401/404/5xx, timeouts, and recovered panics carry them.
 	e.Use(requestIDMiddleware())
-	e.Use(securityHeadersMiddleware())
+	e.Use(securityHeadersMiddleware(cfg.Environment))
 	e.Use(middleware.Recover())
 	e.Use(requestLoggerMiddleware())
 	e.Use(middleware.ContextTimeout(cfg.RequestTimeout))
-	e.Use(middleware.BodyLimit(maxRequestBodyBytes))
+	e.Use(bodyLimitMiddleware(maxRequestBodyBytes))
 
 	if cfg.DevCORSOrigin != "" && cfg.DevCORSOrigin != "*" {
 		e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
@@ -264,48 +264,27 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 
 	// Dev-Tools surface exists ONLY when TESTDATA_ENABLED=on; otherwise /api/* falls through to 404.
 	if cfg.TestdataEnabled && cfg.DevTools != nil {
-		registerDevToolsRoutes(v1, cfg.DevTools, cfg.Authenticator, cfg.RateLimiter)
+		registerDevToolsRoutes(v1, cfg.DevTools, sessionGuard, csrfGuard, cfg.RateLimiter)
 	}
 
 	registerSPA(e, spaFS)
 	return e
 }
 
-func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authenticator, rl *RateLimiter) {
+func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, sessionGuard, csrfGuard echo.MiddlewareFunc, rl *RateLimiter) {
 	devGroup := v1.Group("/admin/dev-tools/testdata")
 	const devPrefix = "/api/v1/admin/dev-tools/testdata"
-
-	requireAdmin := func(c *echo.Context, checkCSRF bool) (auth.Principal, error) {
-		if authn == nil {
-			return auth.Principal{}, auth.ErrUnauthenticated
-		}
-		p, err := authn.Authenticate(c.Request())
-		if err != nil {
-			return auth.Principal{}, auth.ErrUnauthenticated
-		}
-		if !p.HasRole(org.RoleCodeAdmin) {
-			return auth.Principal{}, ErrForbidden
-		}
-		if checkCSRF {
-			_, hasSessionCookie := readCookieValue(c.Request(), SessionCookieName)
-			if len(p.CSRFTokenHash) > 0 || hasSessionCookie {
-				if !auth.VerifyCSRFTokenHash(p.CSRFTokenHash, c.Request().Header.Get(CSRFHeaderName)) {
-					return auth.Principal{}, ErrInvalidCSRF
-				}
-			}
-		}
-		return p, nil
-	}
+	adminGuard := requireRoleMiddleware(org.RoleCodeAdmin)
 
 	rl.route(devGroup, devPrefix, http.MethodPost, "/generate", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		p, err := requireAdmin(c, true)
+		p, err := mustPrincipal(c)
 		if err != nil {
 			return err
 		}
 		var req generateTestdataReq
-		if err := c.Bind(&req); err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		if err := bindJSON(c, &req); err != nil {
+			return err
 		}
 		if err := req.Validate(); err != nil {
 			return err
@@ -333,13 +312,10 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			BatchID: out.BatchID,
 			Status:  out.Status,
 		})
-	})
+	}, sessionGuard, csrfGuard, adminGuard)
 
 	rl.route(devGroup, devPrefix, http.MethodGet, "/jobs/:jobId", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		if _, err := requireAdmin(c, false); err != nil {
-			return err
-		}
 		job, err := svc.GetJob(ctx, c.Param("jobId"))
 		if err != nil {
 			return err
@@ -354,13 +330,10 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			StartedAt:   job.StartedAt,
 			CompletedAt: job.CompletedAt,
 		})
-	})
+	}, sessionGuard, adminGuard)
 
 	rl.route(devGroup, devPrefix, http.MethodGet, "/batches", RateLimitTierRead, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		if _, err := requireAdmin(c, false); err != nil {
-			return err
-		}
 		batches, err := svc.ListBatches(ctx)
 		if err != nil {
 			return err
@@ -380,11 +353,11 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			})
 		}
 		return c.JSON(http.StatusOK, map[string]any{"batches": items})
-	})
+	}, sessionGuard, adminGuard)
 
 	rl.route(devGroup, devPrefix, http.MethodDelete, "/batches/:batchId", RateLimitTierMutation, func(c *echo.Context) error {
 		ctx := c.Request().Context()
-		p, err := requireAdmin(c, true)
+		p, err := mustPrincipal(c)
 		if err != nil {
 			return err
 		}
@@ -396,7 +369,7 @@ func registerDevToolsRoutes(v1 *echo.Group, svc DevToolsService, authn Authentic
 			"batch_id":        c.Param("batchId"),
 			"deleted_records": deleted,
 		})
-	})
+	}, sessionGuard, csrfGuard, adminGuard)
 }
 
 func readCookieValue(r *http.Request, name string) (string, bool) {
@@ -532,6 +505,11 @@ var sentinelMappings = []sentinelErrorRule{
 }
 
 func mapDomainError(err error) (int, string, reason.Reason, string, []apiErrorDetail, bool) {
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return http.StatusRequestEntityTooLarge, "payload_too_large", reason.PayloadTooLarge, "request body exceeds maximum allowed size", nil, false
+	}
+
 	var httpValErr *ValidationError
 	if errors.As(err, &httpValErr) {
 		r := httpValErr.EffectiveReason()

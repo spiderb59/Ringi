@@ -80,6 +80,7 @@ UPDATE step_instances
 SET status = $3,
     acted_by_user_id = $4,
     comment = $5,
+    acted_on_behalf_of_id = $6,
     decided_at = now(),
     updated_at = now()
 WHERE id = $1 AND request_id = $2 AND status = 'active';
@@ -132,17 +133,45 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 SELECT count(*)
 FROM step_instances s
 INNER JOIN requests r ON r.id = s.request_id
-WHERE s.assignee_user_id = $1
-  AND s.status = 'active'
-  AND r.status = 'in_review';
+WHERE s.status = 'active'
+  AND r.status = 'in_review'
+  AND (
+    s.assignee_user_id = $1
+    OR (
+      r.applicant_id <> $1
+      AND EXISTS (
+        SELECT 1
+        FROM delegations d
+        WHERE d.principal_id = s.assignee_user_id
+          AND d.delegate_id = $1
+          AND d.revoked_at IS NULL
+          AND d.starts_at <= sqlc.arg(as_of)::timestamptz
+          AND d.ends_at > sqlc.arg(as_of)::timestamptz
+      )
+    )
+  );
 
 -- name: ListPendingRequestsForUserPage :many
 SELECT r.*, s.id AS pending_step_id, s.position AS pending_step_position, s.activated_at AS pending_activated_at
 FROM step_instances s
 INNER JOIN requests r ON r.id = s.request_id
-WHERE s.assignee_user_id = $1
-  AND s.status = 'active'
+WHERE s.status = 'active'
   AND r.status = 'in_review'
+  AND (
+    s.assignee_user_id = $1
+    OR (
+      r.applicant_id <> $1
+      AND EXISTS (
+        SELECT 1
+        FROM delegations d
+        WHERE d.principal_id = s.assignee_user_id
+          AND d.delegate_id = $1
+          AND d.revoked_at IS NULL
+          AND d.starts_at <= sqlc.arg(as_of)::timestamptz
+          AND d.ends_at > sqlc.arg(as_of)::timestamptz
+      )
+    )
+  )
 ORDER BY s.activated_at ASC, s.id ASC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
