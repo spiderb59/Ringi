@@ -63,3 +63,11 @@ audit_events:
 - **Data**: seeded QA stack (`make qa-seed`)
 - **States**: **default** and **validation-error** states only
 - **Locales**: capture both `ja` and `en` under each locale's `images/` directory
+
+## 6. Design Token, i18n & Accessibility Standards (Locked in `U8`)
+
+All screen implementations and specifications must satisfy the following frontend quality gates (enforced automatically in CI / `make lint`):
+
+- **Strict 3-Layer CSS Tokens**: Every colour, spacing, typography, and border value must reference `web/src/styles/tokens.css` with zero hardcoded literals, inline styles, or gradients (`npm run lint:tokens` = `0`). Tabular data, amounts, and numeric inputs use `font-variant-numeric: tabular-nums`, and `@media print` suppresses navigation chrome, toasts, and QA banners on A4 printouts.
+- **JA/EN i18n Parity & Terminology**: Corporate Japanese uses `部署` consistently for departments, and `web/src/__tests__/i18n-placeholder-parity.spec.ts` enforces 100% recursive key parity, exact `{placeholder}` variable parity, and static `t('...')` call-site resolution across `web/src/i18n/{ja,en}.json`.
+- **WCAG 2.1 AA, Non-Colour Status & Keyboard Focus**: Every semantic foreground/background token pair meets `>= 4.5:1` contrast, and every status badge, alert metric, toast, and table pill pairs colour with an explicit glyph (`aria-hidden="true"`) and text label. Modal dialogs (`ConfirmDialog`, `DecisionModal`) enforce `Tab`/`Shift+Tab` focus traps, `Escape` dismissal, and trigger focus restoration (verified by `web/src/__tests__/a11y-status.spec.ts` and `web/e2e/i18n-a11y.spec.ts`).

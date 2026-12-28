@@ -992,4 +992,12 @@
 - **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
 - **Action**:
   1. Added `web/e2e/i18n-a11y.spec.ts` (zero `waitForTimeout`, deterministic `getByTestId` / ARIA assertions) testing live `JA` ↔ `EN` toggle persistence across `page.reload()` + `<html lang>` sync, keyboard `Escape` modal dismiss + trigger focus restoration on `ConfirmDialog`, desktop (`1280×800`) persistent sidebar vs mobile (`375×812`) collapsible drawer (`nav-toggle` `aria-expanded` + `Escape` focus return), and zero horizontal page overflow on mobile.
-  2. Rebuilt `ringi-qa` (`make qa-up && make qa-seed`) and verified the full Playwright E2E suite (`make test-e2e`).
+  2. Updated `web/e2e/smoke.spec.ts` QA banner colour assertion from `#D9481C` (`4.29:1`) to WCAG AA deep vermillion `#9E2D0D` (`rgb(158, 45, 13)`, `7.41:1`).
+  3. Rebuilt `ringi-qa` (`make qa-up && make qa-seed`) and verified the full Playwright E2E suite (`make test-e2e`: `18 passed (14.0s)`).
+
+## 2026-12-28T13:42+09:00 — `U8-C5`: Bilingual Screen Conventions, READMEs & Unit 8 Close-Out (`unit/8-design-and-i18n-polish`)
+- **User Approval**: *"continue"* (`2026-12-28T13:37:34+09:00`).
+- **Action**:
+  1. Documented the locked Unit 8 design-token, i18n parity, WCAG 2.1 AA contrast, non-colour status glyph, and modal focus-management standards in both `docs/jp/screens/CONVENTIONS.md` and `docs/en/screens/CONVENTIONS.md` with identical structure and file parity.
+  2. Updated `README.md` and `README.ja.md` roadmap (`U8` marked complete) and Status sections to reflect Unit 7 merged (`eeb35dc`, PR #9) and Unit 8 complete on `unit/8-design-and-i18n-polish`.
+  3. Finalized `aidlc-docs/aidlc-state.md` and `aidlc-docs/audit.md` for Unit 8 close-out; verified `python3 scripts/check_screen_docs.py .` (`20/20`), `docs/en` ↔ `docs/jp` file parity, `make lint` (`0 issues.`), and full frontend gates before pushing `unit/8-design-and-i18n-polish`.
