@@ -143,7 +143,7 @@ onMounted(async () => {
 
 .qa-banner-label {
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--tracking-wide);
 }
 
 .qa-banner-detail {
@@ -152,10 +152,16 @@ onMounted(async () => {
 
 .boot-card {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+@media print {
+  .qa-banner {
+    display: none;
+  }
 }
 </style>

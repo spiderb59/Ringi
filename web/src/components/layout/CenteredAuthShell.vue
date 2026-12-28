@@ -93,7 +93,7 @@ const statusDetail = computed(() => {
   font-size: var(--font-size-xs);
   font-family: var(--font-mono);
   background: var(--button-bg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   color: var(--button-fg);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);

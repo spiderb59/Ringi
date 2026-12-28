@@ -41,7 +41,7 @@ const { toasts, dismiss } = useToast()
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: min(24rem, calc(100vw - var(--space-8)));
+  width: min(var(--toast-max-width), calc(100vw - var(--space-8)));
   pointer-events: none;
 }
 
@@ -51,7 +51,7 @@ const { toasts, dismiss } = useToast()
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   box-shadow: var(--shadow-elevated);
@@ -60,11 +60,11 @@ const { toasts, dismiss } = useToast()
 }
 
 .toast-success {
-  border-left: 4px solid var(--color-status-ok);
+  border-left: var(--border-width-toast) solid var(--color-status-ok);
 }
 
 .toast-error {
-  border-left: 4px solid var(--color-status-alert);
+  border-left: var(--border-width-toast) solid var(--color-status-alert);
 }
 
 .toast-glyph {
@@ -99,5 +99,11 @@ const { toasts, dismiss } = useToast()
 
 .toast-dismiss:hover {
   color: var(--color-text-primary);
+}
+
+@media print {
+  .toast-region {
+    display: none;
+  }
 }
 </style>

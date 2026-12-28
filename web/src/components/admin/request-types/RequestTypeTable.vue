@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { RequestTypeSummary } from '../../../api/client'
 import type { RequestTypeSort } from '../../../composables/useAdminRequestTypes'
+import { useLocalized } from '../../../composables/useLocalized'
 
 const props = defineProps<{
   requestTypes: readonly RequestTypeSummary[]
@@ -19,7 +20,8 @@ const emit = defineEmits<{
   createNew: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 
 function ariaSortFor(column: 'code' | 'name'): 'ascending' | 'descending' | 'none' {
   if (props.sort === column) return 'ascending'
@@ -33,12 +35,17 @@ function sortGlyph(column: 'code' | 'name'): string {
   return '⇅'
 }
 
+const DESCENDING_SORT: Record<'code' | 'name', RequestTypeSort> = {
+  code: '-code',
+  name: '-name',
+}
+
 function toggleSort(column: 'code' | 'name'): void {
-  emit('sort', props.sort === column ? (`-${column}` as RequestTypeSort) : column)
+  emit('sort', props.sort === column ? DESCENDING_SORT[column] : column)
 }
 
 function displayName(rt: RequestTypeSummary): string {
-  return locale.value === 'en' ? rt.name_en : rt.name_ja
+  return pick(rt, 'name')
 }
 </script>
 
@@ -138,7 +145,7 @@ function displayName(rt: RequestTypeSummary): string {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   overflow: hidden;
 }
@@ -168,7 +175,7 @@ function displayName(rt: RequestTypeSummary): string {
   z-index: 1;
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -176,7 +183,7 @@ function displayName(rt: RequestTypeSummary): string {
 .data-table td {
   text-align: left;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: var(--card-border-line);
   vertical-align: middle;
 }
 .data-table tbody tr:last-child td {
@@ -222,7 +229,7 @@ function displayName(rt: RequestTypeSummary): string {
 .btn {
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;

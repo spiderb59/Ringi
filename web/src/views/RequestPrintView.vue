@@ -3,26 +3,25 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '../components/ui/StatusBadge.vue'
-import { useWorkflow } from '../composables/useWorkflow'
 import { useFormatters } from '../composables/useFormatters'
+import { useLocalized } from '../composables/useLocalized'
+import { useWorkflow } from '../composables/useWorkflow'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const wf = useWorkflow()
 const fmt = useFormatters()
+const { pick } = useLocalized()
 
 const requestId = computed(() => String(route.params.id ?? ''))
-const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
 const req = computed(() => wf.detail.value)
+const activeCycleSteps = computed(
+  () => req.value?.steps.filter((s) => s.cycle === req.value?.cycle) ?? [],
+)
 
 function triggerPrint(): void {
   window.print()
-}
-
-function formatYen(amount: number | null | undefined): string {
-  if (amount == null) return '—'
-  return `¥${amount.toLocaleString(currentLocale.value === 'ja' ? 'ja-JP' : 'en-US')}`
 }
 
 onMounted(() => {
@@ -51,7 +50,9 @@ onMounted(() => {
       </button>
     </div>
 
-    <div v-if="wf.loading.value" class="sheet">{{ t('workflow.loading') }}</div>
+    <div v-if="wf.loading.value" class="sheet" aria-busy="true" aria-live="polite">
+      {{ t('workflow.loading') }}
+    </div>
     <div
       v-else-if="!req"
       class="sheet guard-panel"
@@ -77,11 +78,11 @@ onMounted(() => {
       <dl class="sheet-grid">
         <div>
           <dt>{{ t('workflow.colAmount') }}</dt>
-          <dd class="mono">{{ formatYen(req.amount_yen) }}</dd>
+          <dd class="mono">{{ fmt.currencyYen(req.amount_yen) }}</dd>
         </div>
         <div>
           <dt>{{ t('workflow.colDecidedAt') }}</dt>
-          <dd class="mono">{{ fmt.dateTime(req.decided_at) }}</dd>
+          <dd class="mono">{{ fmt.dateTime(req.decided_at, '—') }}</dd>
         </div>
       </dl>
 
@@ -93,12 +94,8 @@ onMounted(() => {
       <section class="sheet-section">
         <h2>{{ t('workflow.stampGridTitle') }}</h2>
         <div class="stamp-grid">
-          <div
-            v-for="st in req.steps.filter((s) => s.cycle === req?.cycle)"
-            :key="st.id"
-            class="stamp-cell"
-          >
-            <div class="stamp-label">{{ currentLocale === 'en' ? st.name_en : st.name_ja }}</div>
+          <div v-for="st in activeCycleSteps" :key="st.id" class="stamp-cell">
+            <div class="stamp-label">{{ pick(st, 'name') }}</div>
             <div class="stamp-mark">
               <StatusBadge :status="st.status" />
             </div>
@@ -124,8 +121,9 @@ onMounted(() => {
 }
 
 .sheet {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--print-sheet-bg);
+  color: var(--print-sheet-fg);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--space-8);
 }
@@ -139,7 +137,9 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 2px solid var(--color-text-primary);
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  border-bottom: var(--print-rule-strong);
   padding-bottom: var(--space-4);
   margin-bottom: var(--space-6);
 }
@@ -147,6 +147,7 @@ onMounted(() => {
 .sheet-kicker {
   margin: 0;
   font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-caps);
   color: var(--color-text-muted);
   text-transform: uppercase;
 }
@@ -166,7 +167,7 @@ onMounted(() => {
 
 .sheet-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   margin: 0 0 var(--space-6);
 }
@@ -188,7 +189,7 @@ onMounted(() => {
 .sheet-section h2 {
   font-size: var(--font-size-sm);
   color: var(--color-text-accent);
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
   padding-bottom: var(--space-1);
 }
 
@@ -198,18 +199,19 @@ onMounted(() => {
 
 .stamp-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--print-stamp-min), 1fr));
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
 
 .stamp-cell {
-  border: 1px solid var(--color-text-primary);
+  border: var(--print-rule-cell);
   padding: var(--space-3);
   text-align: center;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  break-inside: avoid;
 }
 
 .stamp-label {
@@ -229,10 +231,11 @@ onMounted(() => {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
@@ -244,13 +247,26 @@ onMounted(() => {
   color: var(--button-primary-fg);
 }
 
+@media (max-width: 56.25em) {
+  .sheet {
+    padding: var(--space-4);
+  }
+  .sheet-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media print {
   .no-print {
     display: none;
   }
   .sheet {
     border: none;
+    border-radius: 0;
     padding: 0;
+  }
+  .sheet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

@@ -17,13 +17,23 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const form = reactive({
+interface RequestTypeFormState {
+  code: string
+  name_ja: string
+  name_en: string
+  description_ja: string
+  description_en: string
+  amount_policy: AmountPolicy
+  is_active: boolean
+}
+
+const form = reactive<RequestTypeFormState>({
   code: '',
   name_ja: '',
   name_en: '',
   description_ja: '',
   description_en: '',
-  amount_policy: 'required' as AmountPolicy,
+  amount_policy: 'required',
   is_active: true,
 })
 const localError = ref<string | null>(null)
@@ -198,14 +208,14 @@ function handleSubmit(): void {
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--card-padding);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   background: var(--card-bg);
 }
 
 .form-error {
   padding: var(--space-3);
-  border: 1px solid var(--color-border-alert);
+  border: var(--border-width-thin) solid var(--color-border-alert);
   border-radius: var(--radius-sm);
   color: var(--color-status-alert);
   background: var(--color-bg-canvas);
@@ -216,6 +226,12 @@ function handleSubmit(): void {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+}
+
+@media (max-width: 56.25em) {
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .field {
@@ -234,7 +250,7 @@ function handleSubmit(): void {
 .field select,
 .field textarea {
   padding: var(--input-padding-y) var(--input-padding-x);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   background: var(--input-bg);
   color: var(--color-text-primary);
@@ -259,11 +275,12 @@ function handleSubmit(): void {
   justify-content: flex-end;
   gap: var(--space-3);
   padding-top: var(--space-2);
-  border-top: 1px solid var(--card-border);
+  border-top: var(--card-border-line);
 }
 
 .btn-primary,
 .btn-secondary {
+  min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);
   font-size: var(--font-size-sm);
@@ -272,13 +289,13 @@ function handleSubmit(): void {
 }
 
 .btn-primary {
-  border: 1px solid var(--button-primary-bg);
+  border: var(--border-width-thin) solid var(--button-primary-bg);
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
 }
 
 .btn-secondary {
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   background: var(--button-bg);
   color: var(--button-fg);
 }

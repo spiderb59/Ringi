@@ -3,17 +3,22 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { PendingRequestItem } from '../api/client'
-import StatusBadge from '../components/ui/StatusBadge.vue'
-import PaginationBar from '../components/ui/PaginationBar.vue'
 import DecisionModal, { type DecisionAction } from '../components/ui/DecisionModal.vue'
+import PaginationBar from '../components/ui/PaginationBar.vue'
+import StatusBadge from '../components/ui/StatusBadge.vue'
+import { useFormatters } from '../composables/useFormatters'
+import { useLocalized } from '../composables/useLocalized'
 import { useWorkflow } from '../composables/useWorkflow'
+import { DEFAULT_PAGE_SIZE } from '../constants/limits'
 import { formatWaitTime, sortOldestWaitingFirst } from '../utils/waitTime'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const router = useRouter()
 const wf = useWorkflow()
+const fmt = useFormatters()
+const { currentLocale } = useLocalized()
 
-const limit = ref(20)
+const limit = ref(DEFAULT_PAGE_SIZE)
 const offset = ref(0)
 
 const modalOpen = ref(false)
@@ -25,14 +30,13 @@ const sortedItems = computed(() =>
     wf.pendingItems.value.map((it) => ({ ...it, activated_at: it.pending_activated_at })),
   ),
 )
-const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
 
 async function reload(): Promise<void> {
   await wf.fetchPending(limit.value, offset.value)
 }
 
-function onPageChange(nextOffset: number): void {
-  offset.value = nextOffset
+function onPageChange(page: number): void {
+  offset.value = Math.max(0, (page - 1) * limit.value)
   void reload()
 }
 
@@ -61,11 +65,6 @@ async function confirmDecision(comment: string): Promise<void> {
 
 function openDetail(id: string): void {
   void router.push(`/requests/${encodeURIComponent(id)}`)
-}
-
-function formatYen(amount: number | null | undefined): string {
-  if (amount == null) return '—'
-  return `¥${amount.toLocaleString(currentLocale.value === 'ja' ? 'ja-JP' : 'en-US')}`
 }
 
 function waitInfo(item: PendingRequestItem) {
@@ -139,7 +138,7 @@ onMounted(() => {
                 </button>
               </td>
               <td>{{ stepName(item) }}</td>
-              <td class="mono">{{ formatYen(item.amount_yen) }}</td>
+              <td class="mono">{{ fmt.currencyYen(item.amount_yen) }}</td>
               <td>
                 <span
                   class="wait-chip"
@@ -186,7 +185,7 @@ onMounted(() => {
         :total="wf.pendingTotal.value"
         :limit="limit"
         :offset="offset"
-        @update:offset="onPageChange"
+        @update:page="onPageChange"
         @update:limit="onLimitChange"
       />
     </div>
@@ -232,7 +231,7 @@ onMounted(() => {
 
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -241,8 +240,13 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   border-color: var(--color-border-alert);
   color: var(--color-status-alert);
+}
+
+.error-panel p {
+  margin: 0;
 }
 
 .table-panel {
@@ -264,16 +268,17 @@ onMounted(() => {
 .data-table td {
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
   vertical-align: middle;
 }
 
 .data-table th {
   font-size: var(--font-size-xs);
   font-weight: 700;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  background: var(--color-bg-canvas);
+  background: var(--table-header-bg);
   position: sticky;
   top: 0;
 }
@@ -310,7 +315,7 @@ onMounted(() => {
 
 .wait-chip-stale {
   color: var(--color-status-alert);
-  border: 1px solid var(--color-border-alert);
+  border: var(--border-width-thin) solid var(--color-border-alert);
   background: var(--color-bg-surface);
   font-weight: 700;
 }
@@ -331,13 +336,18 @@ onMounted(() => {
   gap: var(--space-3);
 }
 
+.empty-state p {
+  margin: 0;
+}
+
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;

@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { RoleDetail } from '../../../api/client'
 import type { RoleSort } from '../../../composables/useAdminRoles'
+import { useLocalized } from '../../../composables/useLocalized'
 
 const props = defineProps<{
   roles: RoleDetail[]
@@ -18,7 +19,8 @@ const emit = defineEmits<{
   createNew: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 
 function ariaSortFor(column: 'code' | 'name'): 'ascending' | 'descending' | 'none' {
   if (props.sort === column) return 'ascending'
@@ -32,8 +34,13 @@ function sortGlyph(column: 'code' | 'name'): string {
   return '⇅'
 }
 
+const DESCENDING_SORT: Record<'code' | 'name', RoleSort> = {
+  code: '-code',
+  name: '-name',
+}
+
 function toggleSort(column: 'code' | 'name'): void {
-  emit('sort', props.sort === column ? (`-${column}` as RoleSort) : column)
+  emit('sort', props.sort === column ? DESCENDING_SORT[column] : column)
 }
 </script>
 
@@ -88,7 +95,7 @@ function toggleSort(column: 'code' | 'name'): void {
                 {{ role.is_system ? t('admin.roles.systemBadge') : t('admin.roles.customBadge') }}
               </span>
             </td>
-            <td class="nowrap">{{ locale === 'ja' ? role.name_ja : role.name_en }}</td>
+            <td class="nowrap">{{ pick(role, 'name') }}</td>
             <td class="mono nowrap">{{ role.user_count }}</td>
             <td>
               <span v-if="role.permissions.length === 0" class="muted">{{ t('admin.none') }}</span>
@@ -135,7 +142,7 @@ function toggleSort(column: 'code' | 'name'): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   overflow: hidden;
 }
@@ -165,7 +172,7 @@ function toggleSort(column: 'code' | 'name'): void {
   z-index: 1;
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -173,7 +180,7 @@ function toggleSort(column: 'code' | 'name'): void {
 .data-table td {
   text-align: left;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: var(--card-border-line);
   vertical-align: middle;
 }
 .data-table tbody tr:last-child td {
@@ -217,7 +224,7 @@ function toggleSort(column: 'code' | 'name'): void {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--color-bg-canvas);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--color-text-accent);
@@ -232,7 +239,7 @@ function toggleSort(column: 'code' | 'name'): void {
 .btn {
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;

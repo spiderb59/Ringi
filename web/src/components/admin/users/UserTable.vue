@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, ref, type ComponentPublicInstance } from 'vu
 import { useI18n } from 'vue-i18n'
 import type { AdminDepartmentDetail, AdminUserDetail, DepartmentTier } from '../../../api/client'
 import type { UserSort } from '../../../composables/useAdminUsers'
+import { useLocalized } from '../../../composables/useLocalized'
 
 const props = defineProps<{
   users: AdminUserDetail[]
@@ -24,7 +25,8 @@ const emit = defineEmits<{
   createNew: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 
 const openMenuUserId = ref<string | null>(null)
 const menuPos = ref<{ top: number; right: number }>({ top: 0, right: 0 })
@@ -40,7 +42,13 @@ function setTriggerRef(userId: string, el: Element | ComponentPublicInstance | n
 }
 
 function setMenuPanelRef(el: Element | ComponentPublicInstance | null): void {
-  menuPanelRef.value = el instanceof HTMLElement ? el : null
+  if (el instanceof HTMLElement) {
+    menuPanelRef.value = el
+    el.style.setProperty('--user-menu-top', `${menuPos.value.top}px`)
+    el.style.setProperty('--user-menu-right', `${menuPos.value.right}px`)
+  } else {
+    menuPanelRef.value = null
+  }
 }
 
 function hasOverflowActions(user: AdminUserDetail): boolean {
@@ -97,8 +105,8 @@ function closeMenu(returnFocus: boolean): void {
 }
 
 function onOutsidePointerDown(event: PointerEvent): void {
-  const target = event.target as Node | null
-  if (!target) return
+  const target = event.target
+  if (!(target instanceof Node)) return
   if (menuPanelRef.value?.contains(target)) return
   const userId = openMenuUserId.value
   if (userId && menuTriggerRefs.get(userId)?.contains(target)) return
@@ -158,7 +166,7 @@ onBeforeUnmount(() => {
 function deptName(deptId: string): string {
   const dept = props.departments.find((d) => d.id === deptId)
   if (!dept) return deptId
-  return locale.value === 'ja' ? dept.name_ja : dept.name_en
+  return pick(dept, 'name')
 }
 
 function tierText(tier: DepartmentTier): string {
@@ -179,8 +187,13 @@ function sortGlyph(column: 'email' | 'name'): string {
   return '⇅'
 }
 
+const DESCENDING_SORT: Record<'email' | 'name', UserSort> = {
+  email: '-email',
+  name: '-name',
+}
+
 function toggleSort(column: 'email' | 'name'): void {
-  emit('sort', props.sort === column ? (`-${column}` as UserSort) : column)
+  emit('sort', props.sort === column ? DESCENDING_SORT[column] : column)
 }
 </script>
 
@@ -246,7 +259,7 @@ function toggleSort(column: 'email' | 'name'): void {
         <tbody>
           <tr v-for="u in users" :key="u.id" :data-testid="`user-row-${u.email}`">
             <td class="mono nowrap">{{ u.email }}</td>
-            <td class="nowrap">{{ locale === 'ja' ? u.display_name_ja : u.display_name_en }}</td>
+            <td class="nowrap">{{ pick(u, 'display_name') }}</td>
             <td class="nowrap">{{ deptName(u.department_id) }}</td>
             <td class="nowrap">{{ tierText(u.department_tier) }}</td>
             <td class="nowrap">{{ u.roles.join(', ') || t('admin.none') }}</td>
@@ -288,7 +301,6 @@ function toggleSort(column: 'email' | 'name'): void {
                     :ref="setMenuPanelRef"
                     class="action-menu"
                     role="menu"
-                    :style="{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }"
                     @keydown="onMenuKeydown"
                   >
                     <button
@@ -338,7 +350,7 @@ function toggleSort(column: 'email' | 'name'): void {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: 0;
   overflow: hidden;
@@ -373,7 +385,7 @@ function toggleSort(column: 'email' | 'name'): void {
   z-index: 1;
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -381,7 +393,7 @@ function toggleSort(column: 'email' | 'name'): void {
 .data-table td {
   text-align: left;
   padding: var(--space-2);
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: var(--card-border-line);
   vertical-align: middle;
 }
 .data-table tbody tr:last-child td {
@@ -421,13 +433,15 @@ function toggleSort(column: 'email' | 'name'): void {
 }
 .action-menu {
   position: fixed;
+  top: var(--user-menu-top, 0);
+  right: var(--user-menu-right, 0);
   z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   min-width: var(--size-menu-min);
   padding: var(--space-1);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-elevated);
 }
@@ -473,7 +487,7 @@ function toggleSort(column: 'email' | 'name'): void {
 .btn {
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   cursor: pointer;

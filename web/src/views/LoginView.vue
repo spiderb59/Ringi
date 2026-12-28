@@ -141,7 +141,7 @@ async function handleSubmit(): Promise<void> {
   max-width: var(--size-auth-card);
   margin: 0 auto var(--space-6);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -166,7 +166,7 @@ async function handleSubmit(): Promise<void> {
 .alert-error {
   margin: 0 0 var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-alert);
+  border: var(--border-width-thin) solid var(--color-border-alert);
   border-radius: var(--radius-sm);
   background: var(--color-bg-subtle);
   color: var(--color-status-alert);
@@ -195,7 +195,7 @@ async function handleSubmit(): Promise<void> {
   font-family: var(--font-ui);
   font-size: var(--font-size-base);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -219,7 +219,7 @@ async function handleSubmit(): Promise<void> {
   font-weight: 600;
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
-  border: 1px solid var(--button-primary-bg);
+  border: var(--border-width-thin) solid var(--button-primary-bg);
   padding: var(--button-padding-y) var(--button-padding-x);
   border-radius: var(--button-radius);
   cursor: pointer;

@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  left: var(--offset-offscreen);
   top: var(--space-2);
   z-index: var(--z-toast);
   background: var(--button-primary-bg);
@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     padding: var(--space-3) var(--space-4);
     background: var(--color-bg-surface);
-    border-bottom: 1px solid var(--color-border-default);
+    border-bottom: var(--table-border-line);
   }
 
   .mobile-brand {
@@ -382,7 +382,7 @@ onBeforeUnmount(() => {
   .menu-toggle {
     min-width: var(--size-control-min-h);
     min-height: var(--size-control-min-h);
-    border: 1px solid var(--button-border);
+    border: var(--button-border-line);
     border-radius: var(--button-radius);
     background: var(--button-bg);
     color: var(--button-fg);
@@ -415,6 +415,20 @@ onBeforeUnmount(() => {
 
   .content-area {
     padding: var(--space-4);
+  }
+}
+
+@media print {
+  .skip-link,
+  .mobile-topbar,
+  .mobile-backdrop,
+  .sidebar-slot {
+    display: none;
+  }
+
+  .content-area {
+    max-width: none;
+    padding: 0;
   }
 }
 </style>

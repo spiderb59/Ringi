@@ -2,13 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import StatusBadge from '../components/ui/StatusBadge.vue'
 import DecisionModal, { type DecisionAction } from '../components/ui/DecisionModal.vue'
-import { useAuthStore } from '../stores/auth'
-import { useWorkflow } from '../composables/useWorkflow'
+import StatusBadge from '../components/ui/StatusBadge.vue'
+import RequestCommentsPanel from '../components/workflow/RequestCommentsPanel.vue'
+import RequestTimelinePanel from '../components/workflow/RequestTimelinePanel.vue'
+import RequestWatchersPanel from '../components/workflow/RequestWatchersPanel.vue'
 import { useFormatters } from '../composables/useFormatters'
+import { useWorkflow } from '../composables/useWorkflow'
+import { useAuthStore } from '../stores/auth'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -16,8 +19,6 @@ const wf = useWorkflow()
 const fmt = useFormatters()
 
 const requestId = computed(() => String(route.params.id ?? ''))
-const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
-const commentBody = ref('')
 const modalOpen = ref(false)
 const modalAction = ref<DecisionAction>('approve')
 
@@ -37,16 +38,6 @@ const canWithdraw = computed(
 const isDecided = computed(
   () => req.value?.status === 'approved' || req.value?.status === 'rejected',
 )
-
-const cycles = computed(() => {
-  const map = new Map<number, NonNullable<typeof req.value>['steps']>()
-  for (const st of req.value?.steps ?? []) {
-    const arr = map.get(st.cycle) ?? []
-    arr.push(st)
-    map.set(st.cycle, arr)
-  }
-  return Array.from(map.entries()).sort((a, b) => a[0] - b[0])
-})
 
 function openModal(action: DecisionAction): void {
   modalAction.value = action
@@ -70,15 +61,9 @@ async function submitDraft(): Promise<void> {
   await wf.submitDraft(req.value.id)
 }
 
-async function submitComment(): Promise<void> {
-  if (!req.value || !commentBody.value.trim()) return
-  const ok = await wf.postComment(req.value.id, commentBody.value.trim())
-  if (ok) commentBody.value = ''
-}
-
-function formatYen(amount: number | null | undefined): string {
-  if (amount == null) return '—'
-  return `¥${amount.toLocaleString(currentLocale.value === 'ja' ? 'ja-JP' : 'en-US')}`
+async function handlePostComment(body: string): Promise<void> {
+  if (!req.value) return
+  await wf.postComment(req.value.id, body)
 }
 
 onMounted(() => {
@@ -96,8 +81,15 @@ onMounted(() => {
       <span>{{ req ? `#${req.request_number}` : '…' }}</span>
     </nav>
 
-    <div v-if="wf.loading.value && !req" class="panel">{{ t('workflow.loading') }}</div>
-    <div v-else-if="!req" class="panel error-panel" role="alert">{{ wf.error.value }}</div>
+    <div v-if="wf.loading.value && !req" class="panel" aria-busy="true" aria-live="polite">
+      {{ t('workflow.loading') }}
+    </div>
+    <div v-else-if="!req" class="panel error-panel" role="alert">
+      <p>{{ wf.error.value }}</p>
+      <button type="button" class="btn" @click="wf.fetchDetail(requestId)">
+        {{ t('workflow.retry') }}
+      </button>
+    </div>
 
     <template v-else>
       <header class="page-header">
@@ -107,7 +99,7 @@ onMounted(() => {
             <StatusBadge :status="req.status" />
           </div>
           <p class="page-subtitle mono">
-            #{{ req.request_number }} · {{ formatYen(req.amount_yen) }} ·
+            #{{ req.request_number }} · {{ fmt.currencyYen(req.amount_yen) }} ·
             {{ t('workflow.cycleLabel', { cycle: req.cycle }) }}
           </p>
         </div>
@@ -191,74 +183,21 @@ onMounted(() => {
         </p>
       </div>
 
-      <div class="panel" data-testid="detail-timeline">
-        <h2 class="section-title">{{ t('workflow.timelineTitle') }}</h2>
-        <div v-for="[cycleNo, steps] in cycles" :key="cycleNo" class="cycle-block">
-          <h3 class="cycle-heading">{{ t('workflow.cycleLabel', { cycle: cycleNo }) }}</h3>
-          <ol class="step-list">
-            <li v-for="st in steps" :key="st.id" class="step-item">
-              <div class="step-header">
-                <span class="step-title">
-                  {{ st.position }}. {{ currentLocale === 'en' ? st.name_en : st.name_ja }}
-                </span>
-                <StatusBadge :status="st.status" />
-              </div>
-              <p v-if="st.comment" class="step-comment">{{ st.comment }}</p>
-              <p v-if="st.decided_at" class="step-time mono">{{ fmt.dateTime(st.decided_at) }}</p>
-            </li>
-          </ol>
-        </div>
-      </div>
+      <RequestTimelinePanel :steps="req.steps" />
 
-      <div class="panel" data-testid="detail-watchers">
-        <h2 class="section-title">{{ t('workflow.watchersTitle') }}</h2>
-        <ul v-if="wf.watchers.value.length > 0" class="watcher-list">
-          <li v-for="w in wf.watchers.value" :key="w.user_id" class="watcher-item">
-            <span>{{ currentLocale === 'en' ? w.display_name_en : w.display_name_ja }}</span>
-            <button
-              v-if="isApplicant"
-              type="button"
-              class="btn btn-sm"
-              @click="wf.removeWatcher(req.id, w.user_id)"
-            >
-              {{ t('workflow.remove') }}
-            </button>
-          </li>
-        </ul>
-        <p v-else class="muted-text">{{ t('workflow.watchersEmpty') }}</p>
-      </div>
+      <RequestWatchersPanel
+        :watchers="wf.watchers.value"
+        :can-manage="isApplicant"
+        :busy="wf.saving.value"
+        @remove="wf.removeWatcher(req.id, $event)"
+      />
 
-      <div class="panel" data-testid="detail-comments">
-        <h2 class="section-title">{{ t('workflow.commentsTitle') }}</h2>
-        <ul v-if="wf.comments.value.length > 0" class="comment-list">
-          <li v-for="cm in wf.comments.value" :key="cm.id" class="comment-item">
-            <div class="comment-meta">
-              <strong>{{ currentLocale === 'en' ? cm.author_name_en : cm.author_name_ja }}</strong>
-              <span class="mono">{{ fmt.dateTime(cm.created_at) }}</span>
-            </div>
-            <p class="comment-body">{{ cm.body }}</p>
-          </li>
-        </ul>
-        <p v-else class="muted-text">{{ t('workflow.commentsEmpty') }}</p>
-
-        <form v-if="req.status !== 'draft'" class="comment-form" @submit.prevent="submitComment">
-          <textarea
-            v-model="commentBody"
-            rows="2"
-            class="input textarea"
-            :placeholder="t('workflow.commentPlaceholder')"
-            data-testid="comment-input"
-          />
-          <button
-            type="submit"
-            class="btn btn-primary"
-            :disabled="wf.saving.value || !commentBody.trim()"
-            data-testid="comment-submit-btn"
-          >
-            {{ t('workflow.postComment') }}
-          </button>
-        </form>
-      </div>
+      <RequestCommentsPanel
+        :comments="wf.comments.value"
+        :can-comment="req.status !== 'draft'"
+        :busy="wf.saving.value"
+        @post="handlePostComment"
+      />
     </template>
 
     <DecisionModal
@@ -291,7 +230,12 @@ onMounted(() => {
   background: transparent;
   padding: 0;
   color: var(--color-text-accent);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.crumb-link:hover {
+  text-decoration: underline;
 }
 
 .page-header {
@@ -331,14 +275,22 @@ onMounted(() => {
 
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
 
 .error-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
   color: var(--color-status-alert);
   border-color: var(--color-border-alert);
+}
+
+.error-panel p {
+  margin: 0;
 }
 
 .action-bar {
@@ -367,77 +319,6 @@ onMounted(() => {
   font-size: var(--font-size-sm);
 }
 
-.cycle-heading {
-  margin: var(--space-3) 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.step-list,
-.watcher-list,
-.comment-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.step-item,
-.comment-item {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-canvas);
-}
-
-.step-header,
-.comment-meta,
-.watcher-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.step-title {
-  font-weight: 600;
-  font-size: var(--font-size-sm);
-}
-
-.step-comment,
-.comment-body {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-sm);
-}
-
-.step-time,
-.muted-text {
-  margin: var(--space-1) 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.comment-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  align-items: flex-end;
-}
-
-.input {
-  width: 100%;
-  padding: var(--input-padding-y) var(--input-padding-x);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--input-radius);
-  font-size: var(--font-size-sm);
-  font-family: var(--font-ui);
-  color: var(--color-text-primary);
-}
-
 .mono {
   font-family: var(--font-mono);
 }
@@ -445,19 +326,14 @@ onMounted(() => {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
-}
-
-.btn-sm {
-  min-height: auto;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-xs);
 }
 
 .btn-primary {
@@ -469,5 +345,10 @@ onMounted(() => {
 .btn-danger-outline {
   color: var(--color-status-alert);
   border-color: var(--color-border-alert);
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 </style>

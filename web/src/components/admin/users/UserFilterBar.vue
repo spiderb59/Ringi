@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { AdminDepartmentDetail, DepartmentTier } from '../../../api/client'
+import type { AdminDepartmentDetail } from '../../../api/client'
+import { useLocalized } from '../../../composables/useLocalized'
 import type { UserFilterState } from '../../../composables/useAdminUsers'
 
 const props = defineProps<{
@@ -13,7 +14,8 @@ const emit = defineEmits<{
   apply: [filters: UserFilterState]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 
 const filters = reactive<UserFilterState>({
   search: props.modelValue.search,
@@ -56,8 +58,8 @@ function scheduleSearchEmit(): void {
 function clearAll(): void {
   filters.search = ''
   filters.department_id = ''
-  filters.department_tier = '' as '' | DepartmentTier
-  filters.status = '' as '' | 'active' | 'inactive'
+  filters.department_tier = ''
+  filters.status = ''
   emitNow()
 }
 
@@ -89,7 +91,7 @@ onBeforeUnmount(() => {
       >
         <option value="">{{ t('admin.users.filterAll') }}</option>
         <option v-for="d in departments" :key="d.id" :value="d.id">
-          {{ locale === 'ja' ? d.name_ja : d.name_en }}
+          {{ pick(d, 'name') }}
         </option>
       </select>
     </label>
@@ -127,7 +129,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--space-4);
 }
@@ -144,12 +146,12 @@ onBeforeUnmount(() => {
   color: var(--color-text-muted);
 }
 .field-search {
-  flex: 1 1 14rem;
+  flex: 1 1 var(--size-search-min);
 }
 .field input,
 .field select {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -164,7 +166,7 @@ onBeforeUnmount(() => {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);

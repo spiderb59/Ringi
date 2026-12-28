@@ -2,17 +2,19 @@
 import { computed, onMounted, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import ChainPreviewPanel from '../components/workflow/ChainPreviewPanel.vue'
+import { useLocalized } from '../composables/useLocalized'
 import { useWorkflow } from '../composables/useWorkflow'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const wf = useWorkflow()
+const { pick } = useLocalized()
 
 const editId = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
 const isEdit = computed(() => Boolean(editId.value))
 const isResubmit = computed(() => wf.detail.value?.status === 'returned')
-const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
 
 const form = reactive({
   request_type_id: '',
@@ -127,7 +129,7 @@ onMounted(async () => {
       }
       await wf.loadPreview(existing.request_type_id, existing.amount_yen ?? null)
     }
-  } else if (wf.requestTypes.value.length > 0) {
+  } else if (wf.requestTypes.value[0]) {
     form.request_type_id = wf.requestTypes.value[0].id
   }
 })
@@ -168,7 +170,7 @@ onMounted(async () => {
             data-testid="compose-type-select"
           >
             <option v-for="rt in wf.requestTypes.value" :key="rt.id" :value="rt.id">
-              {{ currentLocale === 'en' ? rt.name_en : rt.name_ja }}
+              {{ pick(rt, 'name') }}
             </option>
           </select>
         </div>
@@ -204,7 +206,7 @@ onMounted(async () => {
 
         <div v-for="def in selectedType?.field_defs ?? []" :key="def.key" class="field-group">
           <label :for="`field-${def.key}`" class="field-label">
-            {{ currentLocale === 'en' ? def.label_en : def.label_ja }}
+            {{ pick(def, 'label') }}
             <span v-if="def.required">*</span>
           </label>
           <input
@@ -253,24 +255,7 @@ onMounted(async () => {
         </div>
       </form>
 
-      <aside class="panel preview-panel" data-testid="chain-preview-panel">
-        <h2 class="preview-title">{{ t('workflow.chainPreviewTitle') }}</h2>
-        <p class="preview-hint">{{ t('workflow.chainPreviewHint') }}</p>
-        <ol v-if="wf.preview.value && wf.preview.value.steps.length > 0" class="preview-steps">
-          <li v-for="step in wf.preview.value.steps" :key="step.position" class="preview-step">
-            <span class="step-pos">{{ step.position }}</span>
-            <div>
-              <div class="step-name">
-                {{ currentLocale === 'en' ? step.name_en : step.name_ja }}
-              </div>
-              <div class="step-assignee">
-                {{ currentLocale === 'en' ? step.approver_name_en : step.approver_name_ja }}
-              </div>
-            </div>
-          </li>
-        </ol>
-        <p v-else class="preview-empty">{{ t('workflow.chainPreviewEmpty') }}</p>
-      </aside>
+      <ChainPreviewPanel :preview="wf.preview.value" />
     </div>
   </section>
 </template>
@@ -294,7 +279,12 @@ onMounted(async () => {
   background: transparent;
   padding: 0;
   color: var(--color-text-accent);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.crumb-link:hover {
+  text-decoration: underline;
 }
 
 .page-title {
@@ -319,7 +309,7 @@ onMounted(async () => {
 
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }
@@ -346,7 +336,7 @@ onMounted(async () => {
   min-height: var(--size-control-min-h);
   padding: var(--input-padding-y) var(--input-padding-x);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
@@ -363,6 +353,7 @@ onMounted(async () => {
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   padding-top: var(--space-2);
@@ -371,10 +362,11 @@ onMounted(async () => {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
@@ -392,59 +384,8 @@ onMounted(async () => {
   color: var(--color-text-muted);
 }
 
-.preview-title {
-  margin: 0 0 var(--space-1);
-  font-size: var(--font-size-base);
-  color: var(--color-text-accent);
-}
-
-.preview-hint,
-.preview-empty {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.preview-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.preview-step {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-canvas);
-}
-
-.step-pos {
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-lg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.step-name {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.step-assignee {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 </style>

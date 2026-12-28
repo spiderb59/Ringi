@@ -21,7 +21,7 @@ const { t } = useI18n()
   max-width: var(--size-auth-card);
   padding: var(--space-8);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
 }
 

@@ -92,7 +92,7 @@ onMounted(async () => {
 }
 .state-box {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }

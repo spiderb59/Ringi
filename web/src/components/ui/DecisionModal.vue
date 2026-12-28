@@ -170,7 +170,7 @@ function submit(): void {
   max-width: var(--size-auth-card);
   padding: var(--card-padding);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   box-shadow: var(--shadow-elevated);
 }
@@ -209,7 +209,7 @@ function submit(): void {
   width: 100%;
   padding: var(--input-padding-y) var(--input-padding-x);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   font-family: var(--font-ui);
   font-size: var(--font-size-sm);
@@ -247,7 +247,7 @@ function submit(): void {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);

@@ -46,8 +46,8 @@ const visiblePages = computed<number[]>(() => {
 })
 
 function handleSizeChange(event: Event): void {
-  const target = event.target as HTMLSelectElement
-  const nextLimit = Number.parseInt(target.value, 10)
+  if (!(event.target instanceof HTMLSelectElement)) return
+  const nextLimit = Number.parseInt(event.target.value, 10)
   if (Number.isFinite(nextLimit) && nextLimit > 0) {
     emit('update:limit', nextLimit)
   }
@@ -129,7 +129,7 @@ function goToPage(page: number): void {
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   font-size: var(--font-size-sm);
 }
@@ -158,7 +158,7 @@ function goToPage(page: number): void {
 
 .page-size-select {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--space-1) var(--space-2);
   color: var(--color-text-primary);
@@ -177,7 +177,7 @@ function goToPage(page: number): void {
   min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   background: var(--button-bg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   color: var(--button-fg);
   font-family: var(--font-mono);

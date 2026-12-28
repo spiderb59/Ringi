@@ -76,9 +76,8 @@ function fieldLabel(field: string, t: TranslateFn): string {
 }
 
 function isTimeoutError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false
-  const name = (error as { name?: unknown }).name
-  return name === 'AbortError' || name === 'TimeoutError'
+  if (typeof error !== 'object' || error === null || !('name' in error)) return false
+  return error.name === 'AbortError' || error.name === 'TimeoutError'
 }
 
 function isNetworkError(error: unknown): boolean {

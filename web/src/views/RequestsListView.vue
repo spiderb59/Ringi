@@ -3,24 +3,38 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { RequestStatus } from '../api/client'
-import StatusBadge from '../components/ui/StatusBadge.vue'
 import PaginationBar from '../components/ui/PaginationBar.vue'
-import { useWorkflow, type RequestListScope } from '../composables/useWorkflow'
+import StatusBadge from '../components/ui/StatusBadge.vue'
 import { useFormatters } from '../composables/useFormatters'
+import { useWorkflow, type RequestListScope } from '../composables/useWorkflow'
+import { DEFAULT_PAGE_SIZE } from '../constants/limits'
 
 const props = defineProps<{
   scope: RequestListScope
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const wf = useWorkflow()
 const fmt = useFormatters()
 
+const VALID_STATUSES: readonly RequestStatus[] = [
+  'draft',
+  'in_review',
+  'returned',
+  'approved',
+  'rejected',
+  'withdrawn',
+]
+
+function isRequestStatus(value: string): value is RequestStatus {
+  return (VALID_STATUSES as readonly string[]).includes(value)
+}
+
 const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
 const statusFilter = ref<string>(typeof route.query.status === 'string' ? route.query.status : '')
-const limit = ref(Number(route.query.limit) || 20)
+const limit = ref(Number(route.query.limit) || DEFAULT_PAGE_SIZE)
 const offset = ref(Number(route.query.offset) || 0)
 
 const heading = computed(() => {
@@ -35,27 +49,27 @@ const subtitle = computed(() => {
   return t('workflow.mySubtitle')
 })
 
-const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
-
 async function reload(): Promise<void> {
   await wf.fetchList(props.scope, {
     search: search.value.trim() || undefined,
-    status: (statusFilter.value || undefined) as RequestStatus | undefined,
+    status: isRequestStatus(statusFilter.value) ? statusFilter.value : undefined,
     limit: limit.value,
     offset: offset.value,
   })
 }
 
+function syncQuery(): void {
+  const query: Record<string, string> = {}
+  if (search.value.trim()) query.search = search.value.trim()
+  if (statusFilter.value) query.status = statusFilter.value
+  if (limit.value !== DEFAULT_PAGE_SIZE) query.limit = String(limit.value)
+  if (offset.value > 0) query.offset = String(offset.value)
+  void router.replace({ query })
+}
+
 function applyFilters(): void {
   offset.value = 0
-  void router.replace({
-    query: {
-      ...(search.value.trim() ? { search: search.value.trim() } : {}),
-      ...(statusFilter.value ? { status: statusFilter.value } : {}),
-      limit: String(limit.value),
-      offset: '0',
-    },
-  })
+  syncQuery()
   void reload()
 }
 
@@ -67,20 +81,17 @@ function clearFilters(): void {
   void reload()
 }
 
-function onPageChange(nextOffset: number): void {
-  offset.value = nextOffset
+function onPageChange(page: number): void {
+  offset.value = Math.max(0, (page - 1) * limit.value)
+  syncQuery()
   void reload()
 }
 
 function onLimitChange(nextLimit: number): void {
   limit.value = nextLimit
   offset.value = 0
+  syncQuery()
   void reload()
-}
-
-function formatYen(amount: number | null | undefined): string {
-  if (amount == null) return '—'
-  return `¥${amount.toLocaleString(currentLocale.value === 'ja' ? 'ja-JP' : 'en-US')}`
 }
 
 watch(
@@ -144,6 +155,11 @@ onMounted(() => {
       </div>
     </form>
 
+    <div v-if="wf.error.value" class="panel error-panel" role="alert">
+      <p>{{ wf.error.value }}</p>
+      <button type="button" class="btn" @click="reload">{{ t('workflow.retry') }}</button>
+    </div>
+
     <div class="panel table-panel" :aria-busy="wf.loading.value">
       <div v-if="wf.loading.value && wf.listItems.value.length === 0" class="empty-state">
         {{ t('workflow.loading') }}
@@ -186,7 +202,7 @@ onMounted(() => {
                   {{ item.title }}
                 </button>
               </td>
-              <td class="mono">{{ formatYen(item.amount_yen) }}</td>
+              <td class="mono">{{ fmt.currencyYen(item.amount_yen) }}</td>
               <td><StatusBadge :status="item.status" /></td>
               <td class="mono">{{ item.cycle }}</td>
               <td class="mono">{{ fmt.dateTime(item.updated_at) }}</td>
@@ -200,7 +216,7 @@ onMounted(() => {
         :total="wf.listTotal.value"
         :limit="limit"
         :offset="offset"
-        @update:offset="onPageChange"
+        @update:page="onPageChange"
         @update:limit="onLimitChange"
       />
     </div>
@@ -237,9 +253,22 @@ onMounted(() => {
 
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
+}
+
+.error-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  border-color: var(--color-border-alert);
+  color: var(--color-status-alert);
+}
+
+.error-panel p {
+  margin: 0;
 }
 
 .search-bar {
@@ -272,8 +301,9 @@ onMounted(() => {
   min-height: var(--size-control-min-h);
   padding: var(--input-padding-y) var(--input-padding-x);
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
 }
@@ -297,15 +327,18 @@ onMounted(() => {
 .data-table td {
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: var(--table-border-line);
 }
 
 .data-table th {
   font-size: var(--font-size-xs);
   font-weight: 700;
+  letter-spacing: var(--tracking-tight);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  background: var(--color-bg-canvas);
+  background: var(--table-header-bg);
+  position: sticky;
+  top: 0;
 }
 
 .mono {
@@ -320,6 +353,7 @@ onMounted(() => {
   color: var(--color-text-accent);
   font-weight: 600;
   cursor: pointer;
+  text-align: left;
 }
 
 .link-btn:hover {
@@ -336,13 +370,18 @@ onMounted(() => {
   gap: var(--space-3);
 }
 
+.empty-state p {
+  margin: 0;
+}
+
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
   color: var(--button-fg);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;

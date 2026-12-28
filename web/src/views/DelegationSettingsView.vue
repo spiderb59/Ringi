@@ -1,19 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getActiveApiClient, type DelegationItem, type UserDirectoryItem } from '../api/client'
+import { useDelegations } from '../composables/useDelegations'
 import { useFormatters } from '../composables/useFormatters'
-import { useToast } from '../composables/useToast'
-import { localizeApiError } from '../i18n/errors'
+import { useLocalized } from '../composables/useLocalized'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const fmt = useFormatters()
-const toast = useToast()
-
-const loading = ref(false)
-const saving = ref(false)
-const delegations = ref<DelegationItem[]>([])
-const users = ref<UserDirectoryItem[]>([])
+const { pick } = useLocalized()
+const del = useDelegations()
 
 const form = reactive({
   delegate_id: '',
@@ -22,60 +17,23 @@ const form = reactive({
   reason: '',
 })
 
-async function reload(): Promise<void> {
-  loading.value = true
-  try {
-    const api = getActiveApiClient()
-    const [delRes, dirRes] = await Promise.all([
-      api.listDelegations({ limit: 50, offset: 0 }),
-      api.listUserDirectory({ limit: 100, offset: 0 }),
-    ])
-    delegations.value = delRes.delegations
-    users.value = dirRes.users
-  } catch (err) {
-    toast.showError(localizeApiError(err, t).banner)
-  } finally {
-    loading.value = false
-  }
-}
-
-async function create(): Promise<void> {
-  saving.value = true
-  try {
-    await getActiveApiClient().createDelegation({
-      delegate_id: form.delegate_id,
-      starts_at: new Date(form.starts_at).toISOString(),
-      ends_at: new Date(form.ends_at).toISOString(),
-      reason: form.reason.trim(),
-    })
+async function handleCreate(): Promise<void> {
+  const ok = await del.createDelegation({
+    delegate_id: form.delegate_id,
+    starts_at: new Date(form.starts_at).toISOString(),
+    ends_at: new Date(form.ends_at).toISOString(),
+    reason: form.reason.trim(),
+  })
+  if (ok) {
     form.delegate_id = ''
     form.starts_at = ''
     form.ends_at = ''
     form.reason = ''
-    toast.showSuccess(t('delegations.toastCreated'))
-    await reload()
-  } catch (err) {
-    toast.showError(localizeApiError(err, t).banner)
-  } finally {
-    saving.value = false
-  }
-}
-
-async function revoke(id: string): Promise<void> {
-  saving.value = true
-  try {
-    await getActiveApiClient().revokeDelegation(id)
-    toast.showSuccess(t('delegations.toastRevoked'))
-    await reload()
-  } catch (err) {
-    toast.showError(localizeApiError(err, t).banner)
-  } finally {
-    saving.value = false
   }
 }
 
 onMounted(() => {
-  void reload()
+  void del.reload()
 })
 </script>
 
@@ -86,13 +44,13 @@ onMounted(() => {
       <p class="page-subtitle">{{ t('delegations.subtitle') }}</p>
     </header>
 
-    <form class="panel form-grid" data-testid="delegation-form" @submit.prevent="create">
+    <form class="panel form-grid" data-testid="delegation-form" @submit.prevent="handleCreate">
       <label class="field">
         <span>{{ t('delegations.delegateLabel') }} *</span>
         <select v-model="form.delegate_id" class="input" required>
           <option value="" disabled>{{ t('delegations.selectPlaceholder') }}</option>
-          <option v-for="u in users" :key="u.id" :value="u.id">
-            {{ locale === 'en' ? u.display_name_en : u.display_name_ja }}
+          <option v-for="u in del.users.value" :key="u.id" :value="u.id">
+            {{ pick(u, 'display_name') }}
           </option>
         </select>
       </label>
@@ -109,16 +67,26 @@ onMounted(() => {
         <input v-model="form.reason" type="text" class="input" maxlength="500" />
       </label>
       <div class="actions">
-        <button type="submit" class="btn btn-primary" :disabled="saving">
+        <button type="submit" class="btn btn-primary" :disabled="del.saving.value">
           {{ t('delegations.createBtn') }}
         </button>
       </div>
     </form>
 
-    <div class="panel" :aria-busy="loading">
-      <div v-if="delegations.length === 0" class="empty">{{ t('delegations.empty') }}</div>
+    <div v-if="del.loadError.value" class="panel error-panel" role="alert">
+      <p>{{ del.loadError.value }}</p>
+      <button type="button" class="btn" @click="del.reload">{{ t('workflow.retry') }}</button>
+    </div>
+
+    <div class="panel" :aria-busy="del.loading.value">
+      <div v-if="del.loading.value && del.delegations.value.length === 0" class="empty">
+        {{ t('workflow.loading') }}
+      </div>
+      <div v-else-if="del.delegations.value.length === 0" class="empty">
+        {{ t('delegations.empty') }}
+      </div>
       <ul v-else class="del-list">
-        <li v-for="d in delegations" :key="d.id" class="del-item">
+        <li v-for="d in del.delegations.value" :key="d.id" class="del-item">
           <div>
             <div class="mono">{{ fmt.dateTime(d.starts_at) }} → {{ fmt.dateTime(d.ends_at) }}</div>
             <div class="muted">{{ d.reason || '—' }}</div>
@@ -127,8 +95,8 @@ onMounted(() => {
             v-if="!d.revoked_at"
             type="button"
             class="btn btn-danger"
-            :disabled="saving"
-            @click="revoke(d.id)"
+            :disabled="del.saving.value"
+            @click="del.revokeDelegation(d.id)"
           >
             {{ t('delegations.revokeBtn') }}
           </button>
@@ -158,14 +126,30 @@ onMounted(() => {
 }
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
+}
+.error-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  border-color: var(--color-border-alert);
+  color: var(--color-status-alert);
+}
+.error-panel p {
+  margin: 0;
 }
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+@media (max-width: 56.25em) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .field {
   display: flex;
@@ -177,9 +161,11 @@ onMounted(() => {
 .input {
   min-height: var(--size-control-min-h);
   padding: var(--input-padding-y) var(--input-padding-x);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   background: var(--input-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
   font-size: var(--font-size-sm);
 }
 .actions {
@@ -190,9 +176,12 @@ onMounted(() => {
 .btn {
   min-height: var(--size-control-min-h);
   padding: var(--button-padding-y) var(--button-padding-x);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   background: var(--button-bg);
+  color: var(--button-fg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -205,6 +194,10 @@ onMounted(() => {
   color: var(--color-status-alert);
   border-color: var(--color-border-alert);
 }
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
 .del-list {
   list-style: none;
   margin: 0;
@@ -215,10 +208,12 @@ onMounted(() => {
 }
 .del-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   border-radius: var(--radius-sm);
 }
 .mono {

@@ -68,7 +68,7 @@ const toneClass = computed(() => {
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid var(--color-border-default);
+  border: var(--table-border-line);
   background: var(--badge-bg);
   color: var(--color-text-primary);
 }

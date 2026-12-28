@@ -7,8 +7,10 @@ import ChainStepList, {
   type EditableChainStep,
 } from '../../components/admin/request-types/ChainStepList.vue'
 import { useAdminRequestTypes } from '../../composables/useAdminRequestTypes'
+import { useLocalized } from '../../composables/useLocalized'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pick } = useLocalized()
 const route = useRoute()
 const router = useRouter()
 const {
@@ -42,6 +44,12 @@ function addStep(): void {
     target_role: 'applicant_section_chief',
     min_amount_yen: '',
   })
+}
+
+function updateStep(index: number, patch: Partial<EditableChainStep>): void {
+  const current = editableSteps.value[index]
+  if (!current) return
+  editableSteps.value[index] = { ...current, ...patch }
 }
 
 function removeStep(index: number): void {
@@ -93,7 +101,7 @@ onMounted(async () => {
 
 const typeDisplayName = computed(() => {
   if (!activeType.value) return ''
-  return locale.value === 'en' ? activeType.value.name_en : activeType.value.name_ja
+  return pick(activeType.value, 'name')
 })
 </script>
 
@@ -133,6 +141,7 @@ const typeDisplayName = computed(() => {
       :directory="directory"
       :saving="saving"
       @add="addStep"
+      @update-step="updateStep"
       @remove="removeStep"
       @move="moveStep"
       @save="handleSave"
@@ -175,14 +184,14 @@ const typeDisplayName = computed(() => {
 .form-error {
   background: var(--badge-bg);
   color: var(--badge-alert-fg);
-  border: 1px solid var(--badge-alert-fg);
+  border: var(--border-width-thin) solid var(--badge-alert-fg);
   border-radius: var(--button-radius);
   padding: var(--space-3);
   font-size: var(--font-size-sm);
 }
 .state-box {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
 }

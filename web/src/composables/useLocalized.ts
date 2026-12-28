@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 /**
@@ -19,7 +20,10 @@ export function pickLocalized<T extends string>(
 
 export function useLocalized() {
   const { locale } = useI18n()
+  const currentLocale = computed<'ja' | 'en'>(() => (locale.value === 'en' ? 'en' : 'ja'))
+
   return {
+    currentLocale,
     pick<T extends string>(
       obj: Partial<Record<`${T}_ja` | `${T}_en`, string | null | undefined>>,
       prefix: T,

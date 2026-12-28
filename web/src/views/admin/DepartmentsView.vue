@@ -25,9 +25,10 @@ function readQueryState() {
   const q = route.query
   const rawLimit = Number.parseInt(String(q.limit ?? '20'), 10)
   const rawOffset = Number.parseInt(String(q.offset ?? '0'), 10)
+  const sort: DepartmentSort = isDepartmentSort(q.sort) ? q.sort : 'code'
   return {
     search: typeof q.search === 'string' ? q.search : '',
-    sort: isDepartmentSort(q.sort) ? q.sort : ('code' as DepartmentSort),
+    sort,
     limit: Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20,
     offset: Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0,
   }
@@ -270,7 +271,7 @@ onMounted(() => {
 }
 .panel {
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  border: var(--card-border-line);
   border-radius: var(--card-radius);
   padding: var(--space-4);
 }
@@ -281,7 +282,7 @@ onMounted(() => {
   align-items: end;
 }
 .search-field {
-  flex: 1 1 16rem;
+  flex: 1 1 var(--size-search-wide);
   display: grid;
   gap: var(--space-1);
   font-size: var(--font-size-xs);
@@ -289,7 +290,7 @@ onMounted(() => {
 }
 .search-field input {
   background: var(--input-bg);
-  border: 1px solid var(--input-border);
+  border: var(--input-border-line);
   border-radius: var(--input-radius);
   padding: var(--input-padding-y) var(--input-padding-x);
   color: var(--color-text-primary);
@@ -309,7 +310,7 @@ onMounted(() => {
   min-height: var(--size-control-min-h);
   background: var(--button-bg);
   color: var(--button-fg);
-  border: 1px solid var(--button-border);
+  border: var(--button-border-line);
   border-radius: var(--button-radius);
   padding: var(--button-padding-y) var(--button-padding-x);
   font-size: var(--font-size-sm);
