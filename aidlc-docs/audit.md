@@ -1066,3 +1066,16 @@
 - **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
 - **Action**:
   1. Authored `CHANGELOG.md` for `v1.0.0` (`2026-12-29`) documenting every unit milestone (`Bootstrap`, `U0`–`U10`, including `U1-QA`, `U2.1`, and continuous fulfillment of `U4B` via `D0`–`D7` + per-unit bilingual docs), shipped domain/UI/security/observability/QA capabilities, all 9 embedded `goose` migrations (`00001_init_system_meta.sql` – `00009_audit_indexes.sql`), the `89`-operation OpenAPI 3.1 contract & 12 paginated endpoints, and the complete Architectural Decision Record index (`ADR-001`–`ADR-020` + Gate 0 `Q1=B, Q2=B, Q3=A, Q4=B`).
+
+## 2026-12-30T00:10+09:00 — `U10-C4`: Final AIDLC Close-Out Verification Sweep & `v1.0.0` Execution State Completion (`unit/10-docs-and-closeout`)
+- **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
+- **Action**:
+  1. Rebuilt `ringi-qa` (`make qa-up`) embedding the reconciled `U10-C1` bilingual `docs/{jp,en}` specifications (`24/24` screen design docs) and re-verified idempotent `make qa-seed` (`--preset=demo`, `registered_patterns: 12`, `status: "completed"`).
+  2. Executed the full `v1.0.0` close-out verification sweep across all static, vulnerability, unit, PostgreSQL `-race` integration, and parallel browser E2E gates:
+     - `make lint` → `0 issues.` (`gofmt`, `check_go_version.py` Go `1.26`, `check_ctx.py`, `check_config_docs.py` + 5 unit tests, `check_screen_docs.py` `24/24` screen docs, `go vet ./...`, `golangci-lint` v2.15.0 incl. `depguard` & `gosec`, `go test -short -race ./...`, `docs/en` ↔ `docs/jp` file parity diff empty, `validate-tokens.cjs` `0` violations, `vue-tsc --noEmit` clean, Vitest `20` files / `93` tests passed).
+     - `make vulncheck` (`govulncheck ./...`) → `No vulnerabilities found. Your code is affected by 0 vulnerabilities.`
+     - `make test-all` → exit `0`:
+       - `make test-unit` (`go test -short -race ./...` + Vitest `20/20` files, `93/93` tests in `3.36s`).
+       - `make test-endpoint` (`go test -race ./...` over `testcontainers-go` `postgres:17-alpine`: `cmd/ringi` `36.630s`, `internal/endpoint` `306.854s`, `internal/httpapi` `2.154s`, all domain/store packages green, `89/89` OpenAPI operations, 5-department IDOR matrix, `SELECT ... FOR UPDATE` race suites).
+       - `make test-e2e` (`npx playwright test --fail-on-flaky-tests`, `5` parallel workers, `retries: 0`, `! -f e2e/.flaky-detected.json`): **`26 passed (17.8s)`**.
+  3. Marked all checklist milestones (`Bootstrap`, `U0`–`U10`, including continuous fulfillment of `U4B`) complete in `aidlc-docs/aidlc-state.md` with empty Known Failures Register, closing out AI-DLC Construction for `v1.0.0` pending Shital's final PR review and merge.
