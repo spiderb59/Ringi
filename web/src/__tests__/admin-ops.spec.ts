@@ -44,7 +44,7 @@ describe('Unit 7 admin ops & docs views', () => {
     expect(sweep).toHaveBeenCalledTimes(1)
   })
 
-  it('switches language in embedded docs viewer', async () => {
+  it('switches language and renders formatted Markdown in embedded docs viewer', async () => {
     const listAdminDocs = vi
       .fn()
       .mockImplementation(async (lang: 'en' | 'jp') => ({ docs: [{ lang, path: 'README.md' }] }))
@@ -53,7 +53,10 @@ describe('Unit 7 admin ops & docs views', () => {
       .mockImplementation(async (lang: 'en' | 'jp', path: string) => ({
         lang,
         path,
-        content: lang === 'jp' ? '# 日本語' : '# English',
+        content:
+          lang === 'jp'
+            ? '# 日本語'
+            : '---\nscreen_id: TEST\n---\n# English\n\n| Col |\n| --- |\n| Val |\n\n[bad](javascript:alert(1))\n\n<script>alert(1)</script>',
       }))
     setActiveApiClient({ listAdminDocs, getAdminDocContent } as unknown as ApiClient)
 
@@ -61,7 +64,12 @@ describe('Unit 7 admin ops & docs views', () => {
     await flushPromises()
     await w.get('[data-testid="docs-lang-en"]').trigger('click')
     await flushPromises()
-    expect(w.get('[data-testid="docs-content"]').text()).toContain('# English')
+    const content = w.get('[data-testid="docs-content"]')
+    expect(content.get('h1').text()).toBe('English')
+    expect(content.get('table td').text()).toBe('Val')
+    expect(content.html()).not.toContain('<script')
+    expect(content.html()).not.toContain('javascript:')
+    expect(content.text()).not.toContain('screen_id: TEST')
   })
 
   it('paginates audit explorer via PaginationBar update:page event', async () => {

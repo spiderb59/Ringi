@@ -590,7 +590,8 @@
   "docsViewer": {
     "title": "Embedded Design Docs",
     "subtitle": "Read-only living architecture, schema, and screen design docs.",
-    "empty": "Select a document to view."
+    "empty": "Select a document to view.",
+    "diagramAlt": "Architecture or workflow diagram"
   },
   "titles": {
     "login": "Sign in",

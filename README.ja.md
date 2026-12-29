@@ -53,12 +53,12 @@ Ringi はこれらを PostgreSQL 17 と単一静的バイナリ（Go 1.26 + 埋�
 
 ```mermaid
 flowchart LR
-    Browser["ブラウザ SPA<br/>Vue 3 + Pinia + vue-i18n (JA/EN)<br/>3層 WCAG AA CSS トークン"] -->|同一オリジン HTTPS<br/>httpOnly Cookie + X-CSRF-Token| HTTP["単一静的 Go 1.26 バイナリ (Echo v5)<br/>CSP + 1 MiB MaxBytes + 3階層レート制限<br/>//go:embed web/dist + migrations + docs/{jp,en}"]
+    Browser["ブラウザ SPA<br/>Vue 3 + Pinia + vue-i18n (JA/EN)<br/>3層 WCAG AA CSS トークン"] -->|"同一オリジン HTTPS<br/>httpOnly Cookie + X-CSRF-Token"| HTTP["単一静的 Go 1.26 バイナリ (Echo v5)<br/>CSP + 1 MiB MaxBytes + 3階層レート制限<br/>//go:embed web/dist + migrations + docs/{jp,en}"]
     HTTP --> Domain["純粋ドメインサービス層<br/>internal/{auth,org,catalog,workflow,notify,audit,opsdash}"]
     Domain --> Store["PostgreSQL ストア層 (pgx/v5 + sqlc)<br/>SELECT ... FOR UPDATE + アドバイザリロック<br/>PII 非出力 pgx.QueryTracer"]
     Store --> PG[("PostgreSQL 17<br/>9本の goose マイグレーション<br/>不変 audit_events トリガー")]
-    HTTP -->|2FA ログイン OTP 専用<br/>TLS 1.2+ / Mailpit| SMTP["SMTP / Mailpit"]
-    Scraper["内部 Prometheus スクレイパー"] -->|METRICS_ADDR 専用<br/>(公開 HTTP_ADDR は 404)| Metrics["RED メトリクス Mux (/metrics)"]
+    HTTP -->|"2FA ログイン OTP 専用<br/>TLS 1.2+ / Mailpit"| SMTP["SMTP / Mailpit"]
+    Scraper["内部 Prometheus スクレイパー"] -->|"METRICS_ADDR 専用<br/>公開 HTTP_ADDR は 404"| Metrics["RED メトリクス Mux (/metrics)"]
 ```
 
 - **バックエンド**: Go `1.26` + `github.com/labstack/echo/v5`、標準ライブラリ優先（`context`, `errors`, `log/slog`）、CI の `depguard` による厳格なパッケージ境界強制（配線は `cmd/ringi` のみ、ドメイン層からの `net/http` / `internal/store` 参照禁止、`internal/mail`・`internal/reason` は `$gostd` のみ許可）。
