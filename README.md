@@ -53,12 +53,12 @@ Ringi replaces ad-hoc routing with a single static Go + Vue 3 binary backed by P
 
 ```mermaid
 flowchart LR
-    Browser["Browser SPA<br/>Vue 3 + Pinia + vue-i18n (JA/EN)<br/>3-Layer WCAG AA CSS Tokens"] -->|Same-Origin HTTPS<br/>httpOnly Cookie + X-CSRF-Token| HTTP["Single Static Go 1.26 Binary (Echo v5)<br/>CSP + 1 MiB MaxBytes + 3-Tier Rate Limiter<br/>//go:embed web/dist + migrations + docs/{jp,en}"]
+    Browser["Browser SPA<br/>Vue 3 + Pinia + vue-i18n (JA/EN)<br/>3-Layer WCAG AA CSS Tokens"] -->|"Same-Origin HTTPS<br/>httpOnly Cookie + X-CSRF-Token"| HTTP["Single Static Go 1.26 Binary (Echo v5)<br/>CSP + 1 MiB MaxBytes + 3-Tier Rate Limiter<br/>//go:embed web/dist + migrations + docs/{jp,en}"]
     HTTP --> Domain["Pure Domain Services<br/>internal/{auth,org,catalog,workflow,notify,audit,opsdash}"]
     Domain --> Store["PostgreSQL Store (pgx/v5 + sqlc)<br/>SELECT ... FOR UPDATE + Advisory Locks<br/>PII-Redacted pgx.QueryTracer"]
     Store --> PG[("PostgreSQL 17<br/>9 goose Migrations<br/>Immutable audit_events Trigger")]
-    HTTP -->|2FA Login OTP Only<br/>TLS 1.2+ / Mailpit| SMTP["SMTP / Mailpit"]
-    Scraper["Internal Prometheus Scraper"] -->|METRICS_ADDR Only<br/>(404 on Public HTTP_ADDR)| Metrics["RED Metrics Mux (/metrics)"]
+    HTTP -->|"2FA Login OTP Only<br/>TLS 1.2+ / Mailpit"| SMTP["SMTP / Mailpit"]
+    Scraper["Internal Prometheus Scraper"] -->|"METRICS_ADDR Only<br/>404 on Public HTTP_ADDR"| Metrics["RED Metrics Mux (/metrics)"]
 ```
 
 - **Backend**: Go `1.26` + `github.com/labstack/echo/v5`, stdlib-first (`context`, `errors`, `log/slog`), strict `depguard` import boundaries enforced in CI (`cmd/ringi` is the sole wiring root; domain packages never import `net/http` or `internal/store`; `internal/mail` and `internal/reason` allow `$gostd` only).

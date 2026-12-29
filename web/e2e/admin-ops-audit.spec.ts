@@ -19,5 +19,13 @@ test.describe('Admin ops dashboard, audit explorer, and docs viewer', () => {
     await expect(page.getByTestId('design-docs-view')).toBeVisible()
     await page.getByTestId('docs-lang-en').click()
     await expect(page.getByTestId('docs-content')).toBeVisible()
+
+    // Open architecture doc containing Mermaid diagrams and verify Markdown + SVG diagram render under strict CSP.
+    await page.getByRole('button', { name: 'architecture/system-architecture.md' }).click()
+    await expect(page.getByTestId('docs-content').locator('h1')).toBeVisible()
+    const firstDiagram = page.getByTestId('mermaid-diagram').first()
+    await expect(firstDiagram).toBeVisible()
+    const naturalWidth = await firstDiagram.evaluate((el: HTMLImageElement) => el.naturalWidth)
+    expect(naturalWidth).toBeGreaterThan(0)
   })
 })

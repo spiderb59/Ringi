@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import MermaidDiagram from '../../components/docs/MermaidDiagram.vue'
 import { useDesignDocs } from '../../composables/useDesignDocs'
+import { parseMarkdownDocument } from '../../utils/markdown'
 
 const { t } = useI18n()
 const docsState = useDesignDocs()
+
+const segments = computed(() => parseMarkdownDocument(docsState.content.value))
 
 onMounted(() => {
   void docsState.loadList()
@@ -69,9 +73,13 @@ onMounted(() => {
         </button>
       </nav>
       <article class="panel doc-body">
-        <pre v-if="docsState.content.value" class="doc-pre" data-testid="docs-content">{{
-          docsState.content.value
-        }}</pre>
+        <div v-if="segments.length > 0" class="doc-markdown" data-testid="docs-content">
+          <template v-for="(seg, idx) in segments" :key="`${docsState.selectedPath.value}-${idx}`">
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div v-if="seg.kind === 'html'" class="md-prose" v-html="seg.html" />
+            <MermaidDiagram v-else :source="seg.source" />
+          </template>
+        </div>
         <p v-else class="muted">{{ t('docsViewer.empty') }}</p>
       </article>
     </div>
@@ -159,12 +167,106 @@ onMounted(() => {
   color: var(--color-text-accent);
   font-weight: 700;
 }
-.doc-pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
+.doc-body {
+  min-width: 0;
+  overflow-x: auto;
+}
+.doc-markdown {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  line-height: 1.65;
+}
+.md-prose :deep(h1),
+.md-prose :deep(h2),
+.md-prose :deep(h3),
+.md-prose :deep(h4) {
+  font-family: var(--font-display);
+  color: var(--color-text-accent);
+  margin: var(--space-6) 0 var(--space-2);
+  line-height: 1.3;
+}
+.md-prose :deep(h1) {
+  margin-top: 0;
+  font-size: var(--font-size-xl);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--table-border-line);
+}
+.md-prose :deep(h2) {
+  font-size: var(--font-size-lg);
+}
+.md-prose :deep(h3) {
+  font-size: var(--font-size-base);
+}
+.md-prose :deep(p) {
+  margin: 0 0 var(--space-3);
+}
+.md-prose :deep(ul),
+.md-prose :deep(ol) {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-6);
+}
+.md-prose :deep(li) {
+  margin-bottom: var(--space-1);
+}
+.md-prose :deep(code) {
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
+  background: var(--color-bg-canvas);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+.md-prose :deep(pre) {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  background: var(--color-bg-canvas);
+  border: var(--table-border-line);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+.md-prose :deep(pre code) {
+  background: transparent;
+  padding: 0;
+}
+.md-prose :deep(blockquote) {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-left: var(--border-width-accent) solid var(--color-text-accent);
+  background: var(--color-bg-canvas);
+  color: var(--color-text-muted);
+}
+.md-prose :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xs);
+}
+.md-prose :deep(th),
+.md-prose :deep(td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border: var(--table-border-line);
+  vertical-align: top;
+}
+.md-prose :deep(th) {
+  background: var(--table-header-bg);
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+.md-prose :deep(a) {
+  color: var(--color-text-accent);
+  text-decoration: underline;
+}
+.md-prose :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border: var(--table-border-line);
+  border-radius: var(--radius-sm);
+}
+.md-prose :deep(hr) {
+  border: 0;
+  border-top: var(--table-border-line);
+  margin: var(--space-6) 0;
 }
 .muted {
   margin: 0;

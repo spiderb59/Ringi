@@ -4,7 +4,9 @@ routes:
   - /admin/docs
 components:
   - web/src/views/admin/DesignDocsView.vue
+  - web/src/components/docs/MermaidDiagram.vue
   - web/src/composables/useDesignDocs.ts
+  - web/src/utils/markdown.ts
 permissions:
   - admin:docs
 operations:
@@ -15,6 +17,7 @@ testids:
   - docs-lang-jp
   - docs-lang-en
   - docs-content
+  - mermaid-diagram
   - nav-admin-docs
 i18n_prefix: docsViewer
 audit_events: []
