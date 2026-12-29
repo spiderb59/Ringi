@@ -1045,3 +1045,37 @@
   1. Documented Unit 9 HTTP security headers/CSP, `1 MiB` `http.MaxBytesReader` body limits, route-wide `2fa_pending`/CSRF isolation, end-to-end `X-Request-Id` `slog` + PII-redacted `pgx.QueryTracer` correlation, and internal `METRICS_ADDR` Prometheus RED metrics (`404` on public `/metrics`) in `docs/jp/architecture/system-architecture.md` and `docs/en/architecture/system-architecture.md`.
   2. Updated `docs/jp/operations/local-setup.md` and `docs/en/operations/local-setup.md` with `make demo-seed` (`--preset=demo`, fail-closed block in `APP_ENV=production`), `make qa-seed` (`--preset=demo`), optional internal `METRICS_ADDR`, WCAG AA QA banner colour (`#9E2D0D`), and the non-bypassable `make test-all` + `make vulncheck` CI merge gates.
   3. Updated `README.md`, `README.ja.md`, `aidlc-docs/aidlc-state.md` (`U9` marked complete), and `aidlc-docs/audit.md`; verified `docs/en` ↔ `docs/jp` file parity, `check_config_docs.py`, `check_screen_docs.py`, `make lint`, `make vulncheck`, and full `make test-all` (`test-unit` + `test-endpoint` `-race` + `test-e2e`).
+
+
+## 2026-12-29T23:45+09:00 — `U10 Step 0` & `U10-C1`: Final Bilingual `docs/en/` & `docs/jp/` Accuracy Reconciliation (`unit/10-docs-and-closeout`)
+- **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
+- **Skills Audit**: Verified all Unit 10 governing skills (`brand`, `design`, `design-system`, `go-quality-gates`) present in `.agents/skills/` (no manufactured `chore(skills)` commit per Hard Rule #5). Pulled merged `main` (`9a23df9`, PR #11) and branched `unit/10-docs-and-closeout`.
+- **Action**:
+  1. Reconciled `docs/{jp,en}/database/schema.md` against all 9 shipped migrations (`00001_init_system_meta.sql` through `00009_audit_indexes.sql`): added previously omitted `00004_hash_csrf_token.sql` (`sessions.csrf_token_hash BYTEA`) and `00005_auth_throttles.sql` (`auth_throttles`), updated ER diagram 1 (`SESSIONS`, `AUTH_THROTTLES`), and updated ER diagram 2 (`DELEGATIONS`, `NOTIFICATIONS`, `STEP_INSTANCES.acted_on_behalf_of_id` & `reminded_at`).
+  2. Reconciled `docs/{jp,en}/architecture/api.md` against all `89` shipped OpenAPI 3.1 operations: expanded the server-side pagination table from 3 Unit 2 endpoints to all 12 paginated list endpoints across Units 2–7 and added §6 summarizing all `89` operations and the 3-tier (`auth` / `mutation` / `read`) rate-limiting model.
+  3. Reconciled `docs/{jp,en}/operations/qa-e2e.md` (`--preset=demo` 5-department / 10-persona / `P1`–`P10` seed, `retries: 0` `--fail-on-flaky-tests`, and the complete 13-file / 26-test E2E inventory) and `docs/{jp,en}/operations/admin-recovery.md` (documenting transactional `login_email` `auth_throttles` lockout clearance in `RecoverAdmin`).
+  4. Added the 4 remaining bilingual screen design docs (`ACCT-02-delegation-settings.md`, `ADM-OPS-01-ops-dashboard.md`, `ADM-AUD-01-audit-explorer.md`, `ADM-DOC-01-design-docs.md`), updated `SYS-01-authenticated-shell.md` with all Unit 3–7 navigation `data-testid`s, and updated `docs/{jp,en}/screens/README.md` so all 24 design docs (covering 100% of routes in `web/src/router/index.ts`) pass `scripts/check_screen_docs.py`.
+
+## 2026-12-29T23:55+09:00 — `U10-C2`: Evolve Planning READMEs into Bilingual `v1.0.0` Product Docs With Screenshots & Skill Attribution (`unit/10-docs-and-closeout`)
+- **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
+- **Action**:
+  1. Captured 8 localized `1280×800` QA showcase screenshots (`pending-dashboard.png`, `request-print.png`, `ops-dashboard.png`, `audit-explorer.png` across `docs/assets/en/` and `docs/assets/jp/`, restoring persona locales to `ja` afterward) from the live `US-23` `--preset=demo` QA stack (`:8090`), outside `docs/{en,jp}` so `docs/embed.go` binary size and `docs/en` ↔ `docs/jp` parity remain untouched.
+  2. Rewrote `README.md` and `README.ja.md` from planning tense into complete `v1.0.0` product documentation: problem statement, shipped `v1.0.0` capabilities walkthrough, 6-screen localized visual tour, Mermaid system architecture & security/observability summary, explicit **Skill-Governed Engineering Attribution** mapping all 20 Go skills from `spiderb59/go-agent-skills` (`v1.2.1`) and 6 frontend/design-system skills to concrete Ringi subsystems, `US-23` 13-account corporate demo login table, verification gates, living bilingual docs index, and completed `U0`–`U10` roadmap.
+
+## 2026-12-30T00:00+09:00 — `U10-C3`: Author `v1.0.0` `CHANGELOG.md` Covering `U0`–`U10` & `ADR-001`–`ADR-020` (`unit/10-docs-and-closeout`)
+- **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
+- **Action**:
+  1. Authored `CHANGELOG.md` for `v1.0.0` (`2026-12-29`) documenting every unit milestone (`Bootstrap`, `U0`–`U10`, including `U1-QA`, `U2.1`, and continuous fulfillment of `U4B` via `D0`–`D7` + per-unit bilingual docs), shipped domain/UI/security/observability/QA capabilities, all 9 embedded `goose` migrations (`00001_init_system_meta.sql` – `00009_audit_indexes.sql`), the `89`-operation OpenAPI 3.1 contract & 12 paginated endpoints, and the complete Architectural Decision Record index (`ADR-001`–`ADR-020` + Gate 0 `Q1=B, Q2=B, Q3=A, Q4=B`).
+
+## 2026-12-30T00:10+09:00 — `U10-C4`: Final AIDLC Close-Out Verification Sweep & `v1.0.0` Execution State Completion (`unit/10-docs-and-closeout`)
+- **User Approval**: *"perform unit 10 now"* (`2026-12-29T23:32:47+09:00`).
+- **Action**:
+  1. Rebuilt `ringi-qa` (`make qa-up`) embedding the reconciled `U10-C1` bilingual `docs/{jp,en}` specifications (`24/24` screen design docs) and re-verified idempotent `make qa-seed` (`--preset=demo`, `registered_patterns: 12`, `status: "completed"`).
+  2. Executed the full `v1.0.0` close-out verification sweep across all static, vulnerability, unit, PostgreSQL `-race` integration, and parallel browser E2E gates:
+     - `make lint` → `0 issues.` (`gofmt`, `check_go_version.py` Go `1.26`, `check_ctx.py`, `check_config_docs.py` + 5 unit tests, `check_screen_docs.py` `24/24` screen docs, `go vet ./...`, `golangci-lint` v2.15.0 incl. `depguard` & `gosec`, `go test -short -race ./...`, `docs/en` ↔ `docs/jp` file parity diff empty, `validate-tokens.cjs` `0` violations, `vue-tsc --noEmit` clean, Vitest `20` files / `93` tests passed).
+     - `make vulncheck` (`govulncheck ./...`) → `No vulnerabilities found. Your code is affected by 0 vulnerabilities.`
+     - `make test-all` → exit `0`:
+       - `make test-unit` (`go test -short -race ./...` + Vitest `20/20` files, `93/93` tests in `3.36s`).
+       - `make test-endpoint` (`go test -race ./...` over `testcontainers-go` `postgres:17-alpine`: `cmd/ringi` `36.630s`, `internal/endpoint` `306.854s`, `internal/httpapi` `2.154s`, all domain/store packages green, `89/89` OpenAPI operations, 5-department IDOR matrix, `SELECT ... FOR UPDATE` race suites).
+       - `make test-e2e` (`npx playwright test --fail-on-flaky-tests`, `5` parallel workers, `retries: 0`, `! -f e2e/.flaky-detected.json`): **`26 passed (17.8s)`**.
+  3. Marked all checklist milestones (`Bootstrap`, `U0`–`U10`, including continuous fulfillment of `U4B`) complete in `aidlc-docs/aidlc-state.md` with empty Known Failures Register, closing out AI-DLC Construction for `v1.0.0` pending Shital's final PR review and merge.

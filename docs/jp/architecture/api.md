@@ -41,11 +41,20 @@
 }
 ```
 
-| エンドポイント | 配列キー | 許可された `sort` 値 | タイブレーカー |
+| エンドポイント | 配列キー | 許可された `sort` / フィルタ | タイブレーカー |
 |---|---|---|---|
 | `GET /api/v1/admin/users` | `users` | `email`, `-email`, `name`, `-name`（既定 `email`） | `id ASC` |
 | `GET /api/v1/admin/departments` | `departments` | `code`, `-code`, `name`, `-name`（既定 `code`） | `id ASC` |
 | `GET /api/v1/admin/rbac/roles` | `roles` | `code`, `-code`, `name`, `-name`（既定 `is_system DESC, code ASC`） | `id ASC` |
+| `GET /api/v1/request-types` | `request_types` | `code`, `-code`, `name`, `-name`（既定 `code`） | `id ASC` |
+| `GET /api/v1/admin/request-types` | `request_types` | `code`, `-code`, `name`, `-name`（既定 `code`） | `id ASC` |
+| `GET /api/v1/dashboard/pending` | `requests` | `activated_at ASC`（滞留時間の長い順） | `id ASC` |
+| `GET /api/v1/requests` | `requests` | `status`, `request_type_id` フィルタ（`created_at DESC`） | `id DESC` |
+| `GET /api/v1/requests/watched` | `requests` | `status`, `request_type_id` フィルタ（`created_at DESC`） | `id DESC` |
+| `GET /api/v1/requests/department` | `requests` | `status`, `request_type_id` フィルタ（`created_at DESC`） | `id DESC` |
+| `GET /api/v1/delegations` | `delegations` | `created_at DESC` | `id DESC` |
+| `GET /api/v1/notifications` | `notifications` | `unread_only` フィルタ（`created_at DESC`） | `id DESC` |
+| `GET /api/v1/admin/audit-events` | `events` | `event_type`, `entity_type`, `actor_id`, `department_id`（`occurred_at DESC`） | `id DESC` |
 
 ### 固定カタログの例外
 
@@ -66,3 +75,11 @@
 - ロック状態はパスワード検証の **前** に検査し、同一形式の `429` `rate_limited` 応答を返します。誤パスワードおよび無効アカウントで失敗を加算し、成功時にリセットします。ロック時はメールアドレスや秘密情報を含めない `auth.login_throttled` 監査イベントを記録します。
 - **ロック DoS のトレードオフ**: メールアドレスを知る攻撃者が一時的な 15 分ロックを誘発し得るため、IP 単位の `auth` レート制限（`A2`）と自動解除で影響を制限します。
 - パスワード変更は CAS（`UPDATE users SET password_hash = $2 ... WHERE id = $1 AND password_hash = $3`）を使用し、同時変更時はセッションを失効させずに `409 Conflict` を返します。
+
+## 6. OpenAPI 3.1 エンドポイント全体像（全 89 操作）とレート制限ティア
+
+- **全 89 操作**（プローブ・契約配信 3 操作 + `/api/v1` 配下 86 操作）は `internal/httpapi/ratelimit_test.go`（`TestRateLimiter_RouteCoverage` / `TestOpenAPI_RateLimit429Coverage`）と `internal/endpoint/endpoint_postgres_test.go`（`TestOpenAPIEndpointChecklistAndQAWorkflow`）で 100% 機械検証されています。
+- **3 段階トークンバケットレート制限**（`/healthz`・`/readyz` のみ免除）:
+  - `auth`（既定 10 req/min、バースト 20、クライアント IP／IPv6 `/64` 単位）: ログイン、メール OTP 検証・再送、パスキー開始・完了、パスワード変更。
+  - `mutation`（60 req/min、バースト 30、ユーザー ID 単位）: すべての業務・アカウント・管理系の更新エンドポイント（`POST`/`PUT`/`DELETE`）。
+  - `read`（300 req/min、バースト 100、ユーザー ID または IP 単位）: `/api/v1/meta` およびすべての参照系 `GET` エンドポイント。

@@ -1,6 +1,6 @@
 # データベーススキーマ — Ringi
 
-## マイグレーション `00001` – `00003`
+## マイグレーション `00001` – `00005`（システム基盤・認証・組織・RBAC・スロットル）
 
 - `00001_init_system_meta.sql`: キーバリュー形式の `system_meta` テーブル（任意の `org.tier_labels` JSON 上書きも保持）。
 - `00002_qa_foundation.sql`:
@@ -13,7 +13,11 @@
   - `roles`, `permissions`, `role_permissions`, `user_roles`: DB 管理 RBAC（`is_system` で組込ロールを保護）。
   - `webauthn_credentials`: パスキー資格情報（`BIGINT sign_count`、`backup_eligible`、`backup_state`、所有者スコープ）。
   - `auth_challenges`: ハッシュ化メール OTP（`otp_hash`）および WebAuthn セレモニーチャレンジ。
-  - `sessions`: SHA-256 `token_hash` ベースのセッション管理（`csrf_token`、`auth_method`、`revoked_at`）。
+  - `sessions`: SHA-256 `token_hash` ベースのセッション管理（`auth_method`、`revoked_at`、`last_seen_at`）。
+- `00004_hash_csrf_token.sql`:
+  - `sessions` の平文 `csrf_token` を廃止し、ドメイン分離付き SHA-256 `csrf_token_hash BYTEA`（32 バイト固定長制約 `chk_sessions_csrf_token_hash_len`）へ移行。DB ダンプから有効な CSRF トークンが復元されるリスクを排除。
+- `00005_auth_throttles.sql`:
+  - `auth_throttles(scope, key_hash, failures, window_start, locked_until)`: マルチインスタンス環境向けのアカウント単位認証スロットル台帳（`login_email` / `password_change_user` スコープ、32 バイト SHA-256 `key_hash` 主キー）。
 
 ```mermaid
 erDiagram
@@ -100,10 +104,17 @@ erDiagram
         uuid id PK
         uuid user_id FK
         bytea token_hash UK
-        text csrf_token
+        bytea csrf_token_hash
         text auth_method
         timestamptz expires_at
         timestamptz revoked_at
+    }
+    AUTH_THROTTLES {
+        text scope PK
+        bytea key_hash PK
+        int failures
+        timestamptz window_start
+        timestamptz locked_until
     }
     AUDIT_EVENTS {
         bigserial id PK
@@ -129,6 +140,13 @@ erDiagram
 erDiagram
     REQUEST_TYPES ||--o{ WORKFLOW_STEPS : "has ordered steps"
     USERS ||--o{ WORKFLOW_STEPS : "optional target_user_id"
+    REQUEST_TYPES ||--o{ REQUESTS : "instantiates"
+    REQUESTS ||--o{ STEP_INSTANCES : "snapshots cycles"
+    REQUESTS ||--o{ REQUEST_WATCHERS : "cc read-only"
+    REQUESTS ||--o{ COMMENTS : "records discussion"
+    REQUESTS ||--o{ NOTIFICATIONS : "optional request_id"
+    USERS ||--o{ DELEGATIONS : "principal / delegate"
+    USERS ||--o{ NOTIFICATIONS : "receives"
 
     REQUEST_TYPES {
         uuid id PK
@@ -187,12 +205,38 @@ erDiagram
         text target_role
         uuid assignee_user_id FK
         uuid acted_by_user_id FK
+        uuid acted_on_behalf_of_id FK
         text status
         text comment
         timestamptz activated_at
         timestamptz decided_at
+        timestamptz reminded_at
         timestamptz created_at
         timestamptz updated_at
+    }
+    DELEGATIONS {
+        uuid id PK
+        uuid principal_id FK
+        uuid delegate_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        text reason
+        timestamptz revoked_at
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    NOTIFICATIONS {
+        uuid id PK
+        uuid user_id FK
+        text event_type
+        uuid request_id FK
+        text title_ja
+        text title_en
+        text body_ja
+        text body_en
+        timestamptz read_at
+        timestamptz created_at
     }
     REQUEST_WATCHERS {
         uuid request_id PK, FK
