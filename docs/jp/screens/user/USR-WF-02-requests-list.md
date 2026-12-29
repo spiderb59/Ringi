@@ -11,7 +11,7 @@ components:
   - web/src/composables/useWorkflow.ts
 permissions:
   - requests:read_own
-  - requests:read_dept_subordinates
+  - requests:read_department_subordinates
 operations:
   - listMyRequests
   - listWatchedRequests
@@ -37,7 +37,7 @@ audit_events: []
 | --- | --- |
 | ルート | `/requests`, `/requests/watched`, `/requests/department` |
 | 認証要件 | 認証済み |
-| 必要権限 | `requests:read_own`（`/requests`）、認証済み（`/requests/watched`）、`requests:read_dept_subordinates`（`/requests/department`） |
+| 必要権限 | `requests:read_own`（`/requests`）、認証済み（`/requests/watched`）、`requests:read_department_subordinates`（`/requests/department`） |
 | 遷移元 | サイドバー `nav-requests-my`、`nav-requests-watched`、`nav-requests-department` |
 | 遷移先 | `USR-WF-03`（`/requests/new`）、`USR-WF-04`（`/requests/:id`） |
 

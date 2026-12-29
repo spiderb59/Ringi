@@ -48,7 +48,7 @@ const canActSteps = computed(() => auth.user?.permissions.includes('steps:act_as
 const canReadOwn = computed(() => auth.user?.permissions.includes('requests:read_own') ?? false)
 const canCreateReq = computed(() => auth.user?.permissions.includes('requests:create') ?? false)
 const canReadDept = computed(
-  () => auth.user?.permissions.includes('requests:read_dept_subordinates') ?? false,
+  () => auth.user?.permissions.includes('requests:read_department_subordinates') ?? false,
 )
 
 const workflowItems = computed<SidebarNavItem[]>(() => {

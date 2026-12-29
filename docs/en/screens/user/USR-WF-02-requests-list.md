@@ -11,7 +11,7 @@ components:
   - web/src/composables/useWorkflow.ts
 permissions:
   - requests:read_own
-  - requests:read_dept_subordinates
+  - requests:read_department_subordinates
 operations:
   - listMyRequests
   - listWatchedRequests
@@ -37,7 +37,7 @@ Shared list screen serving **My Requests** (`/requests`), **Shared with Me** (`/
 | --- | --- |
 | Routes | `/requests`, `/requests/watched`, `/requests/department` |
 | Auth Requirement | Authenticated |
-| Required Permissions | `requests:read_own` (`/requests`), authenticated (`/requests/watched`), `requests:read_dept_subordinates` (`/requests/department`) |
+| Required Permissions | `requests:read_own` (`/requests`), authenticated (`/requests/watched`), `requests:read_department_subordinates` (`/requests/department`) |
 | Entry From | Sidebar `nav-requests-my`, `nav-requests-watched`, `nav-requests-department` |
 | Exits To | `USR-WF-03` (`/requests/new`), `USR-WF-04` (`/requests/:id`) |
 

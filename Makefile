@@ -89,7 +89,7 @@ test-endpoint:
 	go test -race ./...
 
 test-e2e:
-	cd web && npx playwright test
+	cd web && rm -f e2e/.flaky-detected.json && npx playwright test --fail-on-flaky-tests && test ! -f e2e/.flaky-detected.json
 
 # Capture JA/EN fixed-viewport (1280x800) screenshots against the seeded QA stack (:8090)
 docs-screens:
