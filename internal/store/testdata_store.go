@@ -22,12 +22,14 @@ import (
 // Registered testdata ledger entity_type names and children-first cleanup orders for Unit 2 entities.
 // Lower orders (< 100) are reserved for downstream workflow/catalog rows added in U3-U6.
 const (
-	TestdataEntityRequest     = "request"
-	TestdataEntityRequestType = "request_type"
-	TestdataEntityUser        = "user"
-	TestdataEntityRole        = "role"
-	TestdataEntityDepartment  = "department"
+	TestdataEntityDelegation  = testgen.EntityTypeDelegation
+	TestdataEntityRequest     = testgen.LifecycleEntityType
+	TestdataEntityRequestType = testgen.EntityTypeRequestType
+	TestdataEntityUser        = testgen.EntityTypeUser
+	TestdataEntityRole        = testgen.EntityTypeRole
+	TestdataEntityDepartment  = testgen.EntityTypeDepartment
 
+	CleanerOrderDelegation  = 40
 	CleanerOrderRequest     = 50
 	CleanerOrderRequestType = 80
 	CleanerOrderUser        = 100
@@ -66,6 +68,10 @@ func NewTestdataCoordinator(st *Store, eng *testgen.Engine) *TestdataCoordinator
 }
 
 func (tc *TestdataCoordinator) registerOrgCleaners() {
+	tc.RegisterCleaner(TestdataEntityDelegation, CleanerOrderDelegation, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
+		n, err := tc.store.q.WithTx(tx).DeleteDelegationsByIDs(ctx, ids)
+		return int(n), translateConstraintError(err, true)
+	})
 	tc.RegisterCleaner(TestdataEntityRequest, CleanerOrderRequest, func(ctx context.Context, tx pgx.Tx, ids []pgtype.UUID) (int, error) {
 		n, err := tc.store.q.WithTx(tx).DeleteRequestsByIDs(ctx, ids)
 		return int(n), translateConstraintError(err, true)

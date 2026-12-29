@@ -40,12 +40,14 @@ func NewWorkflowStore(pool *pgxpool.Pool, cat *CatalogStore) *WorkflowStore {
 	}
 }
 
-// WithClock overrides the store clock (for deterministic delegation/stale testing).
+// WithClock returns a shallow copy of WorkflowStore using clock so concurrent callers never race on s.clock.
 func (s *WorkflowStore) WithClock(clock func() time.Time) *WorkflowStore {
-	if clock != nil {
-		s.clock = clock
+	if clock == nil {
+		return s
 	}
-	return s
+	cp := *s
+	cp.clock = clock
+	return &cp
 }
 
 func (s *WorkflowStore) now() time.Time {
@@ -1564,4 +1566,16 @@ func (s *WorkflowStore) CreateComment(ctx context.Context, actor workflow.Actor,
 		Body:         row.Body,
 		CreatedAt:    row.CreatedAt.Time,
 	}, nil
+}
+
+// FindRequestIDByTitle looks up an existing request ID by exact title (used for idempotent demo/QA seeding).
+func (s *WorkflowStore) FindRequestIDByTitle(ctx context.Context, title string) (string, bool, error) {
+	id, err := s.q.GetRequestIDByTitle(ctx, title)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("find request by title %q: %w", title, err)
+	}
+	return id.String(), true, nil
 }

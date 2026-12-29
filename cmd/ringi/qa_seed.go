@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/spiderb59/ringi/internal/catalog"
 	"github.com/spiderb59/ringi/internal/config"
 	"github.com/spiderb59/ringi/internal/locale"
 	"github.com/spiderb59/ringi/internal/org"
@@ -26,22 +27,35 @@ const (
 	qaSeedPassword = "RingiQA-Local-2026!" //nolint:gosec // G101: documented QA-only seed password (gated by TESTDATA_ENABLED=on).
 )
 
-// buildTestdataRegistry constructs the test-data journey registry.
-// Journeys are registered ONLY when cfg.TestdataEnabled is true (TESTDATA_ENABLED=on).
-// Both `serve` (which executes queued jobs) and `app:generate-test-data` (which enqueues them)
-// call this single helper so their pattern sets never drift.
-func buildTestdataRegistry(cfg config.Config, orgStore *store.OrgStore, orgSvc *org.Service) *testgen.Registry {
+// buildTestdataRegistry constructs the unified test-data and demo journey registry.
+// Journeys are registered ONLY when cfg.TestdataEnabled is true (TESTDATA_ENABLED=on) and never in production.
+// Both `serve` (which executes queued jobs) and `app:generate-test-data` (which enqueues/runs them)
+// call this single helper so their pattern sets (`qa-accounts`, `demo`, `P1`..`P10`) never drift.
+func buildTestdataRegistry(
+	cfg config.Config,
+	orgStore *store.OrgStore,
+	orgSvc *org.Service,
+	catalogSvc *catalog.Service,
+	workflowStore *store.WorkflowStore,
+	notifyStore *store.NotifyStore,
+) *testgen.Registry {
 	reg := testgen.NewRegistry()
-	if !cfg.TestdataEnabled {
+	if !cfg.TestdataEnabled || strings.EqualFold(strings.TrimSpace(cfg.AppEnv), "production") {
 		return reg
 	}
-	reg.Register(testgen.Journey{
-		Code: QAAccountsPattern,
-		Name: "QA admin and applicant accounts",
-		Run: func(ctx context.Context, jctx testgen.JourneyContext) error {
-			return runQAAccountsJourney(ctx, jctx, orgStore, orgSvc)
-		},
-	})
+	qaFn := func(ctx context.Context, jctx testgen.JourneyContext) error {
+		return runQAAccountsJourney(ctx, jctx, orgStore, orgSvc)
+	}
+	adapter := newDemoEnvAdapter(orgStore, orgSvc, catalogSvc, workflowStore, notifyStore)
+	if adapter == nil {
+		reg.Register(testgen.Journey{
+			Code: QAAccountsPattern,
+			Name: "QA admin and applicant accounts",
+			Run:  qaFn,
+		})
+		return reg
+	}
+	testgen.RegisterDemoAndLifecycleJourneys(reg, adapter, qaFn)
 	return reg
 }
 

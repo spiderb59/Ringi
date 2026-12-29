@@ -98,7 +98,7 @@ func runServe(cfg config.Config) error {
 	notifyStore := store.NewNotifyStore(pool)
 	opsAuditStore := store.NewOpsAuditStore(pool, notifyStore)
 
-	reg := buildTestdataRegistry(cfg, orgStore, orgSvc)
+	reg := buildTestdataRegistry(cfg, orgStore, orgSvc, catalogSvc, workflowStore, notifyStore)
 	eng := testgen.NewEngine(reg, time.Now)
 	coord := store.NewTestdataCoordinator(st, eng)
 

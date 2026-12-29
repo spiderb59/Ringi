@@ -27,7 +27,7 @@ func TestRegisterLifecycleJourneys_AllPatternsAndRecording(t *testing.T) {
 	runner := &stubLifecycleRunner{}
 	RegisterLifecycleJourneys(reg, runner)
 
-	wantCodes := []string{"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P10"}
+	wantCodes := []string{"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"}
 	if diff := cmp.Diff(wantCodes, reg.Codes()); diff != "" {
 		t.Fatalf("Codes() mismatch (-want +got):\n%s", diff)
 	}
