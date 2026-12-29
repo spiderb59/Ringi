@@ -59,7 +59,10 @@ Full setup, port topology, test commands, and VPN/Docker troubleshooting are doc
 # 1. Initialize .env.local and .env.qa with 256-bit SESSION_SECRET keys and start Dev (:8080)
 make up
 
-# 1b. Optional (development only): seed a single system admin via env vars
+# 1b. Optional (development/QA only, strictly blocked in production): seed all 10 multi-department US-23 demo personas + P1-P10 requests
+make demo-seed
+
+# 1c. Optional (development only): seed a single system admin via env vars
 DEV_ADMIN_EMAIL=<email> DEV_ADMIN_PASSWORD=<12+-char-password> make dev-seed-admin
 
 # 2. Start the isolated QA environment (:8090, PostgreSQL :5435, Mailpit :8026) alongside Dev
@@ -87,12 +90,12 @@ make test-e2e
 - [x] **U6** — Delegation （代理承認）, persistent notification drawer, and `testing/synctest`-verified 72h stale-step reminder worker (`83/83` OpenAPI operations).
 - [x] **U7** — Audit trail: composite indexes, read-only Audit Explorer, streaming UTF-8 BOM CSV export with formula-injection sanitization, Ops Command Dashboard, manual reminder sweep, and traversal-protected `/admin/docs` viewer (`89/89` OpenAPI operations).
 - [x] **U8** — Design + i18n polish pass: strict 3-layer CSS tokens (`lint:tokens` = `0`, `tabular-nums`, A4 `@media print`), WCAG 2.1 AA contrast (`>= 4.5:1`), modal keyboard focus traps, non-colour status glyphs, full JA/EN copy & `{placeholder}` parity, and Playwright locale/a11y/responsive E2E (`18/18` passed).
-- [ ] **U9** — Hardening: `go-security` authorisation audit across all handlers, `testcontainers` PostgreSQL integration tests, and end-to-end persona verification against demo seed data.
+- [x] **U9** — Hardening: `go-security` route-wide headers/CSP/`1 MiB` body limits/`2fa_pending`/CSRF audit, 5-department `testcontainers` IDOR & `SELECT ... FOR UPDATE` concurrency race suites, `testing.F` CSV/comment fuzzing, `X-Request-Id` `slog` + PII-redacted `pgx` tracer + internal `METRICS_ADDR` RED metrics, `--preset=demo` (`US-23`), parallel 26-spec Playwright persona matrix (`retries: 0`), and `make test-all` + `make vulncheck` CI merge gates.
 - [ ] **U10** — Docs + close-out: evolve planning README into product `README.md` + `README.ja.md`, screenshots, architecture & skill attribution, `CHANGELOG.md`, and final AIDLC audit.
 
 ## Status
 
-Status: Unit 8 (Design System, Accessibility & JA/EN i18n Polish Pass) complete on `unit/8-design-and-i18n-polish` — ready for PR review/merge (Unit 7 merged in PR #9 at `eeb35dc`). Next: Unit 9 (Hardening & Demo Seed).
+Status: Unit 9 (Security/IDOR Hardening, Observability, Multi-Department Demo Seed & Full E2E CI Gate) complete on `unit/9-hardening-and-demo-seed` — ready for PR review/merge (Unit 8 merged in PR #10 at `ddf9a2e`). Next: Unit 10 (Product Docs, `CHANGELOG.md` & Final Close-Out).
 
 ## Author
 

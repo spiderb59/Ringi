@@ -59,7 +59,10 @@ Ringi は、日本の企業実務における稟議フローに合わせて、�
 # 1. .env.local / .env.qa を初期化（256-bit SESSION_SECRET 自動生成）し、Dev スタック（:8080）を起動
 make up
 
-# 1b. 任意（development 環境専用）：環境変数でシステム管理者を 1 名シード
+# 1b. 任意（development/QA 専用・production では実行拒否）：5部門・10ペルソナ・P1〜P10 全状態の US-23 デモデータを投入
+make demo-seed
+
+# 1c. 任意（development 環境専用）：環境変数でシステム管理者を 1 名シード
 DEV_ADMIN_EMAIL=<email> DEV_ADMIN_PASSWORD=<12+-char-password> make dev-seed-admin
 
 # 2. Dev と並行して分離 QA 環境（:8090, PostgreSQL :5435, Mailpit :8026）を起動・シード投入
@@ -87,12 +90,12 @@ make test-e2e
 - [x] **U6** — 代理承認、通知ドロワー、`testing/synctest` 検証済み 72 時間滞留リマインダーワーカー（OpenAPI `83/83` 操作）。
 - [x] **U7** — 監査ログ：複合インデックス、読み取り専用監査エクスプローラー、数式インジェクション対策付き UTF-8 BOM CSV 出力、運用コマンドダッシュボード、手動リマインダー実行、トラバーサル防御付き `/admin/docs` ビューア（OpenAPI `89/89` 操作）。
 - [x] **U8** — デザイン＋ i18n 仕上げパス：3層 CSS トークン厳守（`lint:tokens` = `0`、`tabular-nums`、A4 `@media print`）、WCAG 2.1 AA コントラスト（`4.5:1` 以上）、モーダルフォーカストラップ、色非依存ステータスグリフ、日英コピー・`{placeholder}` 完全一致、Playwright ロケール／a11y／レスポンシブ E2E（`18/18` 合格）。
-- [ ] **U9** — ハードニング：`go-security` に基づく全ハンドラ認可監査、`testcontainers` による PostgreSQL 結合テスト、デモシードを用いた全ペルソナフローの E2E 検証。
+- [x] **U9** — ハードニング：`go-security` 全ルート CSP／`1 MiB` ボディ上限／`2fa_pending`／CSRF 監査、5部門 `testcontainers` IDOR・`SELECT ... FOR UPDATE` 並行競合スイート、`testing.F` CSV／コメントファジング、`X-Request-Id` `slog`＋PII 非出力 `pgx` トレーサー＋内部 `METRICS_ADDR` RED メトリクス、`--preset=demo`（`US-23`）、並列 26 テスト Playwright ペルソナマトリクス（`retries: 0`）、`make test-all`＋`make vulncheck` CI 必須マージゲート。
 - [ ] **U10** — ドキュメント＋クローズアウト：計画版 README を製品版 `README.md` + `README.ja.md` へ進化（概要、課題、スクリーンショット、アーキテクチャ、適用した `go-agent-skills` の解説）、`CHANGELOG.md`、最終 AIDLC 監査。
 
 ## ステータス
 
-Status: Unit 8 (Design System, Accessibility & JA/EN i18n Polish Pass) complete on `unit/8-design-and-i18n-polish` — ready for PR review/merge (Unit 7 merged in PR #9 at `eeb35dc`). Next: Unit 9.（Unit 8 デザイン・アクセシビリティ・i18n 仕上げ完了 — PR レビュー待ち。次フェーズ：Unit 9 ハードニング＆デモシード）
+Status: Unit 9 (Security/IDOR Hardening, Observability, Multi-Department Demo Seed & Full E2E CI Gate) complete on `unit/9-hardening-and-demo-seed` — ready for PR review/merge (Unit 8 merged in PR #10 at `ddf9a2e`). Next: Unit 10.（Unit 9 セキュリティ・可観測性・デモシード・E2E CI ゲート完了 — PR レビュー待ち。次フェーズ：Unit 10 製品ドキュメント＆クローズアウト）
 
 ## 著者について
 

@@ -35,7 +35,7 @@ make env-init
 ### フロントエンド（`web/`）にビルド時 `.env` を置かない理由
 - Docker および本番環境では、Go バイナリが `web/dist` を埋め込み（`//go:embed`）、Vue 3 SPA と `/api/v1/*` を **同一オリジン**（Dev は `:8080`、QA は `:8090`）で配信する。
 - SPA は常に相対パス `/api/v1/...` を呼び出し、`GET /api/v1/meta`（`environment: "development" | "qa" | "production"`）の応答に基づいて接続先環境を判定する。
-- QA バックエンド接続時は、画面上部に朱色（`#D9481C`）の **`QA ENVIRONMENT`** バナーを常時表示し、ブラウザタイトル末尾に **`(QA)`** を付与する。
+- QA バックエンド接続時は、画面上部に WCAG AA 準拠の深朱色（`#9E2D0D`）の **`QA ENVIRONMENT`** バナーを常時表示し、ブラウザタイトル末尾に **`(QA)`** を付与する。
 
 ---
 
@@ -50,6 +50,7 @@ Dev と QA は完全に分離されたスタック（別 Compose プロジェク
 | **Mailpit Web UI** | `http://localhost:8025` | `http://localhost:8026` | ローカル 2FA メール OTP の受信確認用 |
 | **Mailpit SMTP** | `localhost:1025` | `localhost:1026` | コンテナ内 `:1025` を環境別ホストポートへ公開 |
 | **Swagger UI（共通）** | `http://localhost:8081` | *（`:8081` を共用）* | 各 App も `/api/openapi.yaml` で自身の仕様書を配信 |
+| **内部 Prometheus `/metrics`（任意）** | `127.0.0.1:9090`（`METRICS_ADDR` 設定時） | `127.0.0.1:9091`（`METRICS_ADDR` 設定時） | 公開ポート（`:8080` / `:8090`）の `/metrics` は常に `404` |
 | **Vite 開発サーバー（任意 HMR）** | `http://localhost:5173` | `http://localhost:5173` | `make fe-dev` / `make fe-qa` でプロキシ先を切替 |
 
 ---
@@ -62,6 +63,9 @@ Dev と QA は完全に分離されたスタック（別 Compose プロジェク
 # Dev スタックのビルド・起動（app :8080, postgres :5434, mailpit :8025, swagger-ui :8081）
 make up
 
+# 複数部門・10 ペルソナ・P1〜P10 全状態の US-23 デモデータを冪等投入（APP_ENV=production では厳格に実行拒否）
+make demo-seed
+
 # Dev スタックの停止
 make down
 ```
@@ -72,7 +76,7 @@ make down
 # QA スタック（ringi-qa）のビルド・起動（http://localhost:8090/readyz 応答まで待機）
 make qa-up
 
-# ジャーニー型テストデータ生成ジョブ（--all）の投入・完了待機
+# 統合ジャーニーエンジン経由で QA アカウント + US-23 マルチ部門デモデータ（--preset=demo）を冪等投入
 make qa-seed
 
 # ringi_qa DB の破棄・再作成、goose マイグレーション再適用、およびテストデータ再生成
@@ -110,17 +114,17 @@ make test-unit
 # 第 2 層 — 実 PostgreSQL 結合・OpenAPI スキーマ契約テスト（testcontainers-go 使用）
 make test-endpoint
 
-# 第 3 層 — 稼働中の QA スタック（:8090 + Mailpit :8026）に対する Playwright Chromium E2E テスト
-# （事前に `make qa-up` を起動しておくこと）
+# 第 3 層 — 稼働中の QA スタック（:8090 + Mailpit :8026）に対する並列 Playwright Chromium E2E テスト（retries=0・フレーク検知時は即失敗）
+# （事前に `make qa-up && make qa-seed` を実行しておくこと）
 make test-e2e
 
-# 全 3 層のテストを一括実行
+# 全 3 層のテストを一括実行（CI 必須マージゲート）
 make test-all
 
 # コミット後・プッシュ前の必須 lint ゲート（gofmt -> go vet -> golangci-lint v2 -> go test -short -race -> docs 整合 -> トークン監査 -> vue-tsc -> Vitest）
 make lint
 
-# Go 標準ライブラリ・依存モジュールの脆弱性スキャン（govulncheck）
+# Go 標準ライブラリ・依存モジュールの脆弱性スキャン（govulncheck — CI 必須マージゲート）
 make vulncheck
 ```
 

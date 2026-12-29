@@ -35,7 +35,7 @@ make env-init
 ### Why Frontend (`web/`) Has No Build-Time `.env`
 - In Docker and production, the Go binary embeds `web/dist` (`//go:embed`) and serves both the Vue 3 SPA and `/api/v1/*` on the **same origin** (`:8080` on Dev, `:8090` on QA).
 - The SPA always calls relative `/api/v1/...` paths and reads the live backend environment from `GET /api/v1/meta` (`environment: "development" | "qa" | "production"`).
-- When connected to a QA backend, the UI automatically renders the persistent vermillion **`QA ENVIRONMENT`** banner and appends **`(QA)`** to `document.title`.
+- When connected to a QA backend, the UI automatically renders the persistent WCAG AA deep-vermillion (`#9E2D0D`) **`QA ENVIRONMENT`** banner and appends **`(QA)`** to `document.title`.
 
 ---
 
@@ -50,6 +50,7 @@ Dev and QA are completely isolated stacks (separate compose projects, processes,
 | **Mailpit Web UI** | `http://localhost:8025` | `http://localhost:8026` | Inspects local 2FA Email OTP messages |
 | **Mailpit SMTP** | `localhost:1025` | `localhost:1026` | Internal container SMTP `:1025` mapped per stack |
 | **Swagger UI (Shared)** | `http://localhost:8081` | *(shared via `:8081`)* | Each app also serves its spec at `/api/openapi.yaml` |
+| **Internal Prometheus `/metrics` (Optional)** | `127.0.0.1:9090` (when `METRICS_ADDR` set) | `127.0.0.1:9091` (when `METRICS_ADDR` set) | Public `:8080` / `:8090` `/metrics` always returns `404` |
 | **Vite Dev Server (Optional HMR)** | `http://localhost:5173` | `http://localhost:5173` | Switch proxy target via `make fe-dev` / `make fe-qa` |
 
 ---
@@ -62,6 +63,9 @@ Dev and QA are completely isolated stacks (separate compose projects, processes,
 # Build and start Dev (app :8080, postgres :5434, mailpit :8025, swagger-ui :8081)
 make up
 
+# Idempotently seed the multi-department US-23 demo personas and P1-P10 scenarios (strictly blocked in APP_ENV=production)
+make demo-seed
+
 # Stop Dev containers
 make down
 ```
@@ -72,7 +76,7 @@ make down
 # Build, start QA (ringi-qa), and wait until http://localhost:8090/readyz is healthy
 make qa-up
 
-# Enqueue and wait for journey-based QA test data generation (--all)
+# Seed QA accounts + multi-department US-23 demo dataset idempotently via unified journey engine (--preset=demo)
 make qa-seed
 
 # Drop & recreate ringi_qa database, re-run embedded goose migrations, and re-seed
@@ -110,17 +114,17 @@ make test-unit
 # Layer 2 — Real PostgreSQL integration & OpenAPI contract tests (via testcontainers-go)
 make test-endpoint
 
-# Layer 3 — Playwright Chromium browser E2E tests against live QA (:8090 + Mailpit :8026)
-# (Ensure `make qa-up` is running first)
+# Layer 3 — Parallel Playwright Chromium E2E suite against live QA (:8090 + Mailpit :8026, retries=0, fails immediately on flakes)
+# (Ensure `make qa-up && make qa-seed` has been run first)
 make test-e2e
 
-# Run all three layers sequentially
+# Run all three layers sequentially (required CI merge gate)
 make test-all
 
 # Full pre-push & post-commit lint gate (gofmt -> go vet -> golangci-lint v2 -> go test -short -race -> docs parity -> tokens -> vue-tsc -> Vitest)
 make lint
 
-# Run Go stdlib + module vulnerability scan (govulncheck)
+# Run Go stdlib + module vulnerability scan (govulncheck — required CI merge gate)
 make vulncheck
 ```
 
