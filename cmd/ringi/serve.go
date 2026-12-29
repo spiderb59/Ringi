@@ -168,6 +168,7 @@ func runServe(cfg config.Config) error {
 		TrustedProxies: cfg.TrustedProxies,
 	})
 	rl.StartCleanup(sigCtx)
+	metricsCollector := httpapi.NewMetricsCollector()
 
 	e := httpapi.NewServer(st, spaFS, httpapi.Config{
 		Environment:     cfg.AppEnv,
@@ -179,7 +180,35 @@ func runServe(cfg config.Config) error {
 		SessionVerifier: authSvc,
 		Handler:         httpapi.NewHandler(handlerDeps),
 		RateLimiter:     rl,
+		Metrics:         metricsCollector,
 	})
+
+	if cfg.MetricsAddr != "" {
+		metricsSrv := &http.Server{
+			Addr:              cfg.MetricsAddr,
+			Handler:           httpapi.NewMetricsMux(metricsCollector),
+			ReadHeaderTimeout: cfg.HTTPServer.ReadHeaderTimeout,
+			ReadTimeout:       cfg.HTTPServer.ReadTimeout,
+			WriteTimeout:      cfg.HTTPServer.WriteTimeout,
+			IdleTimeout:       cfg.HTTPServer.IdleTimeout,
+		}
+		metricsDone := make(chan struct{})
+		go func() {
+			defer close(metricsDone)
+			if mErr := metricsSrv.ListenAndServe(); mErr != nil && !errors.Is(mErr, http.ErrServerClosed) {
+				slog.ErrorContext(sigCtx, "internal metrics server stopped with error", slog.Any("err", mErr))
+			}
+		}()
+		defer func() {
+			drainCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+			defer cancel()
+			if sErr := metricsSrv.Shutdown(drainCtx); sErr != nil {
+				slog.WarnContext(drainCtx, "internal metrics server shutdown error", slog.Any("err", sErr))
+			}
+			<-metricsDone
+		}()
+		slog.InfoContext(sigCtx, "starting internal metrics listener", slog.String("metrics_addr", cfg.MetricsAddr))
+	}
 
 	sc := echo.StartConfig{
 		Address:         cfg.HTTPAddr,

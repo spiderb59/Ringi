@@ -85,6 +85,7 @@ type Config struct {
 	SessionVerifier SessionVerifier
 	Handler         *Handler
 	RateLimiter     *RateLimiter
+	Metrics         *MetricsCollector
 }
 
 type metaResp struct {
@@ -178,11 +179,16 @@ func NewServer(store MetaStore, spaFS fs.FS, cfg Config) *echo.Echo {
 	e.HTTPErrorHandler = centralErrorHandler
 
 	// Strict middleware order per go-http-production: request-id -> recover -> logging -> timeout.
-	// Request ID and security headers sit before Recover so 401/404/5xx, timeouts, and recovered panics carry them.
+	// Request ID, security headers, and RED metrics sit before Recover so 401/404/5xx, timeouts,
+	// and recovered panics carry them.
 	e.Use(requestIDMiddleware())
 	e.Use(securityHeadersMiddleware(cfg.Environment))
+	if cfg.Metrics != nil {
+		e.Use(cfg.Metrics.Middleware())
+	}
 	e.Use(middleware.Recover())
 	e.Use(requestLoggerMiddleware())
+	e.Use(blockPublicMetricsMiddleware())
 	e.Use(middleware.ContextTimeout(cfg.RequestTimeout))
 	e.Use(bodyLimitMiddleware(maxRequestBodyBytes))
 
@@ -586,6 +592,18 @@ func singleFieldDetail(field string, r reason.Reason, params reason.Params, mess
 		return nil
 	}
 	return []apiErrorDetail{{Field: field, Reason: r, Params: params, Message: message}}
+}
+
+func blockPublicMetricsMiddleware() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			p := c.Request().URL.Path
+			if p == "/metrics" || strings.HasPrefix(p, "/metrics/") {
+				return echo.NewHTTPError(http.StatusNotFound, "not found")
+			}
+			return next(c)
+		}
+	}
 }
 
 func registerSPA(e *echo.Echo, fsys fs.FS) {

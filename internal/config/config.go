@@ -89,6 +89,7 @@ type Config struct {
 	AppEnv                 string
 	ProductName            string
 	HTTPAddr               string
+	MetricsAddr            string
 	HTTPServer             HTTPServerConfig
 	DatabaseURL            Secret
 	DBPool                 DBPoolConfig
@@ -117,6 +118,7 @@ func Load(defaultVersion string) (Config, error) {
 	appEnv := strings.TrimSpace(os.Getenv("APP_ENV"))
 	productName := strings.TrimSpace(getEnvDefault("PRODUCT_NAME", DefaultProductName))
 	addr := getEnvDefault("HTTP_ADDR", ":8080")
+	metricsAddr := strings.TrimSpace(os.Getenv("METRICS_ADDR"))
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" && appEnv == "development" {
 		dbURL = defaultDevDatabaseURL
@@ -248,6 +250,7 @@ func Load(defaultVersion string) (Config, error) {
 		AppEnv:      appEnv,
 		ProductName: productName,
 		HTTPAddr:    addr,
+		MetricsAddr: metricsAddr,
 		HTTPServer: HTTPServerConfig{
 			ReadHeaderTimeout: readHeaderTimeout,
 			ReadTimeout:       readTimeout,
@@ -405,6 +408,9 @@ func (c Config) Validate() error {
 	if c.HTTPAddr == "" {
 		return errors.New("http_addr is required")
 	}
+	if err := c.validateMetricsAddr(); err != nil {
+		return err
+	}
 	if c.HTTPServer.ReadHeaderTimeout <= 0 {
 		return errors.New("http_read_header_timeout must be positive")
 	}
@@ -517,6 +523,24 @@ func (c Config) validateMail() error {
 	}
 	if strings.ContainsAny(c.Mail.FromName, "\r\n") {
 		return errors.New("mail_from_name must not contain CR or LF")
+	}
+	return nil
+}
+
+func (c Config) validateMetricsAddr() error {
+	if c.MetricsAddr == "" {
+		return nil
+	}
+	if c.MetricsAddr == c.HTTPAddr {
+		return errors.New("metrics_addr must be distinct from http_addr")
+	}
+	_, portStr, err := net.SplitHostPort(c.MetricsAddr)
+	if err != nil {
+		return fmt.Errorf("invalid metrics_addr %q: %w", c.MetricsAddr, err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 1 || port > 65535 {
+		return fmt.Errorf("invalid metrics_addr port in %q", c.MetricsAddr)
 	}
 	return nil
 }

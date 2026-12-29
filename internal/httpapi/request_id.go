@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"log/slog"
+	"net/url"
+	"strings"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -10,8 +12,8 @@ import (
 )
 
 // requestIDMiddleware validates an inbound X-Request-Id or generates a canonical lowercase UUIDv4,
-// writes it to the response header, and attaches it to the request context for downstream middleware
-// and audit logging. It must be registered before middleware.Recover so every response carries the ID.
+// writes it to the response header, and attaches it to the request context for downstream middleware,
+// structured logging, audit rows, and pgx query tracer hooks.
 func requestIDMiddleware() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -28,7 +30,8 @@ func requestIDMiddleware() echo.MiddlewareFunc {
 }
 
 // requestLoggerMiddleware emits structured request logs using the canonical X-Request-Id from the
-// response header after the handler runs, ensuring log lines and audit rows share one identifier.
+// response header after the handler runs, redacting sensitive query parameters so tokens or PII
+// accidentally supplied on a URL query string never leak into access logs.
 func requestLoggerMiddleware() echo.MiddlewareFunc {
 	cfg := middleware.RequestLoggerConfig{
 		HandleError:     true,
@@ -46,16 +49,20 @@ func requestLoggerMiddleware() echo.MiddlewareFunc {
 				logger = slog.Default()
 			}
 			reqID := c.Response().Header().Get(echo.HeaderXRequestID)
+			safeURI := v.URI
+			if req := c.Request(); req != nil && req.URL != nil {
+				safeURI = sanitizeLogURI(req.URL)
+			}
 			attrs := []slog.Attr{
 				slog.String("method", v.Method),
-				slog.String("uri", v.URI),
+				slog.String("uri", safeURI),
 				slog.Int("status", v.Status),
 				slog.Duration("latency", v.Latency),
 				slog.String("host", v.Host),
 				slog.Int64("bytes_out", v.ResponseSize),
 				slog.String("user_agent", v.UserAgent),
 				slog.String("remote_ip", v.RemoteIP),
-				slog.String("request_id", reqID),
+				slog.String(reqid.AttrKey, reqID),
 			}
 			ctx := c.Request().Context()
 			if v.Error != nil {
@@ -72,4 +79,36 @@ func requestLoggerMiddleware() echo.MiddlewareFunc {
 		panic(err)
 	}
 	return mw
+}
+
+func sanitizeLogURI(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	if u.RawQuery == "" {
+		return u.Path
+	}
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return u.Path + "?[REDACTED]"
+	}
+	for k := range q {
+		if isSensitiveQueryKey(k) {
+			q.Set(k, "[REDACTED]")
+		}
+	}
+	return u.Path + "?" + q.Encode()
+}
+
+func isSensitiveQueryKey(key string) bool {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	for _, marker := range []string{
+		"token", "secret", "password", "passwd", "pwd", "code", "otp",
+		"session", "csrf", "email", "key", "auth", "credential",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
