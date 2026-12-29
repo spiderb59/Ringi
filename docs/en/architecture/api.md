@@ -41,11 +41,20 @@ Each paginated endpoint preserves its resource array key alongside required pagi
 }
 ```
 
-| Endpoint | Array Key | Whitelisted `sort` Values | Tiebreaker |
+| Endpoint | Array Key | Whitelisted `sort` / Filters | Tiebreaker |
 |---|---|---|---|
 | `GET /api/v1/admin/users` | `users` | `email`, `-email`, `name`, `-name` (default `email`) | `id ASC` |
 | `GET /api/v1/admin/departments` | `departments` | `code`, `-code`, `name`, `-name` (default `code`) | `id ASC` |
 | `GET /api/v1/admin/rbac/roles` | `roles` | `code`, `-code`, `name`, `-name` (default `is_system DESC, code ASC`) | `id ASC` |
+| `GET /api/v1/request-types` | `request_types` | `code`, `-code`, `name`, `-name` (default `code`) | `id ASC` |
+| `GET /api/v1/admin/request-types` | `request_types` | `code`, `-code`, `name`, `-name` (default `code`) | `id ASC` |
+| `GET /api/v1/dashboard/pending` | `requests` | `activated_at ASC` (oldest waiting first) | `id ASC` |
+| `GET /api/v1/requests` | `requests` | `status`, `request_type_id` filters (`created_at DESC`) | `id DESC` |
+| `GET /api/v1/requests/watched` | `requests` | `status`, `request_type_id` filters (`created_at DESC`) | `id DESC` |
+| `GET /api/v1/requests/department` | `requests` | `status`, `request_type_id` filters (`created_at DESC`) | `id DESC` |
+| `GET /api/v1/delegations` | `delegations` | `created_at DESC` | `id DESC` |
+| `GET /api/v1/notifications` | `notifications` | `unread_only` filter (`created_at DESC`) | `id DESC` |
+| `GET /api/v1/admin/audit-events` | `events` | `event_type`, `entity_type`, `actor_id`, `department_id` (`occurred_at DESC`) | `id DESC` |
 
 ### Fixed-Catalog Exemptions
 
@@ -66,3 +75,11 @@ Only bounded, code-defined catalogs are exempt from pagination (explicitly docum
 - Locks are checked **before** password verification and return the same `429` `rate_limited` response shape. Failures count wrong passwords and inactive accounts; successes reset the row; lockouts emit `auth.login_throttled` with **no email or secrets**.
 - **Lock-DoS trade-off**: an attacker who knows a user's email can trigger a temporary 15-minute lockout; abuse is bounded by the per-IP `auth` rate limiter (`A2`) and automatic expiry.
 - Password changes use compare-and-swap (`UPDATE users SET password_hash = $2 ... WHERE id = $1 AND password_hash = $3`). Concurrent changes return `409 Conflict` without revoking sessions.
+
+## 6. Complete OpenAPI 3.1 Surface (89 Operations) & Rate-Limit Tiers
+
+- **All 89 operations** (3 probe/spec endpoints + 86 `/api/v1` endpoints) are enforced for 100% parity between Echo routes and `api/openapi.yaml` by `TestRateLimiter_RouteCoverage`, `TestOpenAPI_RateLimit429Coverage`, and `TestOpenAPIEndpointChecklistAndQAWorkflow`.
+- **Three-tier token-bucket rate limiting** (exempting only `/healthz` and `/readyz`):
+  - `auth` (default 10 req/min, burst 20, keyed by client IP / IPv6 `/64`): login, Email OTP verify/resend, Passkey begin/finish, and password updates.
+  - `mutation` (60 req/min, burst 30, keyed by authenticated user ID): all workflow, account, and admin mutating endpoints (`POST`/`PUT`/`DELETE`).
+  - `read` (300 req/min, burst 100, keyed by user ID or client IP): `/api/v1/meta` and all authenticated `GET` endpoints.

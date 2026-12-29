@@ -15,12 +15,23 @@ testids:
   - app-sidebar
   - nav-toggle
   - nav-backdrop
+  - nav-workflow-section
+  - nav-pending
+  - nav-requests-my
+  - nav-requests-watched
+  - nav-requests-department
+  - nav-requests-new
   - nav-account-security
+  - nav-delegations
   - nav-admin-section
   - nav-admin-departments
   - nav-admin-users
   - nav-admin-roles
   - nav-admin-tier-labels
+  - nav-admin-request-types
+  - nav-admin-ops
+  - nav-admin-audit
+  - nav-admin-docs
   - sidebar-user-email
   - locale-toggle
   - signout-button

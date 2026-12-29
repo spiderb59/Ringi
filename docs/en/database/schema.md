@@ -1,6 +1,6 @@
 # Database Schema — Ringi
 
-## Migrations `00001` – `00003`
+## Migrations `00001` – `00005` (Foundation, Auth, Org, RBAC & Throttles)
 
 - `00001_init_system_meta.sql`: `system_meta` key-value metadata table (also stores optional `org.tier_labels` JSON override).
 - `00002_qa_foundation.sql`:
@@ -13,7 +13,11 @@
   - `roles`, `permissions`, `role_permissions`, `user_roles`: DB-backed managed RBAC (`is_system` protects built-in roles).
   - `webauthn_credentials`: passkey credentials with `BIGINT sign_count`, `backup_eligible`, `backup_state`, and owner scoping.
   - `auth_challenges`: hashed Email OTP (`otp_hash`) and WebAuthn ceremony challenges (`kind`, `expires_at`, `attempts`).
-  - `sessions`: opaque SHA-256 `token_hash` session store with `csrf_token`, `auth_method`, and `revoked_at`.
+  - `sessions`: opaque SHA-256 `token_hash` session store with `auth_method`, `revoked_at`, and `last_seen_at`.
+- `00004_hash_csrf_token.sql`:
+  - Replaces plaintext `sessions.csrf_token` with domain-separated SHA-256 `csrf_token_hash BYTEA` (`chk_sessions_csrf_token_hash_len` enforcing 32 bytes) so database dumps never expose usable CSRF tokens.
+- `00005_auth_throttles.sql`:
+  - `auth_throttles(scope, key_hash, failures, window_start, locked_until)`: shared PostgreSQL per-account throttle state (`login_email` and `password_change_user` scopes keyed by 32-byte SHA-256 `key_hash`).
 
 ```mermaid
 erDiagram
@@ -100,10 +104,17 @@ erDiagram
         uuid id PK
         uuid user_id FK
         bytea token_hash UK
-        text csrf_token
+        bytea csrf_token_hash
         text auth_method
         timestamptz expires_at
         timestamptz revoked_at
+    }
+    AUTH_THROTTLES {
+        text scope PK
+        bytea key_hash PK
+        int failures
+        timestamptz window_start
+        timestamptz locked_until
     }
     AUDIT_EVENTS {
         bigserial id PK
@@ -129,6 +140,13 @@ Adds data-driven request-type definitions and ordered approval workflow steps (`
 erDiagram
     REQUEST_TYPES ||--o{ WORKFLOW_STEPS : "has ordered steps"
     USERS ||--o{ WORKFLOW_STEPS : "optional target_user_id"
+    REQUEST_TYPES ||--o{ REQUESTS : "instantiates"
+    REQUESTS ||--o{ STEP_INSTANCES : "snapshots cycles"
+    REQUESTS ||--o{ REQUEST_WATCHERS : "cc read-only"
+    REQUESTS ||--o{ COMMENTS : "records discussion"
+    REQUESTS ||--o{ NOTIFICATIONS : "optional request_id"
+    USERS ||--o{ DELEGATIONS : "principal / delegate"
+    USERS ||--o{ NOTIFICATIONS : "receives"
 
     REQUEST_TYPES {
         uuid id PK
@@ -187,12 +205,38 @@ erDiagram
         text target_role
         uuid assignee_user_id FK
         uuid acted_by_user_id FK
+        uuid acted_on_behalf_of_id FK
         text status
         text comment
         timestamptz activated_at
         timestamptz decided_at
+        timestamptz reminded_at
         timestamptz created_at
         timestamptz updated_at
+    }
+    DELEGATIONS {
+        uuid id PK
+        uuid principal_id FK
+        uuid delegate_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        text reason
+        timestamptz revoked_at
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    NOTIFICATIONS {
+        uuid id PK
+        uuid user_id FK
+        text event_type
+        uuid request_id FK
+        text title_ja
+        text title_en
+        text body_ja
+        text body_en
+        timestamptz read_at
+        timestamptz created_at
     }
     REQUEST_WATCHERS {
         uuid request_id PK, FK
