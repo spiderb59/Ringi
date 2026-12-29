@@ -242,8 +242,8 @@ func (h *Handler) getRequestType(c *echo.Context) error {
 
 func (h *Handler) previewRequestTypeChain(c *echo.Context) error {
 	var req previewChainReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	actor, err := catalogActorFromPrincipal(c)
 	if err != nil {
@@ -310,8 +310,8 @@ func (h *Handler) getAdminRequestType(c *echo.Context) error {
 
 func (h *Handler) createRequestType(c *echo.Context) error {
 	var req createRequestTypeReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	isActive := true
 	if req.IsActive != nil {
@@ -339,8 +339,8 @@ func (h *Handler) createRequestType(c *echo.Context) error {
 
 func (h *Handler) updateRequestType(c *echo.Context) error {
 	var req updateRequestTypeReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	actor, err := catalogActorFromPrincipal(c)
 	if err != nil {
@@ -386,8 +386,8 @@ func (h *Handler) getRequestTypeSteps(c *echo.Context) error {
 
 func (h *Handler) replaceRequestTypeSteps(c *echo.Context) error {
 	var req replaceWorkflowStepsReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	inputs := make([]catalog.WorkflowStepInput, 0, len(req.Steps))
 	for _, st := range req.Steps {

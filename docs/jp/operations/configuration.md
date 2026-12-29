@@ -27,6 +27,7 @@
 | 変数名 | 型 | デフォルト | 必須 (dev / qa / prod) | 利用箇所 | 説明 |
 |---|---|---|---|---|---|
 | `HTTP_ADDR` | string | `:8080` | 任意 / 任意 / 任意 | `internal/config`, `cmd/ringi/serve.go` | HTTP サーバーの待ち受けアドレス。 |
+| `METRICS_ADDR` | `host:port` | 空（無効） | 任意 / 任意 / 内部ポート推奨（例 `127.0.0.1:9090`） | `internal/config`, `cmd/ringi/serve.go` | Prometheus RED メトリクス（`GET /metrics`）専用の内部待ち受けアドレス（`HTTP_ADDR` と別ポート必須。公開リスナーでは非公開）。 |
 | `HTTP_READ_HEADER_TIMEOUT` | duration | `5s` | 任意 / 任意 / 任意 | `internal/config`, `cmd/ringi/serve.go` | `http.Server.ReadHeaderTimeout`（`> 0`）。 |
 | `HTTP_READ_TIMEOUT` | duration | `15s` | 任意 / 任意 / 任意 | `internal/config`, `cmd/ringi/serve.go` | `http.Server.ReadTimeout`（`> 0`）。 |
 | `HTTP_WRITE_TIMEOUT` | duration | `30s` | 任意 / 任意 / 任意 | `internal/config`, `cmd/ringi/serve.go` | `http.Server.WriteTimeout`（`> 0`）。 |

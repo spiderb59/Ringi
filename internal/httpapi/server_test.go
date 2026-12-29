@@ -71,6 +71,8 @@ func (f *fakeDevToolsService) DeleteBatch(context.Context, string, string) (int,
 	return f.deleteCount, nil
 }
 
+const testDevToolsCSRF = "devtools-test-csrf-token"
+
 type headerTestAuth struct{}
 
 func (headerTestAuth) Authenticate(r *http.Request) (auth.Principal, error) {
@@ -79,8 +81,9 @@ func (headerTestAuth) Authenticate(r *http.Request) (auth.Principal, error) {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
 	return auth.Principal{
-		UserID: "00000000-0000-4000-8000-000000000001",
-		Roles:  []string{role},
+		UserID:        "00000000-0000-4000-8000-000000000001",
+		CSRFTokenHash: auth.HashCSRFToken(testDevToolsCSRF),
+		Roles:         []string{role},
 	}, nil
 }
 
@@ -279,6 +282,7 @@ func TestNewServer_DevToolsGatedOnEnforcesAdminAndValidation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", strings.NewReader(`{"pattern":"all"}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Test-Role", "applicant")
+		req.Header.Set(httpapi.CSRFHeaderName, testDevToolsCSRF)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
@@ -286,10 +290,25 @@ func TestNewServer_DevToolsGatedOnEnforcesAdminAndValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("admin without CSRF returns 403 csrf_invalid", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", strings.NewReader(`{"pattern":"all"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Test-Role", "admin")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), `"csrf_invalid"`) {
+			t.Fatalf("expected csrf_invalid error code, got %s", rec.Body.String())
+		}
+	})
+
 	t.Run("admin with invalid body returns 422", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", strings.NewReader(`{"pattern":""}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Test-Role", "admin")
+		req.Header.Set(httpapi.CSRFHeaderName, testDevToolsCSRF)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnprocessableEntity {
@@ -301,6 +320,7 @@ func TestNewServer_DevToolsGatedOnEnforcesAdminAndValidation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dev-tools/testdata/generate", strings.NewReader(`{"pattern":"all","count":2,"seed":99}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Test-Role", "admin")
+		req.Header.Set(httpapi.CSRFHeaderName, testDevToolsCSRF)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusAccepted {

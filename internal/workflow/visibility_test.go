@@ -1,6 +1,7 @@
 package workflow_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/spiderb59/ringi/internal/org"
@@ -22,8 +23,9 @@ func TestCanView_IDORMatrix(t *testing.T) {
 		DepartmentID: "dept-sales",
 		Status:       workflow.StatusInReview,
 	}
+	proxyActorID := "u-proxy-acted"
 	steps := []workflow.StepInstance{
-		{Position: 1, AssigneeUserID: "u-chief", Status: workflow.StepStatusApproved},
+		{Position: 1, AssigneeUserID: "u-chief", ActedByUserID: &proxyActorID, Status: workflow.StepStatusApproved},
 		{Position: 2, AssigneeUserID: "u-finance", Status: workflow.StepStatusActive},
 	}
 	watchers := []workflow.Watcher{
@@ -128,6 +130,13 @@ func TestCanView_IDORMatrix(t *testing.T) {
 			tier:   org.TierEmployee,
 			wantOK: true,
 		},
+		{
+			name:   "submitted visible to proxy delegate who acted on step",
+			req:    submitted,
+			actor:  workflow.Actor{UserID: proxyActorID, DepartmentID: "dept-cs", Tier: org.TierManager},
+			tier:   org.TierEmployee,
+			wantOK: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -136,6 +145,76 @@ func TestCanView_IDORMatrix(t *testing.T) {
 			got := workflow.CanView(tc.actor, tc.req, tc.tier, steps, watchers)
 			if got != tc.wantOK {
 				t.Fatalf("CanView() = %v, want %v", got, tc.wantOK)
+			}
+		})
+	}
+}
+
+func TestCanActOnStep(t *testing.T) {
+	t.Parallel()
+
+	req := workflow.Request{ID: "r-1", ApplicantID: "u-app", Status: workflow.StatusInReview}
+	step := workflow.StepInstance{ID: "s-1", AssigneeUserID: "u-chief", Status: workflow.StepStatusActive}
+
+	cases := []struct {
+		name         string
+		actor        workflow.Actor
+		req          workflow.Request
+		step         workflow.StepInstance
+		proxyAllowed bool
+		wantErr      error
+	}{
+		{
+			name:    "direct assignee allowed",
+			actor:   workflow.Actor{UserID: "u-chief", Permissions: []string{workflow.PermStepsActAssigned}},
+			req:     req,
+			step:    step,
+			wantErr: nil,
+		},
+		{
+			name:         "verified proxy delegate allowed",
+			actor:        workflow.Actor{UserID: "u-proxy", Permissions: []string{workflow.PermStepsActAssigned}},
+			req:          req,
+			step:         step,
+			proxyAllowed: true,
+			wantErr:      nil,
+		},
+		{
+			name:         "proxy self-approval forbidden",
+			actor:        workflow.Actor{UserID: "u-app", Permissions: []string{workflow.PermStepsActAssigned}},
+			req:          req,
+			step:         step,
+			proxyAllowed: true,
+			wantErr:      workflow.ErrForbidden,
+		},
+		{
+			name:    "missing steps:act_assigned forbidden",
+			actor:   workflow.Actor{UserID: "u-chief"},
+			req:     req,
+			step:    step,
+			wantErr: workflow.ErrForbidden,
+		},
+		{
+			name:    "non-assignee without proxy forbidden",
+			actor:   workflow.Actor{UserID: "u-other", Permissions: []string{workflow.PermStepsActAssigned}},
+			req:     req,
+			step:    step,
+			wantErr: workflow.ErrForbidden,
+		},
+		{
+			name:    "inactive step returns conflict",
+			actor:   workflow.Actor{UserID: "u-chief", Permissions: []string{workflow.PermStepsActAssigned}},
+			req:     req,
+			step:    workflow.StepInstance{ID: "s-1", AssigneeUserID: "u-chief", Status: workflow.StepStatusApproved},
+			wantErr: workflow.ErrConflict,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if err := workflow.CanActOnStep(tc.actor, tc.req, tc.step, tc.proxyAllowed); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("CanActOnStep() = %v, want %v", err, tc.wantErr)
 			}
 		})
 	}

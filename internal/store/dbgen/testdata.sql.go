@@ -43,6 +43,19 @@ func (q *Queries) DeleteCustomRolesByIDs(ctx context.Context, ids []pgtype.UUID)
 	return result.RowsAffected(), nil
 }
 
+const deleteDelegationsByIDs = `-- name: DeleteDelegationsByIDs :execrows
+DELETE FROM delegations
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteDelegationsByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDelegationsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteDepartmentsByIDs = `-- name: DeleteDepartmentsByIDs :execrows
 DELETE FROM departments
 WHERE id = ANY($1::uuid[])
@@ -118,6 +131,21 @@ WHERE id = $1
 func (q *Queries) FailTestdataBatch(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, failTestdataBatch, id)
 	return err
+}
+
+const getRequestIDByTitle = `-- name: GetRequestIDByTitle :one
+SELECT id
+FROM requests
+WHERE title = $1
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+func (q *Queries) GetRequestIDByTitle(ctx context.Context, title string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getRequestIDByTitle, title)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getTestdataBatchByID = `-- name: GetTestdataBatchByID :one

@@ -59,6 +59,9 @@ function stubMetaFetch() {
     if (url === '/api/v1/auth/me/passkeys') {
       return jsonResponse({ passkeys: [] })
     }
+    if (url.startsWith('/api/v1/requests/department')) {
+      return jsonResponse({ requests: [], total: 0, limit: 20, offset: 0 })
+    }
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -153,6 +156,21 @@ describe('App shell, navigation, toasts, and confirm dialog', () => {
       expect(wrapper.find('[data-testid="nav-admin-departments"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="nav-admin-users"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="nav-admin-roles"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('unlocks Department Requests nav and route strictly for canonical requests:read_department_subordinates', async () => {
+    const approverProfile: AuthMeResponse = {
+      ...applicantProfile,
+      roles: ['approver'],
+      permissions: ['steps:act_assigned', 'requests:read_department_subordinates'],
+    }
+    const { wrapper } = await mountAppAt('/requests/department', approverProfile)
+    try {
+      expect(wrapper.find('[data-testid="nav-requests-department"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="requests-list-department"]').exists()).toBe(true)
     } finally {
       wrapper.unmount()
     }

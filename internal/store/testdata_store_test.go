@@ -16,6 +16,7 @@ func TestTestdataCoordinator_RegistersOrgCleanersChildrenFirst(t *testing.T) {
 
 	got := coord.RegisteredCleanerTypes()
 	want := []string{
+		TestdataEntityDelegation,
 		TestdataEntityRequest,
 		TestdataEntityRequestType,
 		TestdataEntityUser,

@@ -41,7 +41,11 @@ func (h *Handler) listAuditEvents(c *echo.Context) error {
 	items := make([]map[string]any, 0, len(page.Events))
 	for _, e := range page.Events {
 		var meta map[string]any
-		_ = json.Unmarshal([]byte(e.MetadataJSON), &meta)
+		if e.MetadataJSON != "" {
+			if err := json.Unmarshal([]byte(e.MetadataJSON), &meta); err != nil {
+				return errors.Join(errors.New("decode audit event metadata"), err)
+			}
+		}
 		if meta == nil {
 			meta = map[string]any{}
 		}

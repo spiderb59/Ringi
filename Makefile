@@ -1,6 +1,6 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: hooks env-init up down dev-seed-admin qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
+.PHONY: hooks env-init up down dev-seed-admin demo-seed qa-up qa-down qa-seed qa-reset fe-qa fe-dev \
 	test test-unit test-endpoint test-e2e test-all lint vulncheck build gen-api sqlc check-skills docs-screens
 
 DEV_COMPOSE := docker compose --env-file .env.local
@@ -32,6 +32,10 @@ up: env-init
 dev-seed-admin:
 	$(DEV_COMPOSE) exec -T -e DEV_ADMIN_EMAIL -e DEV_ADMIN_PASSWORD app /ringi app:seed-dev-admin
 
+# Seed multi-department US-23 demo personas and P1-P10 lifecycle scenarios into the local Dev stack (strictly blocked in APP_ENV=production)
+demo-seed:
+	$(DEV_COMPOSE) exec -T -e TESTDATA_ENABLED=on app /ringi app:generate-test-data --preset=demo
+
 down:
 	@if [ -f .env.local ]; then $(DEV_COMPOSE) down; else docker compose down; fi
 
@@ -49,7 +53,7 @@ qa-up: env-init
 	exit 1
 
 qa-seed:
-	$(QA_COMPOSE) exec -T app /ringi app:generate-test-data --all
+	$(QA_COMPOSE) exec -T app /ringi app:generate-test-data --preset=demo
 
 qa-reset:
 	$(QA_COMPOSE) stop app
@@ -85,7 +89,7 @@ test-endpoint:
 	go test -race ./...
 
 test-e2e:
-	cd web && npx playwright test
+	cd web && rm -f e2e/.flaky-detected.json && npx playwright test --fail-on-flaky-tests && test ! -f e2e/.flaky-detected.json
 
 # Capture JA/EN fixed-viewport (1280x800) screenshots against the seeded QA stack (:8090)
 docs-screens:

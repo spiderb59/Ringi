@@ -81,8 +81,8 @@ func (h *Handler) finishPasskeyLogin(c *echo.Context) error {
 		return err
 	}
 	var req webAuthnAssertionReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err
@@ -201,8 +201,8 @@ func (h *Handler) finishPasskeyRegistration(c *echo.Context) error {
 		return err
 	}
 	var req passkeyRegFinishReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err
@@ -244,8 +244,8 @@ func (h *Handler) updateMyPasskeyLabel(c *echo.Context) error {
 		return err
 	}
 	var req updatePasskeyLabelReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err

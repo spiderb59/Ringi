@@ -146,7 +146,7 @@ func newEndpointStack(t *testing.T) *endpointStack {
 	if err != nil {
 		t.Fatalf("catalog.NewService: %v", err)
 	}
-	workflowStore := store.NewWorkflowStore(pool, catalogStore)
+	workflowStore := store.NewWorkflowStore(pool, catalogStore).WithClock(clock.Now)
 	notifyStore := store.NewNotifyStore(pool)
 	opsAuditStore := store.NewOpsAuditStore(pool, notifyStore)
 

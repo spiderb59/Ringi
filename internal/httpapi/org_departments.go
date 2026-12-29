@@ -172,8 +172,8 @@ func (h *Handler) createDepartment(c *echo.Context) error {
 		return err
 	}
 	var req createDepartmentReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err
@@ -227,8 +227,8 @@ func (h *Handler) updateDepartment(c *echo.Context) error {
 		return err
 	}
 	var req updateDepartmentReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err

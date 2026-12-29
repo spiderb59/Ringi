@@ -132,8 +132,8 @@ func (h *Handler) createDelegation(c *echo.Context) error {
 		return err
 	}
 	var body createDelegationBody
-	if err := c.Bind(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &body); err != nil {
+		return err
 	}
 	d, err := h.Notify.CreateDelegation(c.Request().Context(), p.UserID, permStrings(p.Permissions), body.PrincipalID, body.DelegateID, body.StartsAt, body.EndsAt, body.Reason)
 	if err != nil {
@@ -148,8 +148,8 @@ func (h *Handler) updateDelegation(c *echo.Context) error {
 		return err
 	}
 	var body updateDelegationBody
-	if err := c.Bind(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &body); err != nil {
+		return err
 	}
 	d, err := h.Notify.UpdateDelegation(c.Request().Context(), p.UserID, permStrings(p.Permissions), c.Param("delegationId"), body.StartsAt, body.EndsAt, body.Reason)
 	if err != nil {

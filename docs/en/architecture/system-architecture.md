@@ -82,3 +82,16 @@ stateDiagram-v2
 
 - **Delegation window semantics**: Active strictly during `[starts_at, ends_at)` when `revoked_at IS NULL`. Proxy self-approval (`delegate == applicant`) is forbidden (`403`), and expired/revoked grants mask as `404`.
 - **Reminder worker**: `notify.ReminderWorker` runs inside `cmd/ringi/serve.go`, sweeps active steps waiting `>= 72h` with `reminded_at IS NULL` idempotently inside PostgreSQL transactions, creates bilingual `notifications` + `audit_events` rows, and drains cleanly on `ctx.Done()`. Verified deterministically with `testing/synctest`.
+
+## 7. Security Hardening, Request-ID Correlation & Gated RED Observability (`U9`)
+
+- **HTTP security headers & bounded request bodies (`go-security`)**:
+  - Every response sets a strict `Content-Security-Policy` (`script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, zero `'unsafe-inline'`, zero `'unsafe-eval'`), `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin` (plus `Strict-Transport-Security` when `APP_ENV=production` or behind TLS / `X-Forwarded-Proto: https`).
+  - `/api/v1*` responses carry `Cache-Control: no-store`, and `http.MaxBytesReader` (`1 MiB`) paired with `bindJSON` rejects both `Content-Length` and chunked oversized JSON streams with `413 Payload Too Large`.
+  - Automated route-table probes verify all 80 authenticated `/api/v1` endpoints for unauthenticated `401`, `2fa_pending` ceremony-cookie isolation `401`, and missing/forged CSRF `403`.
+- **End-to-end `X-Request-Id` correlation & PII-free `pgx` query tracing**:
+  - `X-Request-Id` (validated UUIDv4 or server-generated) propagates through `reqid.NewSlogHandler` into every context-aware `slog` JSON record and `pgx.QueryTracer` (`store.NewQueryTracer`) under top-level `"request_id"`.
+  - HTTP access logs redact sensitive query-string keys (`token`, `code`, `secret`, `password`, `email`, `csrf`, `session`, etc.), while `pgx.QueryTracer` records only `sqlc` query identifiers or leading SQL verbs (`db_op`), slow queries (`>= 200ms` at `WARN`), and 5-character SQLSTATE codes (`pg_code`)—never logging bind arguments (`data.Args`), inline SQL literals, or `PgError.Detail` (which can echo unique-key PII such as user emails).
+- **Isolated internal Prometheus RED metrics (`go-observability`)**:
+  - `http_requests_in_flight`, `http_requests_total`, and `http_request_duration_seconds` partition strictly by closed `(method, route, status_class)` Echo route-template labels, collapsing wildcards and raw UUID paths to prevent high-cardinality explosions.
+  - `/metrics` on the public `HTTP_ADDR` listener always returns `404 Not Found`; `GET /metrics` is served exclusively on a dedicated internal `http.Server` when `METRICS_ADDR` (distinct from `HTTP_ADDR`, e.g. `127.0.0.1:9090`) is configured.

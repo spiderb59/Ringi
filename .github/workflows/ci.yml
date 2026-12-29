@@ -71,7 +71,7 @@ jobs:
           check-latest: true
 
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: make vulncheck
 
   frontend:
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
         working-directory: web
         run: npm ci
 
-      - name: Install Playwright Chromium and run QA E2E smoke against ringi-qa stack
+      - name: Install Playwright Chromium and run full parallel persona E2E suite against ringi-qa
         run: |
           cd web && npx playwright install --with-deps chromium
           cd ..
@@ -119,3 +119,19 @@ jobs:
       - name: Tear down QA compose stack
         if: always()
         run: make qa-down
+
+  merge-gate:
+    name: Hard Merge Gate (lint + test-all + vulncheck)
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [lint, test, vulncheck, frontend, e2e]
+    steps:
+      - name: Enforce all required CI gates (lint, Go -race endpoint, govulncheck, frontend, Playwright E2E)
+        run: |
+          for result in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.vulncheck.result }}" "${{ needs.frontend.result }}" "${{ needs.e2e.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "CI merge gate failed: upstream job result was '$result' (expected 'success')." >&2
+              exit 1
+            fi
+          done
+          echo "All non-bypassable CI merge gates (make lint + make test-all + make vulncheck) passed."

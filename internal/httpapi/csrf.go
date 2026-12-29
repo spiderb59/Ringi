@@ -132,6 +132,21 @@ func requirePermissionMiddleware(perm org.Permission) echo.MiddlewareFunc {
 	}
 }
 
+func requireRoleMiddleware(roleCode string) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			p, err := mustPrincipal(c)
+			if err != nil {
+				return err
+			}
+			if !p.HasRole(roleCode) {
+				return ErrForbidden
+			}
+			return next(c)
+		}
+	}
+}
+
 func isSafeHTTPMethod(method string) bool {
 	switch method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:

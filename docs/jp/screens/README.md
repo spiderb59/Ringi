@@ -26,7 +26,7 @@
 | `ADM-CAT-02` | 申請種別作成・編集 | `/admin/request-types/new`, `/admin/request-types/:id/edit` | `catalog:manage` | 管理（共用・`mode` 列） | [admin/ADM-CAT-02-request-type-edit.md](./admin/ADM-CAT-02-request-type-edit.md) | 完了（`U3`） |
 | `ADM-CAT-03` | 承認経路ビルダー | `/admin/request-types/:id/chain` | `catalog:manage` | 管理 | [admin/ADM-CAT-03-chain-builder.md](./admin/ADM-CAT-03-chain-builder.md) | 完了（`U3`） |
 | `USR-WF-01` | 承認待ちダッシュボード | `/pending` | `steps:act_assigned` | 利用者 | [user/USR-WF-01-pending-dashboard.md](./user/USR-WF-01-pending-dashboard.md) | 完了（`U5`） |
-| `USR-WF-02` | 申請一覧（自分／参考共有／部署） | `/requests`, `/requests/watched`, `/requests/department` | `requests:read_own` / `requests:read_dept_subordinates` | 利用者 | [user/USR-WF-02-requests-list.md](./user/USR-WF-02-requests-list.md) | 完了（`U5`） |
+| `USR-WF-02` | 申請一覧（自分／参考共有／部署） | `/requests`, `/requests/watched`, `/requests/department` | `requests:read_own` / `requests:read_department_subordinates` | 利用者 | [user/USR-WF-02-requests-list.md](./user/USR-WF-02-requests-list.md) | 完了（`U5`） |
 | `USR-WF-03` | 申請作成・編集・再提出 | `/requests/new`, `/requests/:id/edit` | `requests:create` | 利用者 | [user/USR-WF-03-request-compose.md](./user/USR-WF-03-request-compose.md) | 完了（`U5`） |
 | `USR-WF-04` | 申請詳細・タイムライン | `/requests/:id` | 認証済み（IDOR） | 利用者 | [user/USR-WF-04-request-detail.md](./user/USR-WF-04-request-detail.md) | 完了（`U5`） |
 | `USR-WF-05` | 稟議書印刷ビュー | `/requests/:id/print` | 認証済み（決裁済み） | 利用者 | [user/USR-WF-05-request-print.md](./user/USR-WF-05-request-print.md) | 完了（`U5`） |

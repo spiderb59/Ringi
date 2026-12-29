@@ -173,8 +173,8 @@ func (h *Handler) createRole(c *echo.Context) error {
 		return err
 	}
 	var req createRoleReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err
@@ -235,8 +235,8 @@ func (h *Handler) updateRole(c *echo.Context) error {
 		return err
 	}
 	var req updateRoleReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := req.Validate(); err != nil {
 		return err

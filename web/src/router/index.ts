@@ -88,7 +88,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         component: RequestsListView,
         props: { scope: 'department' },
         meta: {
-          permissions: ['requests:read_dept_subordinates'],
+          permissions: ['requests:read_department_subordinates'],
           titleKey: 'titles.deptRequests',
         },
       },

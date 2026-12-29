@@ -656,3 +656,31 @@ func TestSecret_Redaction(t *testing.T) {
 		t.Fatal("secret leaked in String()")
 	}
 }
+
+func TestConfig_MetricsAddrValidation(t *testing.T) {
+	cases := []struct {
+		name        string
+		httpAddr    string
+		metricsAddr string
+		wantErr     bool
+	}{
+		{name: "empty disabled by default", httpAddr: ":8080", metricsAddr: "", wantErr: false},
+		{name: "loopback internal port allowed", httpAddr: ":8080", metricsAddr: "127.0.0.1:9090", wantErr: false},
+		{name: "cluster port allowed when distinct from HTTP_ADDR", httpAddr: ":8080", metricsAddr: ":9090", wantErr: false},
+		{name: "same as HTTP_ADDR rejected", httpAddr: ":8080", metricsAddr: ":8080", wantErr: true},
+		{name: "missing port rejected", httpAddr: ":8080", metricsAddr: "127.0.0.1", wantErr: true},
+		{name: "out of range port rejected", httpAddr: ":8080", metricsAddr: "127.0.0.1:70000", wantErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.HTTPAddr = tc.httpAddr
+			cfg.MetricsAddr = tc.metricsAddr
+			err := cfg.Validate()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("Validate() HTTPAddr=%q MetricsAddr=%q err=%v, wantErr=%v", tc.httpAddr, tc.metricsAddr, err, tc.wantErr)
+			}
+		})
+	}
+}

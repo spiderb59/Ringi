@@ -86,3 +86,14 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 -- name: DeleteRequestTypesByIDs :execrows
 DELETE FROM request_types
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: DeleteDelegationsByIDs :execrows
+DELETE FROM delegations
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: GetRequestIDByTitle :one
+SELECT id
+FROM requests
+WHERE title = $1
+ORDER BY created_at DESC
+LIMIT 1;

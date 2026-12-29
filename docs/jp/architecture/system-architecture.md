@@ -82,3 +82,16 @@ stateDiagram-v2
 
 - **代理ウィンドウ規則**: `revoked_at IS NULL` かつ `[starts_at, ends_at)` の期間のみ有効。代理による自己承認（`delegate == applicant`）は `403` で禁止し、失効・取消済み権限は `404` としてマスクします。
 - **リマインダーワーカー**: `notify.ReminderWorker` は `cmd/ringi/serve.go` 内で稼働し、72 時間以上承認待ちかつ `reminded_at IS NULL` のステップをトランザクション内で冪等に処理して日英 `notifications` と `audit_events` を作成し、`ctx.Done()` で安全に停止します（`testing/synctest` で決定論的検証済み）。
+
+## 7. セキュリティハードニング・Request-ID 相関・可観測性（`U9`）
+
+- **HTTP セキュリティヘッダとボディ上限（`go-security`）**:
+  - すべての応答に厳格な `Content-Security-Policy`（`script-src 'self'`、`frame-ancestors 'none'`、`object-src 'none'`、`'unsafe-inline'` および `'unsafe-eval'` は完全に不使用）、`Permissions-Policy`、`Cross-Origin-Opener-Policy: same-origin`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` を付与します（`APP_ENV=production` または TLS / `X-Forwarded-Proto: https` 時は `Strict-Transport-Security` も付与）。
+  - `/api/v1*` には `Cache-Control: no-store` を強制し、リクエストボディは `http.MaxBytesReader`（`1 MiB`）＋ `bindJSON` により `Content-Length` 指定時・チャンク転送時ともに超過ペイロードを `413 Payload Too Large` で遮断します。
+  - 全 80 本の認証必須 `/api/v1` ルートに対して、未認証 `401`・`2fa_pending` セッション隔離 `401`・CSRF 欠落／改ざん `403` を機械的に検証しています。
+- **Request-ID エンドツーエンド相関と PII 非出力 `pgx` トレーサー**:
+  - `X-Request-Id`（UUIDv4 検証または自動採番）を `reqid.NewSlogHandler` 経由ですべてのコンテキスト対応 `slog` JSON ログと `pgx.QueryTracer`（`store.NewQueryTracer`）へトップレベル属性 `"request_id"` として相関させます。
+  - HTTP アクセスログでは機微クエリ引数（`token`, `code`, `secret`, `password`, `email`, `csrf`, `session` 等）を `[REDACTED]` にマスクし、`pgx.QueryTracer` は `sqlc` クエリ識別子または先頭 SQL 動詞（`db_op`）・遅いクエリ（`>= 200ms` `WARN`）・5 文字の SQLSTATE（`pg_code`）のみを記録し、バインド引数（`data.Args`）・インライン SQL リテラル・`PgError.Detail`（一意制約違反時のメールアドレス等の漏洩源）を一切ログへ出力しません。
+- **内部ポート分離型 Prometheus RED メトリクス（`go-observability`）**:
+  - `http_requests_in_flight`、`http_requests_total`、`http_request_duration_seconds` を `(method, route, status_class)` の閉じたルートテンプレートラベルのみで集計し、生 URL や UUID の混入による高カーディナリティ爆発を防止します。
+  - 公開アプリケーションリスナー（`HTTP_ADDR`）上の `/metrics` は常に `404 Not Found` で遮断し、`METRICS_ADDR`（`HTTP_ADDR` と異なる内部専用アドレス、例 `127.0.0.1:9090`）が明示設定された場合のみ独立した内部 `http.Server` で `GET /metrics` を公開します。

@@ -27,6 +27,7 @@ Secrets are marked with 🔒. Never commit real values for secret variables.
 | Variable | Type | Default | Required (dev / qa / prod) | Used By | Description |
 |---|---|---|---|---|---|
 | `HTTP_ADDR` | string | `:8080` | No / No / No | `internal/config`, `cmd/ringi/serve.go` | TCP listen address for the HTTP server. |
+| `METRICS_ADDR` | `host:port` | empty (disabled) | No / No / Recommended (`127.0.0.1:9090` or internal port) | `internal/config`, `cmd/ringi/serve.go` | Dedicated internal listener serving `GET /metrics` Prometheus RED metrics (must differ from `HTTP_ADDR`; never exposed on the public listener). |
 | `HTTP_READ_HEADER_TIMEOUT` | duration | `5s` | No / No / No | `internal/config`, `cmd/ringi/serve.go` | `http.Server.ReadHeaderTimeout` (`> 0`). |
 | `HTTP_READ_TIMEOUT` | duration | `15s` | No / No / No | `internal/config`, `cmd/ringi/serve.go` | `http.Server.ReadTimeout` (`> 0`). |
 | `HTTP_WRITE_TIMEOUT` | duration | `30s` | No / No / No | `internal/config`, `cmd/ringi/serve.go` | `http.Server.WriteTimeout` (`> 0`). |

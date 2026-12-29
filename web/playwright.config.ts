@@ -11,8 +11,8 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // Retries are a safety net, not a hiding place: 2 in CI, 0 locally (reported by flaky-quarantine-reporter).
-  retries: process.env.CI ? 2 : 0,
+  // Zero flaky retries locally or in CI: every failure or transient flake must fail the gate immediately.
+  retries: 0,
   workers: process.env.CI ? 2 : undefined,
   reporter: [['list'], ['./e2e/reporters/flaky-quarantine-reporter.ts']],
   use: {

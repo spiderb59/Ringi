@@ -384,8 +384,8 @@ func (h *Handler) createRequestDraft(c *echo.Context) error {
 		return err
 	}
 	var req createDraftReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	detail, err := h.Workflow.CreateDraft(c.Request().Context(), actor, workflow.CreateDraftInput{
 		RequestTypeID: req.RequestTypeID,
@@ -418,8 +418,8 @@ func (h *Handler) updateRequestDraft(c *echo.Context) error {
 		return err
 	}
 	var req updateDraftReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	detail, err := h.Workflow.UpdateDraft(c.Request().Context(), actor, c.Param("requestId"), workflow.UpdateDraftInput{
 		Title:       req.Title,
@@ -474,8 +474,8 @@ func (h *Handler) withdrawRequest(c *echo.Context) error {
 		return err
 	}
 	var req reasonReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	detail, err := h.Workflow.Withdraw(c.Request().Context(), actor, c.Param("requestId"), req.Reason)
 	if err != nil {
@@ -502,9 +502,9 @@ func (h *Handler) decideRequestStep(c *echo.Context, decision workflow.StepStatu
 		return err
 	}
 	var req commentBodyReq
-	if c.Request().ContentLength > 0 {
-		if err := c.Bind(&req); err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if c.Request().ContentLength != 0 {
+		if err := bindJSON(c, &req); err != nil {
+			return err
 		}
 	}
 	detail, err := h.Workflow.DecideStep(c.Request().Context(), actor, c.Param("requestId"), c.Param("stepId"), decision, req.Comment)
@@ -548,8 +548,8 @@ func (h *Handler) addRequestWatcher(c *echo.Context) error {
 		return err
 	}
 	var req addWatcherReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	watchers, err := h.Workflow.AddWatcher(c.Request().Context(), actor, c.Param("requestId"), req.UserID)
 	if err != nil {
@@ -595,8 +595,8 @@ func (h *Handler) createRequestComment(c *echo.Context) error {
 		return err
 	}
 	var req createCommentReq
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	if err := bindJSON(c, &req); err != nil {
+		return err
 	}
 	cm, err := h.Workflow.CreateComment(c.Request().Context(), actor, c.Param("requestId"), req.Body)
 	if err != nil {

@@ -7,11 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -54,6 +56,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	}
 
 	httpAddr := reserveLocalAddr(t)
+	metricsAddr := reserveLocalAddr(t)
 	secretBytes := make([]byte, 32)
 	if _, err := rand.Read(secretBytes); err != nil {
 		t.Fatalf("generate ephemeral SESSION_SECRET: %v", err)
@@ -62,6 +65,7 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 		"PATH=" + os.Getenv("PATH"),
 		"APP_ENV=qa",
 		"HTTP_ADDR=" + httpAddr,
+		"METRICS_ADDR=" + metricsAddr,
 		"DATABASE_URL=" + dbURL,
 		"SESSION_SECRET=" + hex.EncodeToString(secretBytes),
 		"TESTDATA_ENABLED=on",
@@ -93,10 +97,12 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	baseURL := "http://" + httpAddr
 	waitForReadyz(ctx, t, baseURL+"/readyz", &serveLogs)
 
+	const inboundReqID = "33333333-4444-4555-8666-777777777777"
 	metaReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/meta", nil)
 	if err != nil {
 		t.Fatalf("new meta request: %v", err)
 	}
+	metaReq.Header.Set("X-Request-Id", inboundReqID)
 	client := &http.Client{Timeout: 3 * time.Second}
 	metaResp, err := client.Do(metaReq)
 	if err != nil {
@@ -108,6 +114,9 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 
 	if metaResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v1/meta status = %d, want 200\nlogs:\n%s", metaResp.StatusCode, serveLogs.String())
+	}
+	if gotReqID := metaResp.Header.Get("X-Request-Id"); gotReqID != inboundReqID {
+		t.Fatalf("GET /api/v1/meta X-Request-Id = %q, want %q", gotReqID, inboundReqID)
 	}
 
 	var got map[string]any
@@ -122,6 +131,41 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("GET /api/v1/meta mismatch (-want +got):\n%s", diff)
+	}
+
+	// 2b. Public /metrics MUST return 404, while internal METRICS_ADDR/metrics returns 200 RED metrics.
+	pubMetricsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/metrics", nil)
+	if err != nil {
+		t.Fatalf("new public metrics request: %v", err)
+	}
+	pubMetricsResp, err := client.Do(pubMetricsReq)
+	if err != nil {
+		t.Fatalf("GET public /metrics: %v", err)
+	}
+	_ = pubMetricsResp.Body.Close()
+	if pubMetricsResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("public GET /metrics status = %d, want 404", pubMetricsResp.StatusCode)
+	}
+
+	intMetricsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+metricsAddr+"/metrics", nil)
+	if err != nil {
+		t.Fatalf("new internal metrics request: %v", err)
+	}
+	intMetricsResp, err := client.Do(intMetricsReq)
+	if err != nil {
+		t.Fatalf("GET internal /metrics: %v\nlogs:\n%s", err, serveLogs.String())
+	}
+	metricsBytes, readErr := io.ReadAll(intMetricsResp.Body)
+	_ = intMetricsResp.Body.Close()
+	if readErr != nil {
+		t.Fatalf("read internal /metrics body: %v", readErr)
+	}
+	if intMetricsResp.StatusCode != http.StatusOK {
+		t.Fatalf("internal GET /metrics status = %d, want 200\nbody:\n%s", intMetricsResp.StatusCode, string(metricsBytes))
+	}
+	const wantMetaSeries = `http_requests_total{method="GET",route="/api/v1/meta",status_class="2xx"} 1`
+	if !strings.Contains(string(metricsBytes), wantMetaSeries) {
+		t.Fatalf("internal /metrics missing %q\nfull output:\n%s", wantMetaSeries, string(metricsBytes))
 	}
 
 	// 3. Graceful SIGTERM drain exits cleanly with code 0.
@@ -141,6 +185,10 @@ func TestEntrypointSmoke_MigrateServeAndQASystemMeta(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		_ = serveCmd.Process.Kill()
 		t.Fatalf("timed out waiting for ringi serve graceful shutdown\nlogs:\n%s", serveLogs.String())
+	}
+
+	if !strings.Contains(serveLogs.String(), `"request_id":"`+inboundReqID+`"`) {
+		t.Fatalf("expected structured serve logs to correlate request_id %q\nlogs:\n%s", inboundReqID, serveLogs.String())
 	}
 }
 
