@@ -5,6 +5,7 @@ package workflow
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -12,10 +13,35 @@ import (
 // return (差し戻し), reject (却下), and withdraw (取り下げ) reasons.
 const MinSubstantiveCommentRunes = 10
 
-// ValidateSubstantiveComment trims surrounding whitespace and enforces at least 10 UTF-8 runes.
+// ValidateSubstantiveComment validates UTF-8 encoding, rejects control characters (except \t, \n, \r),
+// trims surrounding whitespace and invisible format characters, and enforces at least 10 non-format runes.
 func ValidateSubstantiveComment(field, raw string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if utf8.RuneCountInString(trimmed) < MinSubstantiveCommentRunes {
+	if !utf8.ValidString(raw) {
+		return "", &ValidationError{
+			Field:   field,
+			Message: "must be valid UTF-8 text",
+		}
+	}
+	for _, r := range raw {
+		if r == 0 || (unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t') {
+			return "", &ValidationError{
+				Field:   field,
+				Message: "must not contain control characters",
+			}
+		}
+	}
+
+	trimmed := strings.TrimFunc(raw, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r)
+	})
+	visibleRunes := 0
+	for _, r := range trimmed {
+		if unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		visibleRunes++
+	}
+	if visibleRunes < MinSubstantiveCommentRunes {
 		return "", &ValidationError{
 			Field:   field,
 			Message: fmt.Sprintf("must contain at least %d characters", MinSubstantiveCommentRunes),
